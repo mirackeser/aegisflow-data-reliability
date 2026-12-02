@@ -4,7 +4,7 @@
 
 **Goal:** One page where a person gives a reference sensor CSV and a new one, sees the inconsistencies, the candidate explanations, the local model's advisory comment, and saves a PDF.
 
-**Architecture:** A new page `/analyze` (`apps/local/sensor.js`: a pure core followed by browser code, the pattern of `report.js`) on the existing endpoints `/api/baselines/save|compare|investigate` and `/api/agents/run`. No engine change. Committed synthetic example files served as static assets.
+**Architecture:** A new page `/analyze` (`apps/local/sensor.js`: a pure core followed by browser code, the pattern of `report.js`) on the existing endpoints `/api/profile`, `/api/baselines/save|compare|investigate` and `/api/agents/run`. No engine change. Committed synthetic example files served as static assets.
 
 **Tech Stack:** Python 3.11+ standard library, vanilla JavaScript, `node:assert` tests, local Ollama `qwen3:4b` (optional at run time).
 
@@ -45,7 +45,7 @@ give the expected result; the agent run on the unit-error file completes in abou
 | `apps/local/examples/*.csv` (new) | Committed synthetic examples |
 | `apps/local/sensor.js` (new) | Pure core and the `/analyze` page |
 | `apps/local/test_sensor_examples.py`, `test_sensor.cjs` (new) | Tests |
-| `workbench.py`, `index.html`, `app.js`, `strings.js`, `style.css`, `test_workbench.py`, `test_strings.cjs`, `.github/workflows/foundation.yml` (or the file holding the node test step) | Wiring |
+| `workbench.py`, `index.html`, `app.js`, `strings.js`, `style.css`, `test_workbench.py`, `test_strings.cjs`, `.github/workflows/check.yml` | Wiring |
 
 ---
 
@@ -138,10 +138,12 @@ assert.equal(S.saComment(done([a23Suggests(['unit_change'])],advisory)).verdict,
 ### Task 3: The page, with deterministic results
 
 **Interfaces — consumes** Task 2, and the globals `h`, `t`, `request`, `requireSession`, `JSON_HEADERS`, `blBase64`,
-`blDetail`, `hyCard`, `blReason`. **Produces** `renderSensor()`, `saBrief() -> {happened, next}`, `saReset()`.
+`blDetail`, `hyCard`, `blReason`, and
+`profilePanel` (give it an optional result argument; its existing caller stays as it is). **Produces** `renderSensor()`, `saBrief() -> {happened, next}`, `saReset()`.
 
 Page order: files (reference input, new-file input, optional "as of" `datetime-local`, button "Analyse"; example
-buttons that fetch the assets and run at once with `SA_AS_OF`), verdict banner, one block per finding (check name,
+buttons that fetch the assets and run at once with `SA_AS_OF`), file summary (the profile of the new file from
+`POST /api/profile`, body the raw bytes, `Content-Type: text/csv`), verdict banner, one block per finding (check name,
 column, `blDetail` sentence or the profile check name, then `hyCard` for each supported candidate, or the sentence
 "No catalog explanation is supported"; show `hy.genuine` when `genuine_change` is open), checks that did not run with
 `blReason`, and the limits note (measured quality figures describe simulated scenarios, not these files; distribution
@@ -191,8 +193,8 @@ Distinct sentences for busy (409), unavailable (with `code`), error and timeout;
 - [ ] **Step 1:** "Save as PDF" button (`window.print()`), shown when a result exists. The print view
   (`@media print`, scoped to `body[data-screen="analyze"]`) shows: title, generated time, file names, new-file SHA-256,
   baseline digest, record count, verdict, findings with candidates, the comment, skipped checks, limits. No navigation,
-  inputs or buttons. Test: add the two identifiers to what `saModel` returns if missing, and verify the print output
-  in the browser.
+  inputs or buttons. The identifiers come from
+  `saModel` (`sha`, `baselineDigest`). Verify the print output in the browser.
 - [ ] **Step 2:** README: new title "AegisFlow — AI-assisted sensor data consistency analysis" and a short lead with the
   goal and four objectives from the spec; the pages table in `apps/local/README.md`; increment 71 in
   `docs/delivery/status.md`.
