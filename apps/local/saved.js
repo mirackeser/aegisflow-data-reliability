@@ -27,7 +27,21 @@ function svTrendText(points){
  return {key:last.status==='changed'?'sv.trend.now':'sv.trend.before',params:{n:points.length,k:changed}};
 }
 
-if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText};
+// The history as a CSV table (newest first): one row per analysis, one mean column per sensor. Cells that start with
+// = + - @ are prefixed with ' so a spreadsheet never runs them as formulas.
+function svCsv(analyses){
+ const sensors=svSensors(analyses).map(s=>s.name).sort();
+ const cell=v=>{let x=v===null||v===undefined?'':String(v);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;};
+ const head=['saved_at','file','references','state','findings','records','changed_sensors',...sensors.map(n=>'mean:'+n)];
+ const rows=analyses.map(a=>{
+  const by=Object.fromEntries(a.summary.columns.map(c=>[c.name,c]));
+  return [a.saved_at,a.file,a.references.join('; '),a.summary.state,a.summary.findings,a.summary.records,
+   a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name).join('; '),...sensors.map(n=>by[n]?.mean??'')];
+ });
+ return [head,...rows].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
+}
+
+if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv};
 
 // ---------- browser ----------
 let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null;
@@ -53,6 +67,12 @@ function svItem(a){
   h('div',{class:'sv-actions'},
    h('button',{type:'button',class:'primary',onclick:()=>saOpenSaved(a.id)},t('sv.open')),
    h('button',{type:'button',class:'secondary',disabled:svRemoving===a.id,onclick:()=>svRemove(a)},t('sv.remove'))));
+}
+// A file download built in the page: nothing is sent anywhere.
+function svDownload(){
+ const blob=new Blob(['\ufeff'+svCsv(svList)],{type:'text/csv;charset=utf-8'});
+ const url=URL.createObjectURL(blob),a=h('a',{href:url,download:'aegisflow-analysis-history.csv',class:'sr-only'});
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function svRemove(a){
  if(!confirm(t('sv.remove.confirm',{file:a.file,at:when(a.saved_at)})))return;
@@ -101,7 +121,7 @@ function svTrendPanel(list){
 }
 function renderSaved(){
  const root=$('screen-saved');
- $('page-actions').replaceChildren(link('/analyze',t('sv.new'),'primary route'));
+ $('page-actions').replaceChildren(...(svList?.length?[h('button',{type:'button',class:'secondary',onclick:svDownload},t('sv.export'))]:[]),link('/analyze',t('sv.new'),'primary route'));
  if(!connected){root.replaceChildren(h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')));return;}
  if(!svList){
   if(!svLoading&&!svFailed)svLoad();

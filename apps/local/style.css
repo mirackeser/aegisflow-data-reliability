@@ -1037,3 +1037,12 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 .sv-point{stroke:var(--panel);stroke-width:2}.sv-point.ok{fill:var(--ok)}.sv-point.changed{fill:var(--warn)}.sv-point.skipped{fill:#6f86a6}
 .sa-key.sv-ok,.sa-key.sv-changed{width:10px;height:10px;border-radius:50%}.sa-key.sv-ok{background:var(--ok)}.sa-key.sv-changed{background:var(--warn)}
 @media (max-width:760px){.sv-item{grid-template-columns:auto 1fr}.sv-actions{grid-column:1/-1}}
+
+/* ---------- reference library ---------- */
+.sa-lib{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;margin-top:14px;padding:12px 14px;border:1px dashed var(--line);border-radius:12px}
+.sa-lib-pick{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.sa-lib label{color:var(--muted);font-size:.86rem}
+.sa-lib select,.sa-lib input{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font:inherit}
+.sa-lib select{max-width:100%}
+.sa-lib-form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sa-lib .hint{flex-basis:100%}

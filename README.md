@@ -31,7 +31,9 @@ Start the [local workbench](apps/local/README.md) with `--open`: the signed-in p
 - "Save as PDF" with the file names, the new file's SHA-256 and the reference digest.
 
 Every finished analysis is saved on this computer. **History** (`/saved`) lists them (newest first, the latest 100),
-reopens any of them without the original files, and shows one sensor's mean and state across analyses.
+reopens any of them without the original files, shows one sensor's mean and state across analyses, and downloads
+the list as a CSV. Reference files you use often can be kept in a small **reference library** under a name and picked
+next time instead of the files.
 
 The examples are generated data (`tools/build_sensor_examples.py`), not plant data. Findings are fixed-rule differences,
 not causes. The other pages below stay available under **Advanced**.
