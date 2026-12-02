@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 68, the measured quality page and the live-model held-out of the 36-role agents (see the last section). Increments 46 to 67 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 71, the narrowed sensor data consistency analysis page (see the last section). Increments 46 to 70 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -452,3 +452,24 @@ catalog order. The cause was its input. Given only check names, five catalog mec
 
 Because the readings use the same aggregates and thresholds as the probes, this is correct mapping of documented
 signatures, not independent diagnosis. The quality page shows v1 and v2 side by side, with the change in numbers.
+
+## Increment 71 — sensor data consistency analysis
+
+The project is narrowed to one story: a known-good sensor file and a new one in, inconsistencies, candidate
+explanations, an advisory AI comment and a PDF out ([design](../superpowers/specs/2026-12-02-sensor-analysis-design.md),
+[plan](../superpowers/plans/2026-12-02-sensor-analysis.md)).
+
+- A new page, `/analyze`, opens first. It uses the existing endpoints only (profile, baseline save, compare and
+  investigate, agent run); no engine code changed.
+- Five committed synthetic examples come from `tools/build_sensor_examples.py` (group 1000, outside every evaluation
+  corpus). A test checks that each gives its documented result: unit change, calibration offset, field outage and
+  partial load are the only supported candidates for their files, and the healthy file has no finding.
+- The AI comment is one agent run on the same files. It waits for a busy runtime within a two-minute bound, and a newer
+  analysis drops a late answer.
+- The other pages moved under an "Advanced" menu; nothing was removed.
+
+Checked in the browser: the five examples in Turkish and English, desktop and 375 px; a non-CSV file shows the reason
+and no earlier result; a file without a column shows the missing column; without "as of" the healthy file reads
+"consistent in the checks that ran" and lists freshness as not run; the print view. The model-unavailable state is
+covered by a unit test only.
+

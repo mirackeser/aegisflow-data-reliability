@@ -386,6 +386,10 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call('GET','/api/baselines')[1]['baselines'],[saved])
    self.assertEqual(call('POST','/api/baselines/save',{'name':'orders','references_b64':[b64(ref)]})[0],422)
    self.assertEqual(call('POST','/api/baselines/save',{'name':'orders','references_b64':[b64(ref)],'replace':True})[0],200)
+   status,slot=call('POST','/api/baselines/save',{'name':'_analysis','references_b64':[b64(ref)],'analysis':True})
+   self.assertEqual((status,slot['name']),(200,'_analysis'))
+   self.assertEqual(call('POST','/api/baselines/save',{'name':'_analysis','references_b64':[b64(ref)]})[0],422)
+   self.assertEqual([b['name'] for b in call('GET','/api/baselines')[1]['baselines']],['orders'])
    status,body=call('POST','/api/baselines/save',{'name':'bad name!','references_b64':'x'})
    self.assertEqual((status,body['error']),(422,'INPUT_REJECTED'));self.assertTrue(body['message'])
    # The old text fields are gone; malformed base64 and non-strings are input errors, not server errors.

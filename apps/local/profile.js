@@ -23,9 +23,8 @@ function pfDetail(f){
  if(f.check==='timestamp_gap')return t('pf.d.gap',{s:pfNum(d.typical_seconds),n:d.missing_intervals.join(', ')});
  return '';
 }
-function profilePanel(){
- if(!profileResult)return null;
- const r=profileResult;
+function profilePanel(r=profileResult){
+ if(!r)return null;
  return h('section',{class:'panel pf-panel'},h('div',{class:'panel-heading'},h('h3',{text:t('pf.title')}),
    chip(t(r.status==='FINDINGS'?'pf.status.FINDINGS':'pf.status.NO_FINDINGS'),r.status==='FINDINGS'?'warn':'ok')),
   h('p',{class:'hint',text:t('pf.note')}),

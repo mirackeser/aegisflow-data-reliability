@@ -6,6 +6,7 @@ Zero external spending. This local pilot connects a disposable PostgreSQL source
 
 | Page | What it shows |
 |---|---|
+| Analysis (`/analyze`, the first page) | A reference and a new sensor CSV, or a synthetic example from `examples/`: the verdict, each inconsistency with the candidate explanations the probes support, the checks that could not run, the file profile, the local model's advisory comment and "Save as PDF". |
 | Command Center (`/overview`) | The simulated plant: live sensor charts, window checks, fault injection (simulation only), incidents and agent KPIs. |
 | Agent flow (`/flow`) | One agent run of the 36-role runtime, drawn from its events and its sealed record, with replay at a readable speed. |
 | Incident (`/incident?id=…`) | One incident from detection to human decision: change point, frozen evidence, probe results, agent operations, the recorded decision and the verified evidence chain. |

@@ -15,7 +15,7 @@ const locale=()=>language==='tr'?'tr-TR':'en-GB';
 const A=value=>formatAmount(value,language),P=ratio=>percent(ratio,language),N=n=>Number(n).toLocaleString(locale());
 const when=iso=>iso?new Date(iso).toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'}):'—';
 const PAGES={
- '/overview':'overview','/investigations':'investigations','/sources':'sources','/activity':'activity','/history':'history','/knowledge':'knowledge','/quality':'quality','/agents':'agents','/flow':'flow','/incident':'incident','/report':'report'};
+ '/analyze':'analyze','/overview':'overview','/investigations':'investigations','/sources':'sources','/activity':'activity','/history':'history','/knowledge':'knowledge','/quality':'quality','/agents':'agents','/flow':'flow','/incident':'incident','/report':'report'};
 const WAITING_PLAN=[['contract_check','A09',[]],['profiling','A10',['contract_check']],['reconciliation','A19',['contract_check']],['impact','A13',['contract_check']],
  ['evidence','A26',['contract_check','profiling']],['verification','A27',['evidence']],['human_review','A33',['verification']],['root_cause','A23',['verification']],['remediation','A29',['human_review']]]
  .map(([id,role,depends_on])=>({id,role,depends_on,status:'waiting',reason:null,capability:id}));
@@ -48,7 +48,8 @@ async function request(path,method='GET',body,headers={}){
 }
 function navigate(path,push=true){
  if(path==='/evidence'){path='/quality';if(!push)history.replaceState({},'','/quality');}  // the earlier "Check accuracy" address
- route=PAGES[path]?path:'/overview';
+ route=PAGES[path]?path:'/analyze';
+ document.querySelector('.nav-more')?.removeAttribute('open');
  if(push)setNotice('');
  if(push&&location.pathname!==route)history.pushState({},'',route);
  render();$('main').focus({preventScroll:true});window.scrollTo({top:0});
@@ -85,6 +86,7 @@ function briefTexts(screen,run){
  if(screen==='flow'){const b=flowBriefNow();return {happened:b.happened,next:{text:b.next,href:null}};}
  if(screen==='incident'){const b=incidentBrief();return {happened:b.happened,next:{text:b.next,href:null}};}
  if(screen==='report'){const b=reportBrief();return {happened:b.happened,next:{text:b.next,href:null}};}
+ if(screen==='analyze'){const b=saBrief({connected,model:saResult?.model||null});return {happened:t(b.happened.key,b.happened.params),next:{text:t(b.next.key),href:null}};}
  const next=screen==='quality'?{text:t('next.quality'),href:null}:screen==='agents'?{text:t('next.agents'),href:null}:nextStep(run);
  return {happened:screen==='quality'?quaHappened():screen==='agents'?agentsHappened(run):happened(run),next};
 }
@@ -108,6 +110,7 @@ function renderShell(){
  document.querySelectorAll('[data-i18n]').forEach(n=>{n.textContent=t(n.dataset.i18n);});
  document.querySelectorAll('.lang').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.language===language)));
  document.querySelectorAll('#main-nav a').forEach(a=>{const active=a.getAttribute('href')===route||((route==='/incident'||route==='/report')&&a.getAttribute('href')==='/overview');if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+ const more=document.querySelector('.nav-more');if(more){more.classList.toggle('current',!!more.querySelector('a[aria-current]'));}
  $('connection').textContent=t(connected?'conn.on':'conn.off');$('connection').classList.toggle('connected',connected);
  $('session-toggle').textContent=t(connected?'session.on':'session.open');
  const run=currentRun();
@@ -354,14 +357,15 @@ function renderAgents(){
 function render(){
  const screen=PAGES[route]||'overview',run=currentRun();
  document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.dataset.screen!==screen;});
+ document.body.dataset.screen=screen;
  $('page-eyebrow').textContent=t(`page.${screen}.eyebrow`);$('page-title').textContent=t(`page.${screen}.title`);
  document.title=`${t(`page.${screen}.title`)} · AegisFlow`;
  if(screen!=='overview')ccStop();
  if(screen!=='incident')incStop();
  if(screen!=='report')repLeave();
- $('page-actions').replaceChildren(...(screen==='history'?[link('/sources',t('cta.new')+' ↗','primary route')]:[]));
+ if(screen!=='analyze')$('page-actions').replaceChildren(...(screen==='history'?[link('/sources',t('cta.new')+' ↗','primary route')]:[]));
  renderShell();renderBrief(screen,run);
- ({overview:commandRender,investigations:()=>renderWorkspace(),sources:()=>renderSources(),activity:renderActivity,history:renderHistory,knowledge:renderKnowledge,quality:renderQuality,agents:renderAgents,flow:renderFlow,incident:renderIncident,report:renderReport})[screen]();
+ ({analyze:renderSensor,overview:commandRender,investigations:()=>renderWorkspace(),sources:()=>renderSources(),activity:renderActivity,history:renderHistory,knowledge:renderKnowledge,quality:renderQuality,agents:renderAgents,flow:renderFlow,incident:renderIncident,report:renderReport})[screen]();
  $('notice').hidden=!$('notice').textContent;
 }
 async function refresh(){
@@ -382,9 +386,11 @@ async function connect(){
 }
 function setLanguage(value){language=value;localStorage.setItem('aegis-language',value);render();}
 document.addEventListener('click',event=>{
+ const more=document.querySelector('.nav-more[open]');if(more&&!more.contains(event.target))more.removeAttribute('open');
  const a=event.target.closest('a.route');
  if(a&&a.origin===location.origin&&!event.metaKey&&!event.ctrlKey){event.preventDefault();navigate(a.pathname);}
 });
+document.addEventListener('keydown',event=>{const more=document.querySelector('.nav-more[open]');if(event.key==='Escape'&&more){more.removeAttribute('open');more.querySelector('summary').focus();}});
 addEventListener('popstate',()=>navigate(location.pathname,false));
 addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('.lang').forEach(b=>b.addEventListener('click',()=>setLanguage(b.dataset.language)));

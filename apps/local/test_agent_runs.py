@@ -146,6 +146,7 @@ class RunManagerTests(unittest.TestCase):
         self.assertEqual((type(case.baseline), case.as_of, case.second_payload), (dict, '2026-01-01T00:00:00', DUPLICATES))
         self.assertEqual(detail['input']['name'], 'bq3.csv')
         self.assertEqual(detail['input']['baseline'], 'reference')
+        self.assertEqual(detail['input']['baseline_digest'], store.get('reference')['digest'])
         self.assertIsNotNone(detail['input']['second_sha256'])
 
     def test_a_decision_is_recorded_beside_the_record_and_executes_nothing(self):

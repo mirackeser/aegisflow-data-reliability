@@ -193,7 +193,7 @@ class RunManager:
         elif baseline_record is not None:
             record, baseline = load_baseline(baseline_record), _name(baseline_label)
         meta = {"name": _name(name), "sha256": sha256(payload).hexdigest(), "bytes": len(payload),
-                "baseline": baseline, "as_of": as_of,
+                "baseline": baseline, "baseline_digest": record["digest"] if record is not None else None, "as_of": as_of,
                 "second_sha256": sha256(second).hexdigest() if second is not None else None}
         with self._cond:
             if self._active is not None:

@@ -1,8 +1,36 @@
-# AegisFlow AI — Agentic Data Reliability
+# AegisFlow — AI-assisted sensor data consistency analysis
 
-Evidence-led investigation of batch data pipelines, with bounded tools and human-reviewed remediation as the target architecture.
+Give AegisFlow a known-good sensor file and a new one. It finds where the new file is inconsistent with the reference,
+lists the candidate explanations that fixed probes support, adds an advisory comment from a local model and prints a
+report.
 
-## What it does now
+**Goal.** Notice faulty sensor data before it reaches a report or a decision.
+
+**Objectives.**
+1. Upload CSV files and profile them.
+2. Find inconsistencies against the reference: missing values, shifted values, unit errors, missing rows, late data,
+   added or missing columns.
+3. Show candidate explanations for each finding, with the measurements behind them.
+4. Produce a PDF report of the result.
+
+### The analysis page
+
+Start the [local workbench](apps/local/README.md), open the session with its access token and you land on
+**Analysis** (`/analyze`). Choose one to five reference files and the new file, or click one of five synthetic
+examples (unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
+
+- a verdict: consistent, consistent in the checks that ran, or the number of inconsistencies;
+- each inconsistency in plain words with its numbers, and the candidate explanations the fixed probes support (or the
+  statement that none is supported);
+- the checks that could not run, with the reason;
+- the local model's (`qwen3:4b`) suggestions, marked advisory and checked by the Judge; without the model the rest of
+  the result stands;
+- "Save as PDF" with the file names, the new file's SHA-256 and the reference digest.
+
+The examples are generated data (`tools/build_sensor_examples.py`), not plant data. Findings are fixed-rule differences,
+not causes. The other pages below stay available under **Advanced**.
+
+## The rest of the workbench
 
 ![AegisFlow demo: a fault is injected into the simulated plant, an incident opens, 36 agents investigate the frozen evidence, a person records a decision, and the case file, report and measured quality follow](docs/media/aegisflow-demo.gif)
 
@@ -29,7 +57,7 @@ Details: [measured quality](docs/evaluation/README.md) and [status](docs/deliver
 - no live agents in production;
 - no production connection.
 
-Real sensor data, a production connection and model acceptance on real incidents remain open. The 36-role catalog is a design catalog. Every role is a contract-bound executor, and most of them wrap deterministic modules.
+Real sensor data, a production connection and model acceptance on real incidents remain open. The analysis page runs the same checks on any CSV you give it, but its measured quality comes from simulated scenarios only. The 36-role catalog is a design catalog. Every role is a contract-bound executor, and most of them wrap deterministic modules.
 
 ## Earlier increments (history)
 

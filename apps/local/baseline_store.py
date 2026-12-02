@@ -21,12 +21,17 @@ FORMAT = "1"
 MAX_FILE_BYTES = 8_000_000
 MAX_BASELINES = 50
 MAX_NAME_CHARS = 80
+# The analysis page's own slot: a key slug() never produces from other input, so it cannot collide with a saved
+# baseline; it is not listed, not removable and not counted against MAX_BASELINES.
+ANALYSIS = "_analysis"
 # Same folding as the knowledge base: NFKD does not decompose these letters.
 _TRANSLIT = str.maketrans({"ı": "i", "ß": "ss", "ø": "o", "đ": "d", "ł": "l", "æ": "ae", "œ": "oe"})
 _SLUG = re.compile(r"[a-z0-9_-]{1,64}")
 
 
 def slug(name) -> str:
+    if name == ANALYSIS:
+        return ANALYSIS
     if type(name) is not str or not 1 <= len(name) <= MAX_NAME_CHARS:
         raise InputRejected(f"The baseline name must be 1 to {MAX_NAME_CHARS} characters")
     value = re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", name.lower()).translate(_TRANSLIT).encode("ascii", "ignore").decode()).strip("-")[:64].strip("-")
@@ -84,7 +89,7 @@ class BaselineStore:
     @staticmethod
     def _parse(data):
         if type(data) is not dict or set(data) != {"format_version", "baselines"} or data["format_version"] != FORMAT \
-                or type(data["baselines"]) is not dict or len(data["baselines"]) > MAX_BASELINES:
+                or type(data["baselines"]) is not dict or len(data["baselines"]) > MAX_BASELINES + 1:
             raise InputRejected("Baseline file is malformed")
         items = {}
         for name, item in data["baselines"].items():
@@ -106,7 +111,7 @@ class BaselineStore:
 
     def overview(self):
         with self.lock:
-            return {"baselines": [_entry(name, self.items[name]) for name in sorted(self.items)],
+            return {"baselines": [_entry(name, self.items[name]) for name in sorted(self.items) if name != ANALYSIS],
                     "rejected_on_load": self.rejected_on_load}
 
     def _find(self, name):
@@ -119,15 +124,22 @@ class BaselineStore:
         with self.lock:
             return self.items[self._find(name)]["record"]
 
-    def save(self, name, references, freshness_sla_seconds=None, replace=False):
-        """Build and store a baseline from the reference files' bytes (hashed exactly as given)."""
+    def save(self, name, references, freshness_sla_seconds=None, replace=False, analysis=False):
+        """Build and store a baseline from the reference files' bytes (hashed exactly as given).
+
+        ``analysis=True`` writes the analysis page's slot (name ``ANALYSIS``), replacing it without asking; that name is
+        refused otherwise.
+        """
         key = slug(name)
+        if (key == ANALYSIS) != (analysis is True):
+            raise InputRejected("This name is reserved for the analysis page")
+        replace = replace or analysis is True
         if type(references) is not list or any(type(r) is not bytes for r in references):
             raise InputRejected("references must be a list of CSV files")
         with self.lock:
             if key in self.items and replace is not True:
                 raise InputRejected("A baseline with this name exists")
-            if key not in self.items and len(self.items) >= MAX_BASELINES:
+            if key not in self.items and key != ANALYSIS and len(set(self.items) - {ANALYSIS}) >= MAX_BASELINES:
                 raise InputRejected(f"At most {MAX_BASELINES} baselines can be saved")
             record = build_baseline(references, freshness_sla_seconds=freshness_sla_seconds)
             items = {**self.items, key: {"created": _stamp(self.clock), "record": record}}
@@ -160,6 +172,8 @@ class BaselineStore:
     def remove(self, name):
         with self.lock:
             key = self._find(name)
+            if key == ANALYSIS:
+                raise KeyError(key)
             items = {k: v for k, v in self.items.items() if k != key}
             self._save(items)
             self.items = items
