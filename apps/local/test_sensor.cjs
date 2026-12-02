@@ -72,4 +72,92 @@ assert.equal(texts[0].happened.key,'sa.brief.connect');
 assert.equal(new Set(texts.map(x=>x.happened.key)).size,5,'each situation has its own sentence');
 assert.deepEqual(texts[4].happened.params,{n:3});
 for(const x of texts)assert.ok(STRINGS[x.happened.key]&&STRINGS[x.next.key],`${x.happened.key} / ${x.next.key} missing`);
+// ---------- CSV parsing and series, for drawing only ----------
+{
+ const t1=S.saParseCsv('﻿ts,a,"b,c"\r\n2026-01-01T00:00:00,1,"x ""q"""\r\n2026-01-01T00:01:00,, 3 \n\n');
+ assert.deepEqual(t1.header,['ts','a','b,c']);
+ assert.deepEqual(t1.rows,[['2026-01-01T00:00:00','1','x "q"'],['2026-01-01T00:01:00','',' 3 ']]);
+ assert.deepEqual(S.saParseCsv('a\n1').rows,[['1']]);
+ assert.deepEqual(S.saParseCsv('a,b\n"line\nbreak",2\n').rows,[['line\nbreak','2']]);
+ assert.deepEqual(S.saParseCsv(''),{header:[],rows:[]});
+ const t2={header:['x','y'],rows:[['1','a'],['','b'],[' 2.5 ','c'],['abc','d'],['  ','e'],['1e3','f']]};
+ assert.deepEqual(S.saColumn(t2,'x'),{values:[1,null,2.5,null,null,1000],empties:[1,4]});
+ assert.deepEqual(S.saColumn({header:['x'],rows:[[]]},'x'),{values:[null],empties:[0]});
+ assert.equal(S.saColumn(t2,'missing'),null);
+ assert.deepEqual(S.saStats([1,null,3]),{n:2,mean:2,sd:1});
+ assert.deepEqual(S.saStats([null]),{n:0,mean:null,sd:null});
+ assert.deepEqual(S.saDownsample([5,null,7],600),[{i:0,v:5},{i:2,v:7}]);
+ const long=Array.from({length:1000},(_,i)=>i===500?999:i%2);
+ const d=S.saDownsample(long,100);
+ assert.ok(d.length<=100,'at most max points');assert.ok(d.some(p=>p.v===999),'a spike survives');
+ assert.deepEqual(d.map(p=>p.i),[...d.map(p=>p.i)].sort((a,b)=>a-b),'index order');
+ assert.deepEqual(S.saDownsample(Array(700).fill(null),100),[]);
+}
+// ---------- plain-language headlines ----------
+{
+ const ds=(bm,cm,bs,cs)=>({check:'distribution_shift',column:'p',detail:{baseline_mean:bm,current_mean:cm,baseline_sd:bs,current_sd:cs,psi:1,threshold:0.25}});
+ assert.deepEqual(S.saHeadline(ds(100,999,1,10)),{key:'sa.h.scale',params:{column:'p',r:'10'}});
+ assert.deepEqual(S.saHeadline(ds(100,0.1,1,0.001)),{key:'sa.h.scale_down',params:{column:'p',r:'1000'}});
+ assert.equal(S.saHeadline(ds(20,23,2,2)).key,'sa.h.shift_up');assert.equal(S.saHeadline(ds(20,17,2,2)).key,'sa.h.shift_down');
+ assert.deepEqual(S.saHeadline(ds(20,23,2,2)).params,{column:'p',k:'1.5'});
+ assert.equal(S.saHeadline(ds(-5,40,1,1)).key,'sa.h.shift_up','opposite signs are not a scale');
+ assert.equal(S.saHeadline(ds(20,20.1,1,3)).key,'sa.h.wider');assert.equal(S.saHeadline(ds(20,20.1,1,0.5)).key,'sa.h.narrower');
+ assert.equal(S.saHeadline(ds(20,20.1,1,1.1)).key,'sa.h.shift');
+ assert.equal(S.saHeadline(ds(20,20.1,0,0)).key,'sa.h.shift','no spread to compare with');
+ assert.deepEqual(S.saHeadline({check:'empty_rate_change',column:'f',detail:{baseline:0,current:0.25}}),{key:'sa.h.empty',params:{column:'f',a:0,b:0.25}});
+ assert.deepEqual(S.saHeadline({check:'volume_change',column:null,detail:{direction:'drop',current:160,baseline_min:400,baseline_max:400}}),
+  {key:'sa.h.rows_drop',params:{n:160,lo:400,hi:400}});
+ assert.equal(S.saHeadline({check:'volume_change',column:null,detail:{direction:'increase',current:900,baseline_min:400,baseline_max:400}}).key,'sa.h.rows_increase');
+ assert.deepEqual(S.saHeadline({check:'sampling_interval_change',column:'ts',detail:{baseline_seconds:60,current_seconds:120}}),
+  {key:'sa.h.interval',params:{column:'ts',a:60,b:120}});
+ assert.deepEqual(S.saHeadline({check:'freshness',column:'ts',detail:{lag_seconds:1800,sla_seconds:600}}),{key:'sa.h.late',params:{column:'ts',lag:1800,sla:600}});
+ for(const [check,key] of [['column_missing','sa.h.missing'],['column_added','sa.h.added']])
+  assert.deepEqual(S.saHeadline({check,column:'c',detail:{}}),{key,params:{column:'c'}});
+ assert.deepEqual(S.saHeadline({check:'role_change',column:'c',detail:{baseline:'numeric',current:'text'}}),{key:'sa.h.role',params:{column:'c',a:'numeric',b:'text'}});
+ assert.deepEqual(S.saHeadline(null,{check:'flatline',column:'t'}),{key:'sa.h.profile.flatline',params:{column:'t'}});
+ assert.deepEqual(S.saHeadline({check:'something_new',column:'c',detail:{}}),{key:'sa.h.other',params:{column:'c'}});
+ for(const key of ['sa.h.scale','sa.h.scale_down','sa.h.shift_up','sa.h.shift_down','sa.h.wider','sa.h.narrower','sa.h.shift','sa.h.empty','sa.h.rows_drop','sa.h.rows_increase','sa.h.interval','sa.h.late','sa.h.missing','sa.h.added','sa.h.role','sa.h.other','sa.h.profile.flatline','sa.h.profile.duplicate_rows','sa.h.profile.timestamp_duplicate'])
+  assert.ok(STRINGS[key],`${key} is missing`);
+}
+// ---------- health matrix ----------
+{
+ const comparison={findings:[{check:'distribution_shift',column:'p',detail:{}},{check:'column_missing',column:'q',detail:{}},{check:'column_added',column:'z',detail:{}},{check:'volume_change',column:null,detail:{}}],
+  not_evaluated:[{check:'freshness',column:'ts',reason:'no_as_of'},{check:'distribution_shift',column:'r',reason:'too_few_values'}],
+  measurements:{psi:{p:5,t:0.01}}};
+ const hm=S.saHealth(comparison,['ts','t','p','q','r','label'],['ts','t','p','r','z','label']);
+ const row=name=>hm.columns.find(c=>c.name===name);
+ assert.deepEqual(hm.columns.map(c=>c.name),['ts','t','p','q','r','label','z']);
+ assert.deepEqual([row('p').schema.state,row('p').empty.state,row('p').distribution.state],['ok','ok','changed']);
+ assert.deepEqual([row('t').distribution.state,row('label').distribution.state],['ok','na']);
+ assert.deepEqual([row('q').schema.state,row('q').empty.state,row('q').distribution.state],['changed','na','na']);
+ assert.deepEqual([row('z').schema.state,row('z').empty.state,row('z').distribution.state],['changed','na','na']);
+ assert.equal(row('q').schema.reason,'column_missing');assert.equal(row('z').schema.reason,'column_added');
+ assert.deepEqual(row('r').distribution,{state:'skipped',reason:'too_few_values'});
+ assert.deepEqual([hm.file.volume.state,hm.file.sampling.state,hm.file.freshness.state],['changed','ok','skipped']);
+ assert.equal(hm.file.freshness.reason,'no_as_of');
+ const cells=hm.columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(hm.file));
+ assert.deepEqual(hm.counts,{ok:cells.filter(c=>c.state==='ok').length,changed:4,skipped:2});
+ const role={findings:[{check:'role_change',column:'t',detail:{}},{check:'empty_rate_change',column:'label',detail:{}},{check:'sampling_interval_change',column:'ts',detail:{}},{check:'freshness',column:'ts',detail:{}}],
+  not_evaluated:[{check:'distribution_shift',column:'t',reason:'role_changed'}],measurements:{psi:{}}};
+ const h2=S.saHealth(role,['t','label'],['t','label']);
+ assert.equal(h2.columns[0].schema.state,'changed');assert.equal(h2.columns[0].schema.reason,'role_change');
+ assert.equal(h2.columns[0].distribution.state,'skipped');assert.equal(h2.columns[1].empty.state,'changed');
+ assert.deepEqual([h2.file.sampling.state,h2.file.freshness.state],['changed','changed']);
+ const none=S.saHealth({findings:[],not_evaluated:[{check:'sampling_interval_change',column:'ts',reason:'too_few_intervals'}]},['a'],['a']);
+ assert.equal(none.file.sampling.state,'skipped');assert.equal(none.columns[0].distribution.state,'na');
+}
+// ---------- the step strip ----------
+{
+ const keys=['files','compare','explain','ai','report'];
+ const st=x=>S.saSteps(x).map(s=>s.state);
+ assert.deepEqual(S.saSteps({}).map(s=>s.key),keys);
+ assert.deepEqual(st({}),['active','todo','todo','todo','todo']);
+ assert.deepEqual(st({busy:true}),['done','active','todo','todo','todo']);
+ assert.deepEqual(st({result:{model:{state:'inconsistent'}},ai:{state:'running'}}),['done','done','done','active','todo']);
+ assert.deepEqual(st({result:{model:{state:'inconsistent'}},ai:{state:'busy'}}),['done','done','done','active','todo']);
+ assert.deepEqual(st({result:{model:{state:'inconsistent'}},ai:{state:'done'}}),['done','done','done','done','active']);
+ assert.deepEqual(st({result:{model:{state:'inconsistent'}},ai:{state:'error'}}),['done','done','done','done','active']);
+ assert.deepEqual(st({result:{model:{state:'consistent'}},ai:{state:'not_asked'}}),['done','done','done','done','active']);
+ for(const k of keys)assert.ok(STRINGS['sa.step.'+k],`sa.step.${k} missing`);
+}
 console.log('sensor analysis core verified.');

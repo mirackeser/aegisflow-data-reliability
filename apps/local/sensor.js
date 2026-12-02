@@ -61,7 +61,113 @@ function saBrief(c){
  return out(c.model.state==='consistent'?'sa.brief.ok':'sa.brief.partial',{},'sa.next.print');
 }
 
-if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,saProblem,saModel,saComment,saCommentKey,saBrief};
+// ---------- drawing data (pure): the charts read the uploaded files in the browser, nothing is sent again ----------
+// RFC 4180 CSV: quoted cells, doubled quotes, CRLF and a leading byte-order mark; blank lines are skipped.
+function saParseCsv(text){
+ const src=String(text).replace(/^﻿/,''),records=[];
+ let row=[],cell='',quoted=false,touched=false;
+ const end=()=>{if(touched||row.length){row.push(cell);records.push(row);}row=[];cell='';touched=false;};
+ for(let i=0;i<src.length;i++){
+  const ch=src[i];
+  if(quoted){if(ch!=='"')cell+=ch;else if(src[i+1]==='"'){cell+='"';i++;}else quoted=false;}
+  else if(ch==='"'){quoted=true;touched=true;}
+  else if(ch===','){row.push(cell);cell='';touched=true;}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&src[i+1]==='\n')i++;end();}
+  else{cell+=ch;touched=true;}
+ }
+ end();
+ return {header:records[0]||[],rows:records.slice(1)};
+}
+// One column as numbers: a blank cell is empty (its index is kept), a non-numeric cell is null but not empty.
+function saColumn(table,name){
+ let k=table.header.indexOf(name);
+ if(k<0)k=table.header.findIndex(n=>n.trim()===name);
+ if(k<0)return null;
+ const values=[],empties=[];
+ table.rows.forEach((row,i)=>{
+  const cell=(row[k]??'').trim();
+  if(!cell){empties.push(i);values.push(null);return;}
+  const v=Number(cell);values.push(Number.isFinite(v)?v:null);
+ });
+ return {values,empties};
+}
+// Mean and population standard deviation over the numeric values.
+function saStats(values){
+ const xs=values.filter(v=>v!==null&&Number.isFinite(v));
+ if(!xs.length)return {n:0,mean:null,sd:null};
+ const mean=xs.reduce((a,b)=>a+b,0)/xs.length;
+ return {n:xs.length,mean,sd:Math.sqrt(xs.reduce((a,b)=>a+(b-mean)**2,0)/xs.length)};
+}
+// At most ``max`` points: each bucket keeps its lowest and highest value, so a single spike is never drawn away.
+function saDownsample(values,max=600){
+ const points=values.map((v,i)=>({i,v})).filter(p=>p.v!==null&&Number.isFinite(p.v));
+ if(points.length<=max)return points;
+ const buckets=Math.max(1,Math.floor(max/2)),size=Math.ceil(points.length/buckets),out=[];
+ for(let s=0;s<points.length;s+=size){
+  const part=points.slice(s,s+size);
+  let lo=part[0],hi=part[0];
+  for(const p of part){if(p.v<lo.v)lo=p;if(p.v>hi.v)hi=p;}
+  out.push(...(lo===hi?[lo]:lo.i<hi.i?[lo,hi]:[hi,lo]));
+ }
+ return out;
+}
+// A one-line, plain-language headline for a finding (or a profile observation): a key and raw parameters.
+function saHeadline(finding,observation=null){
+ if(!finding)return {key:'sa.h.profile.'+observation.check,params:{column:observation.column}};
+ const column=finding.column,d=finding.detail||{};
+ switch(finding.check){
+  case 'distribution_shift':{
+   const {baseline_mean:bm,current_mean:cm,baseline_sd:bs,current_sd:cs}=d;
+   if(bm&&cm&&bm*cm>0&&Math.abs(Math.log10(cm/bm))>=0.9)
+    return cm>bm?{key:'sa.h.scale',params:{column,r:String(Math.round(cm/bm))}}:{key:'sa.h.scale_down',params:{column,r:String(Math.round(bm/cm))}};
+   if(bs>0){
+    const k=Math.abs(cm-bm)/bs;
+    if(k>=0.5)return {key:cm>bm?'sa.h.shift_up':'sa.h.shift_down',params:{column,k:k.toFixed(1)}};
+    if(cs/bs>=1.5)return {key:'sa.h.wider',params:{column}};
+    if(cs/bs<=0.8)return {key:'sa.h.narrower',params:{column}};
+   }
+   return {key:'sa.h.shift',params:{column}};
+  }
+  case 'empty_rate_change':return {key:'sa.h.empty',params:{column,a:d.baseline,b:d.current}};
+  case 'volume_change':return {key:d.direction==='drop'?'sa.h.rows_drop':'sa.h.rows_increase',params:{n:d.current,lo:d.baseline_min,hi:d.baseline_max}};
+  case 'sampling_interval_change':return {key:'sa.h.interval',params:{column,a:d.baseline_seconds,b:d.current_seconds}};
+  case 'freshness':return {key:'sa.h.late',params:{column,lag:d.lag_seconds,sla:d.sla_seconds}};
+  case 'column_missing':return {key:'sa.h.missing',params:{column}};
+  case 'column_added':return {key:'sa.h.added',params:{column}};
+  case 'role_change':return {key:'sa.h.role',params:{column,a:d.baseline,b:d.current}};
+  default:return {key:'sa.h.other',params:{column}};
+ }
+}
+// The health matrix: per column its schema, empty-rate and distribution checks, and the three file-level checks.
+// A cell is ok, changed, skipped (with the engine's reason) or na (the check does not apply to that column).
+function saHealth(comparison,refHeader,curHeader){
+ const found=(check,column)=>comparison.findings.find(f=>f.check===check&&(column===undefined||f.column===column));
+ const skipped=(check,column)=>comparison.not_evaluated.find(n=>n.check===check&&(column===undefined||n.column===column));
+ const psi=comparison.measurements?.psi||{},cell=(state,reason)=>reason?{state,reason}:{state};
+ const columns=[...refHeader,...curHeader.filter(n=>!refHeader.includes(n))].map(name=>{
+  const schemaFinding=['column_missing','column_added','role_change'].map(check=>found(check,name)).find(Boolean);
+  const schema=schemaFinding?cell('changed',schemaFinding.check):cell('ok');
+  if(!refHeader.includes(name)||!curHeader.includes(name))return {name,schema,empty:cell('na'),distribution:cell('na')};
+  const skip=skipped('distribution_shift',name);
+  return {name,schema,empty:cell(found('empty_rate_change',name)?'changed':'ok'),
+   distribution:found('distribution_shift',name)?cell('changed'):skip?cell('skipped',skip.reason):name in psi?cell('ok'):cell('na')};
+ });
+ const fileCell=check=>{const skip=skipped(check);return found(check)?cell('changed'):skip?cell('skipped',skip.reason):cell('ok');};
+ const file={volume:fileCell('volume_change'),sampling:fileCell('sampling_interval_change'),freshness:fileCell('freshness')};
+ const counts={ok:0,changed:0,skipped:0};
+ for(const c of columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(file)))if(c.state in counts)counts[c.state]++;
+ return {columns,file,counts};
+}
+// The five-step strip at the top of the page.
+const SA_STEPS=['files','compare','explain','ai','report'];
+function saSteps({busy=false,result=null,ai=null}={}){
+ const waiting=ai&&(ai.state==='running'||ai.state==='busy');
+ const at=result?(waiting?3:4):busy?1:0;
+ return SA_STEPS.map((key,i)=>({key,state:i<at?'done':i===at?'active':'todo'}));
+}
+
+if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
