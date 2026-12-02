@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 72, a presentation-grade analysis page (see the last section). Increments 46 to 71 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 73, a usable everyday system: one-click start, real spreadsheet files, saved history with trends and a plain-language agent workflow (see the last section). Increments 46 to 72 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -505,3 +505,39 @@ tested in `test_sensor.cjs`, including the headlines and matrix counts for the f
 Checked in the browser: the five examples and a file with a missing and an added column, in Turkish and English, on
 desktop and at 375 px; keyboard focus on the drop zones; the print rules applied on screen. A real drag and drop and the
 browser's print dialog were not exercised by the automated checks.
+
+## Increment 73 — one-click start, real files, history and the agent workflow
+
+The analysis became something a person can use day to day. Nothing in the engine's checks or the agents changed.
+
+- **One-click start.** `workbench.py --open` opens the signed-in page. The token rides in the URL fragment, which is
+  never sent to the server or in a Referer; the page reads it once, keeps it in memory only and removes it from the
+  address bar and history entry. The link is not printed. Pasting the token still works.
+- **Real files** (`aegisflow_dr.tabular`, `/api/convert`). Excel `.xlsx` (first sheet, standard library only; dates
+  and times become ISO 8601, exponent numbers become plain decimals), text tables separated by commas, semicolons or
+  tabs, UTF-8 or Windows Turkish (cp1254), and decimal commas (`12,5`, `1.234,5`), converted only in columns made
+  entirely of such numbers. Old `.xls` is refused with a clear message. The reader is bounded (5 MB input, a shared
+  30 MB budget for the XML parts it reads, the engine's row, column and size limits) and refuses XML with a document
+  type declaration before parsing. An Excel copy of the reference example converts to a byte-identical CSV.
+  100% branch coverage.
+- **History** (`/saved`, `analysis_store.py`). Every finished analysis is saved in `analyses.json` (owner-only, atomic
+  writes, the newest 100, moved aside if unreadable): file names, verdict, per-column mean and state, and the page's
+  view (comparison, candidate explanations, health matrix, downsampled chart series), never the raw files. A saved
+  analysis reopens with its charts, its model comment and, while the run is still retained, its agent workflow. The
+  trend shows one sensor's mean in each analysis with changed ones marked; it describes past results and is not a
+  forecast.
+- **Agent workflow** (`agentflow.js`). The agents now run for every analysis, also a consistent one. The panel shows,
+  live while the run works (a new `activity` list in the run detail) and from the sealed record afterwards, who took
+  the job (the Planner), where the Router sent it, and the specialists, explanation, Judge and approval stages.
+  Clicking an agent shows why it ran, what it found as plain sentences (45 kinds, from fixed keys; an unknown claim
+  reads "recorded an output") and how the Judge treated its claims. Bookkeeping agents are folded away; agents that
+  were not needed are listed with the reason.
+- **Advanced menu.** Grouped into "Agents" and "Earlier order-data demo", each item with a one-line description.
+  Nothing was removed.
+
+Tests: `tests/test_tabular.py`, `apps/local/test_analysis_store.py`, an `activity` check in `test_agent_runs.py`,
+`test_agentflow.cjs` and `test_saved.cjs`. Checked in the browser: the one-click link, the five examples with the
+agents (each finished within about ten seconds with the local model), a semicolon CSV with decimal commas, reopening a
+saved analysis and its agent output, the trend chart, and the history at 375 px. A real `.xlsx` was checked through
+`/api/convert` from Python, not by dropping a file in the browser.
+

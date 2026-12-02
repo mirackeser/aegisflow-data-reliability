@@ -21,6 +21,8 @@
 <script src="/incident.js" defer></script>
 <script src="/report.js" defer></script>
 <script src="/quality.js" defer></script>
+<script src="/agentflow.js" defer></script>
+<script src="/saved.js" defer></script>
 <script src="/sensor.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
@@ -33,17 +35,20 @@
  </a>
  <nav id="main-nav" aria-label="Main navigation">
   <a class="route nav-primary" href="/analyze" data-i18n="nav.analyze">Analysis</a>
+  <a class="route" href="/saved" data-i18n="nav.saved">History</a>
   <a class="route" href="/quality" data-i18n="nav.quality">Measured quality</a>
   <details class="nav-more">
    <summary data-i18n="nav.more">Advanced</summary>
    <div class="nav-more-list">
-    <a class="route" href="/overview" data-i18n="nav.overview">Command Center</a>
-    <a class="route" href="/flow" data-i18n="nav.flow">Agent flow</a>
-    <a class="route" href="/investigations" data-i18n="nav.investigations">Investigations</a>
-    <a class="route" href="/sources" data-i18n="nav.sources">Data sources</a>
-    <a class="route" href="/activity" data-i18n="nav.activity">Execution flow</a>
-    <a class="route" href="/history" data-i18n="nav.history">Reports</a>
-    <a class="route" href="/agents" data-i18n="nav.agents">Capability map</a>
+    <p class="nav-group" data-i18n="nav.g.agents">Agents</p>
+    <a class="route" href="/flow"><span data-i18n="nav.flow">Agent flow</span><small data-i18n="nav.d.flow"></small></a>
+    <a class="route" href="/agents"><span data-i18n="nav.agents">Capability map</span><small data-i18n="nav.d.agents"></small></a>
+    <p class="nav-group" data-i18n="nav.g.legacy">Earlier order-data demo</p>
+    <a class="route" href="/overview"><span data-i18n="nav.overview">Command Center</span><small data-i18n="nav.d.overview"></small></a>
+    <a class="route" href="/investigations"><span data-i18n="nav.investigations">Investigations</span><small data-i18n="nav.d.investigations"></small></a>
+    <a class="route" href="/sources"><span data-i18n="nav.sources">Data sources</span><small data-i18n="nav.d.sources"></small></a>
+    <a class="route" href="/activity"><span data-i18n="nav.activity">Execution flow</span><small data-i18n="nav.d.activity"></small></a>
+    <a class="route" href="/history"><span data-i18n="nav.history">Reports</span><small data-i18n="nav.d.history"></small></a>
    </div>
   </details>
  </nav>
@@ -78,7 +83,7 @@
   <div id="page-actions" class="page-actions"></div>
  </div>
  <section id="access" class="access-panel" hidden aria-label="Local session">
-  <p data-i18n="access.help">Unlock private results on this computer. The token is in the private state folder (file: access-token) and stays only in this page's memory.</p>
+  <p data-i18n="access.help">The easiest way in: start the workbench with --open and the signed-in page opens by itself. Otherwise paste the token from the private state folder (file: access-token). It stays only in this page's memory.</p>
   <label for="token" data-i18n="access.label">Access token</label>
   <div class="access-row"><input id="token" type="password" autocomplete="off"><button id="connect" class="primary" type="button" data-i18n="access.connect">Connect workspace</button></div>
  </section>
@@ -86,6 +91,7 @@
  <div id="page-brief" class="page-brief" aria-label="Page guide"></div>
 
  <section class="screen" data-screen="analyze" aria-labelledby="page-title"><div id="screen-analyze"></div></section>
+ <section class="screen" data-screen="saved" aria-labelledby="page-title"><div id="screen-saved"></div></section>
  <section class="screen" data-screen="overview" aria-labelledby="page-title"><div id="screen-overview"></div></section>
  <section class="screen" data-screen="investigations" aria-labelledby="page-title"><div id="screen-investigations"></div></section>
  <section class="screen" data-screen="sources" aria-labelledby="page-title"><div id="screen-sources"></div></section>
