@@ -213,7 +213,7 @@ function saFields(){
  const refs=h('input',{type:'file',id:'sa-refs',class:'sa-file-input',accept:SA_ACCEPT,multiple:true});
  const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:SA_ACCEPT});
  const asOf=h('input',{type:'datetime-local',id:'sa-asof',step:'1'});
- refs.onchange=()=>{saRefs=[...refs.files];saChanged();};
+ refs.onchange=()=>{saRefs=[...refs.files];saRefSet=null;saChanged();};
  file.onchange=()=>{saFile=file.files[0]||null;saChanged();};
  asOf.onchange=()=>{saAsOf=asOf.value;saChanged();};
  saInputs={refs,file,asOf};return saInputs;
@@ -241,6 +241,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const converted=await Promise.all([...refs,file].map(saNormalize));
   const notes=converted.map(c=>c.note).filter(saNoteNeeded);
   refs=converted.slice(0,-1).map(c=>c.file);file=converted[converted.length-1].file;
+  const refFiles=refs;
   const references_b64=await Promise.all(refs.map(blBase64)),csv_b64=await blBase64(file);
   const saved=await request('/api/baselines/save','POST',JSON.stringify({name:SA_BASELINE,references_b64,analysis:true}),JSON_HEADERS);
   const body={name:SA_BASELINE,csv_b64};
@@ -259,7 +260,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
   const model=saModel(comparison,record),health=saHealth(comparison,refHeader,curHeader);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
-  result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,
+  result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,
    comparison,refHeader,curHeader,health,series,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
@@ -269,6 +270,62 @@ async function saAnalyse(refs,file,asOf,example=null){
  render();
  document.getElementById(result?'sa-verdict':'sa-error')?.focus();
  if(result){saSave(seq);saAsk(seq);}
+}
+// ---------- reference library ----------
+// Named reference sets kept on this computer: choose one instead of picking the trusted files again.
+let saLib=null,saLibLoading=false,saRefSet=null,saLibNaming=false,saLibBusy=false,saLibMessage='';
+async function saLibLoad(){
+ if(saLibLoading||!connected)return;
+ saLibLoading=true;
+ try{saLib=(await request('/api/references')).sets;}catch{saLib=[];}
+ saLibLoading=false;
+ if(document.body.dataset.screen==='analyze')render();
+}
+async function saLibUse(name){
+ if(!name){saRefSet=null;saRefs=[];saChanged();return;}
+ saLibBusy=true;render();
+ try{
+  const set=await request('/api/references/get','POST',JSON.stringify({name}),JSON_HEADERS);
+  saRefs=set.files.map(f=>new File([Uint8Array.from(atob(f.csv_b64),c=>c.charCodeAt(0))],f.name,{type:'text/csv'}));
+  saRefSet=name;saLibMessage='';
+ }catch(error){saLibMessage=error.message;}
+ saLibBusy=false;saChanged();
+ document.getElementById('sa-lib')?.focus();
+}
+async function saLibSave(name){
+ const r=saResult;
+ if(!r||!name.trim())return;
+ saLibBusy=true;render();
+ try{
+  const files=await Promise.all(r.refFiles.map(async f=>({name:f.name,csv_b64:await blBase64(f)})));
+  await request('/api/references/save','POST',JSON.stringify({name:name.trim(),files}),JSON_HEADERS);
+  saLib=null;saRefSet=name.trim();r.refSet=saRefSet;saLibNaming=false;saLibMessage=t('sa.lib.saved',{name:name.trim()});
+ }catch(error){saLibMessage=error.message;}
+ saLibBusy=false;render();
+}
+async function saLibRemove(name){
+ if(!confirm(t('sa.lib.remove.confirm',{name})))return;
+ try{await request('/api/references/remove','POST',JSON.stringify({name}),JSON_HEADERS);saLibMessage=t('sa.lib.removed',{name});if(saRefSet===name)saRefSet=null;}
+ catch(error){saLibMessage=error.message;}
+ saLib=null;render();
+}
+function saLibraryRow(){
+ if(!connected)return null;
+ if(saLib===null){saLibLoad();return null;}
+ const r=saResult,canSave=r&&!r.example&&!r.reopened&&r.refFiles?.length&&!r.refSet;
+ const select=h('select',{id:'sa-lib',disabled:saBusy||saLibBusy,onchange:e=>saLibUse(e.target.value)},
+  h('option',{value:'',text:t(saLib.length?'sa.lib.none':'sa.lib.empty')}),
+  saLib.map(set=>h('option',{value:set.name,selected:saRefSet===set.name?true:null,text:t('sa.lib.option',{name:set.name,n:N(set.files.length)})})));
+ return h('div',{class:'sa-lib'},
+  h('div',{class:'sa-lib-pick'},h('label',{for:'sa-lib',text:t('sa.lib.label')}),select,
+   saRefSet&&saLib.some(s=>s.name===saRefSet)?h('button',{type:'button',class:'text-button',onclick:()=>saLibRemove(saRefSet)},t('sa.lib.remove')):null),
+  canSave&&!saLibNaming?h('button',{type:'button',class:'secondary',disabled:saLibBusy,onclick:()=>{saLibNaming=true;render();document.getElementById('sa-lib-name')?.focus();}},t('sa.lib.keep')):null,
+  canSave&&saLibNaming?h('form',{class:'sa-lib-form',onsubmit:e=>{e.preventDefault();saLibSave(document.getElementById('sa-lib-name').value);}},
+   h('label',{for:'sa-lib-name',text:t('sa.lib.name')}),
+   h('input',{id:'sa-lib-name',type:'text',maxlength:'80',required:true,value:r.refNames[0].replace(/\.[^.]+$/,'')}),
+   h('button',{type:'submit',class:'primary',disabled:saLibBusy},t('sa.lib.save')),
+   h('button',{type:'button',class:'secondary',onclick:()=>{saLibNaming=false;render();}},t('sa.lib.cancel'))):null,
+  saLibMessage?h('p',{class:'hint',role:'status',text:saLibMessage}):null);
 }
 // ---------- history ----------
 // Every finished analysis is saved: the summary for the history list and trend, and the page's view for reopening.
@@ -375,7 +432,7 @@ async function saExample(example){
   const load=async name=>{const response=await fetch('/examples/'+name,{cache:'no-store'});if(!response.ok)throw new Error();
    return new File([await response.blob()],name,{type:'text/csv'});};
   const [reference,file]=await Promise.all([load('reference.csv'),load(example.file)]);
-  saRefs=[reference];saFile=file;
+  saRefs=[reference];saFile=file;saRefSet=null;
   await saAnalyse([reference],file,SA_AS_OF,example.key);
  }catch{saError='sa.err.example';render();}
 }
@@ -444,7 +501,7 @@ function saZone(kind){
   e.preventDefault();zone.classList.remove('over');
   const dropped=[...(e.dataTransfer?.files||[])];
   if(!dropped.length||saBusy)return;
-  if(kind==='refs')saRefs=dropped;else saFile=dropped[0];
+  if(kind==='refs'){saRefs=dropped;saRefSet=null;}else saFile=dropped[0];
   saChanged();
  };
  return zone;
@@ -454,6 +511,7 @@ function saFilesPanel(){
  return h('section',{class:'panel sa-files','aria-labelledby':'sa-files-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')}),h('small',{text:t('sa.files.local')})),
   h('div',{class:'sa-zones'},saZone('refs'),h('span',{class:'sa-vs','aria-hidden':'true',text:'vs'}),saZone('file')),
+  saLibraryRow(),
   h('div',{class:'sa-run-row'},
    h('div',{class:'bl-field sa-asof'},h('label',{for:f.asOf.id,text:t('sa.asof.label')}),f.asOf,h('small',{text:t('sa.asof.x')})),
    h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy,'aria-busy':saBusy?'true':null,onclick:()=>saAnalyse(saRefs,saFile,saAsOf)},

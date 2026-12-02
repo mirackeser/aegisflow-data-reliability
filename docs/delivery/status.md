@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 73, a usable everyday system: one-click start, real spreadsheet files, saved history with trends and a plain-language agent workflow (see the last section). Increments 46 to 72 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 74, a reference library and a history export on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 73 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -541,3 +541,23 @@ agents (each finished within about ten seconds with the local model), a semicolo
 saved analysis and its agent output, the trend chart, and the history at 375 px. A real `.xlsx` was checked through
 `/api/convert` from Python, not by dropping a file in the browser.
 
+
+## Increment 74 — a reference library and a history export
+
+Two things that save repeated work. The engine and the agents did not change.
+
+- **Reference library** (`reference_store.py`, `/api/references`). After an analysis with uploaded reference files,
+  "Keep this reference for next time" saves them under a name (prefilled from the first file). Next time the person
+  picks the name instead of finding the files again. The library keeps the converted engine CSV, so a saved Excel
+  reference is not converted twice. It lives in `references.json` in the state directory: owner-only, atomic writes,
+  moved aside if unreadable, at most 10 sets of up to 5 files of 1 MB each. Saving under an existing name replaces
+  that set. Deleting asks first. Unlike the history, the library stores file contents, because that is its purpose;
+  they stay on this computer. Examples and reopened analyses cannot be saved as references.
+- **History export.** "Download as CSV" on `/saved` writes one row per analysis: time, file, references, verdict,
+  findings, records, changed sensors and one mean column per sensor. It is a UTF-8 file with a BOM so that Excel
+  opens it as Turkish text. A cell that starts with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'`,
+  so that a spreadsheet does not run it as a formula.
+
+Tests: `apps/local/test_reference_store.py` (store and HTTP) and the export in `test_saved.cjs`. Checked in the
+browser: save a two-file reference set, pick it in a clean page and analyse a new file against it, delete it, and
+download the history CSV. The file was read from the page's Blob, not opened in Excel.

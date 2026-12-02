@@ -55,4 +55,10 @@ assert.equal(S.saSeries('v',cur,[S.saParseCsv('v\nx\n')]).band,null);
 const item=(check,column,source='baseline')=>({observation:{check,column,source},finding:source==='baseline'?{check,column}:null});
 assert.deepEqual(S.saChartColumns({findings:[item('distribution_shift','a'),item('empty_rate_change','b'),item('distribution_shift','a'),
  item('volume_change',null),item('flatline','c','profile'),item('outlier','d','profile')]}),['a','b','c']);
+// The CSV export: one mean column per sensor, quoting, and no formula injection.
+const exported=V.svCsv([{saved_at:'2026-12-02T10:00:00Z',file:'=cmd.csv',references:['a, b.csv','c.csv'],
+ summary:{state:'inconsistent',findings:2,records:10,columns:[col('temp',21,'changed'),col('flow',5),col('ts',null)]}}]).split('\r\n');
+assert.equal(exported[0],'saved_at,file,references,state,findings,records,changed_sensors,mean:flow,mean:temp');
+assert.equal(exported[1],"2026-12-02T10:00:00Z,'=cmd.csv,\"a, b.csv; c.csv\",inconsistent,2,10,temp,5,21");
+assert.equal(exported[2],'');
 console.log('history and saved-analysis core verified.');

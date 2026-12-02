@@ -1629,7 +1629,15 @@ const STRINGS={
 'af.name.A33':['Human approval','İnsan onayı'],
 'af.name.A34':['Access checker','Erişim denetçisi'],
 'af.name.A35':['Usage and cost','Kullanım ve maliyet'],
-'af.name.A36':['Evaluation record','Değerlendirme kaydı']
+'af.name.A36':['Evaluation record','Değerlendirme kaydı'],
+'sa.lib.label':['Saved reference','Kayıtlı referans'],'sa.lib.none':['None: I choose files','Yok: dosyaları ben seçeceğim'],
+'sa.lib.empty':['No saved references yet','Henüz kayıtlı referans yok'],'sa.lib.option':['{name} ({n} files)','{name} ({n} dosya)'],
+'sa.lib.keep':['Keep this reference for next time','Bu referansı sonraki analizler için sakla'],'sa.lib.name':['Name','Ad'],
+'sa.lib.save':['Save reference','Referansı kaydet'],'sa.lib.cancel':['Cancel','Vazgeç'],'sa.lib.remove':['Delete this saved reference','Bu kayıtlı referansı sil'],
+'sa.lib.saved':['Saved as "{name}". Next time, choose it instead of the files.','"{name}" adıyla kaydedildi. Bir dahaki sefere dosyalar yerine bunu seçin.'],
+'sa.lib.removed':['"{name}" was deleted from the saved references.','"{name}" kayıtlı referanslardan silindi.'],
+'sa.lib.remove.confirm':['Delete the saved reference "{name}"? Its files are removed from this computer\'s library.','"{name}" kayıtlı referansı silinsin mi? Dosyaları bu bilgisayardaki kitaplıktan kaldırılır.'],
+'sv.export':['Download as CSV','CSV olarak indir']
 };
 function tt(key,fallback){return STRINGS[key]?t(key):fallback;}
 function t(key,params){
