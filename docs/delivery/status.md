@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 74, a reference library and a history export on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 73 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 75, folder watching, after increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 74 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -561,3 +561,29 @@ Two things that save repeated work. The engine and the agents did not change.
 Tests: `apps/local/test_reference_store.py` (store and HTTP) and the export in `test_saved.cjs`. Checked in the
 browser: save a two-file reference set, pick it in a clean page and analyse a new file against it, delete it, and
 download the history CSV. The file was read from the page's Blob, not opened in Excel.
+
+## Increment 75 — folder watching
+
+New files that land in a folder are analysed by themselves. Again, the engine and the agents did not change.
+
+- **How it works** (`watch_store.py`, `GET /api/watch`, `POST /api/watch/start|stop|take`). On the analysis page,
+  "Set up folder watching" asks for the folder's full path and a saved reference set. Files already in the folder
+  are not analysed, only files that arrive afterwards. While the page is open it checks every five seconds. A file is
+  offered once it has stopped changing: the same size and modification time in two checks, and not modified in the
+  last two seconds. The page then takes it, analyses it against the reference set exactly as if it had been dropped
+  in (the agents and the model comment included), and saves it to the history. Files are taken one at a time. The
+  next file waits while an analysis or its agents are still working, or while the person is choosing files by hand.
+  Each taken file is marked in `watch.json` (owner-only, atomic), so a reload, a restart or a second tab does not
+  analyse it again. A file that changes later counts as new. Watching continues after a restart until it is stopped.
+- **What is read.** Only regular files directly in the folder, with the extensions the page accepts (`.csv`, `.tsv`,
+  `.txt`, `.xlsx`) and at most the table reader's 5 MB. Subfolders, symbolic links (`O_NOFOLLOW`), hidden files and
+  Office lock files (`~$…`) are not read. A file that changed between the check and the read is refused and offered
+  again once it settles. A folder with more than 5,000 such files is refused. If the folder disappears or the
+  reference set is deleted, the panel says so and pauses.
+- **What it is not.** There is no background service: nothing is analysed while no page is open. It does not watch
+  subfolders and it does not send anything anywhere.
+
+Tests: `apps/local/test_watch_store.py` covers new-only files, settling, the ignored kinds of file, restart, a file
+changed between check and read, the paused states, refusals and the HTTP routes. Checked in the browser: a folder with
+one existing file (skipped) and four new files arriving in three batches, including across a page reload. Each was
+analysed against the saved reference and saved to the history; then watching was stopped.

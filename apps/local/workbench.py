@@ -23,6 +23,7 @@ from schema_store import SchemaStore
 from baseline_store import BaselineStore, from_base64
 from analysis_store import AnalysisStore
 from reference_store import ReferenceStore
+from watch_store import FolderWatch
 from knowledge_base import MAX_TEXT_BYTES, MAX_USER_DOCUMENTS, KnowledgeBase
 from reference_documents import REFERENCE_DOCUMENTS
 from passage_eval import evaluate as evaluate_passages
@@ -61,6 +62,8 @@ AGENT_RUN_BODY_LIMIT = 2900000
 CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
 ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'remove': 256}
 REFERENCE_BODY_LIMITS = {'save': 6800000, 'get': 512, 'remove': 512}
+# Folder watching: a folder path and a set name to start, one file name to take.
+WATCH_BODY_LIMITS = {'start': 2048, 'stop': 64, 'take': 1024}
 # Simulated plant controls are small JSON objects.
 PLANT_BODY_LIMIT = 256
 # Committed synthetic files for the analysis page (tools/build_sensor_examples.py); served by exact name only.
@@ -99,6 +102,7 @@ class Workbench:
         self.baselines = BaselineStore(self.root)
         self.analyses = AnalysisStore(self.root)
         self.references = ReferenceStore(self.root)
+        self.watch = FolderWatch(self.root, self.references)
         self.agents = RunManager(baselines=self.baselines, retriever=knowledge_retriever(self.kb), store=RunStore(self.root))
         self.model_status = model_status
         self.decisions = DecisionStore(self.root)
@@ -345,6 +349,8 @@ def make_server(workbench, token, port=0, catalog=None):
                 self.respond(200, json.dumps(workbench.schemas.overview()).encode())
             elif self.path == '/api/references' and self.authorized():
                 self.respond(200, json.dumps(workbench.references.overview()).encode())
+            elif self.path == '/api/watch' and self.authorized():
+                self.respond(200, json.dumps(workbench.watch.status()).encode())
             elif self.path == '/api/analyses' and self.authorized():
                 self.respond(200, json.dumps(workbench.analyses.overview()).encode())
             elif self.path.startswith('/api/analyses/') and self.authorized():
@@ -570,6 +576,28 @@ def make_server(workbench, token, port=0, catalog=None):
                     table = normalize_table(from_base64(request['data_b64']))
                     table['csv_b64'] = base64.b64encode(table.pop('csv')).decode()
                     self.respond(200, json.dumps(table).encode())
+                except InputRejected as error:
+                    self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
+                except (ValueError, TypeError):
+                    self.respond(400, b'{}')
+                return
+            if self.path in ('/api/watch/start', '/api/watch/stop', '/api/watch/take'):
+                body = self.read_body('application/json', WATCH_BODY_LIMITS[self.path.rsplit('/', 1)[1]])
+                if body is None:
+                    return
+                try:
+                    request = json.loads(body)
+                    if type(request) is not dict:
+                        raise ValueError('Object required')
+                    if self.path.endswith('/start'):
+                        result = workbench.watch.start(request)
+                    elif self.path.endswith('/stop'):
+                        result = workbench.watch.stop()
+                    else:
+                        result = workbench.watch.take(request.get('name'))
+                    self.respond(200, json.dumps(result).encode())
+                except KeyError:
+                    self.respond(404, b'{"error": "NOT_FOUND"}')
                 except InputRejected as error:
                     self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
                 except (ValueError, TypeError):
