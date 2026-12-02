@@ -2,3 +2,8 @@
 48e78776d049c79210eace8aaee56c0665b7235d:apps/local/flow.js:generic-api-key:378
 # The first version of this file quoted that comparison in its comment and matched the same rule.
 488685c0a1f4e16f82c3456892c366653cacc71d:.gitleaksignore:generic-api-key:1
+# False positives: generic-api-key matched claim-key and sentence-key string literals in the agent workflow UI
+# (agentflow.js) and its test, not secrets.
+74ae24b3e039ed554eade86967612956d39df25f:apps/local/test_agentflow.cjs:generic-api-key:82
+74ae24b3e039ed554eade86967612956d39df25f:apps/local/agentflow.js:generic-api-key:42
+74ae24b3e039ed554eade86967612956d39df25f:apps/local/agentflow.js:generic-api-key:59

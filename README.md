@@ -15,9 +15,10 @@ report.
 
 ### The analysis page
 
-Start the [local workbench](apps/local/README.md), open the session with its access token and you land on
-**Analysis** (`/analyze`). Choose one to five reference files and the new file, or click one of five synthetic
-examples (unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
+Start the [local workbench](apps/local/README.md) with `--open`: the signed-in page opens by itself on
+**Analysis** (`/analyze`), with no token to paste. Choose one to five reference files and the new file (CSV or Excel
+`.xlsx`; semicolons, decimal commas and Windows Turkish text are read too), or click one of five synthetic examples
+(unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
 
 - a verdict: consistent, consistent in the checks that ran, or the number of inconsistencies;
 - each inconsistency in plain words with its numbers, and the candidate explanations the fixed probes support (or the
@@ -25,7 +26,12 @@ examples (unit error, calibration offset, missing values, missing rows, healthy 
 - the checks that could not run, with the reason;
 - the local model's (`qwen3:4b`) suggestions, marked advisory and checked by the Judge; without the model the rest of
   the result stands;
+- the agent workflow in plain words: which agent took the job, which specialists it was routed to, and, for any agent
+  you click, why it ran, what it found and how the Judge treated it;
 - "Save as PDF" with the file names, the new file's SHA-256 and the reference digest.
+
+Every finished analysis is saved on this computer. **History** (`/saved`) lists them (newest first, the latest 100),
+reopens any of them without the original files, and shows one sensor's mean and state across analyses.
 
 The examples are generated data (`tools/build_sensor_examples.py`), not plant data. Findings are fixed-rule differences,
 not causes. The other pages below stay available under **Advanced**.

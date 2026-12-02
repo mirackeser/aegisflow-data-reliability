@@ -1,14 +1,15 @@
 'use strict';
 // Sensor analysis (/analyze): a reference sensor file and a new one in, inconsistencies, candidate explanations, an
-// advisory model comment and a printable report out. It uses only existing endpoints: /api/profile,
-// /api/baselines/save|compare|investigate and /api/agents/run. Findings are fixed-rule differences; candidates are
+// advisory model comment, the agent workflow and a printable report out. Files are first brought to plain CSV by
+// /api/convert (Excel, semicolons, decimal commas); then /api/profile, /api/baselines/save|compare|investigate and
+// /api/agents/run. Every finished analysis is saved (/api/analyses/save) for the history page. Findings are fixed-rule differences; candidates are
 // "consistent with fixed probes", never a cause; the model comment is advisory and checked by the Judge. The pure core
 // is tested in Node (test_sensor.cjs).
 
 if(typeof module!=='undefined'&&typeof incCandidates==='undefined')Object.assign(globalThis,require('./incident.js'));
 
 // ---------- pure core (also used by test_sensor.cjs) ----------
-const SA_BASELINE='_analysis',SA_MAX_REFS=5,SA_MAX_BYTES=1000000,SA_AS_OF='2026-01-02T02:40:00';
+const SA_BASELINE='_analysis',SA_MAX_REFS=5,SA_MAX_BYTES=5000000,SA_AS_OF='2026-01-02T02:40:00';
 const SA_EXAMPLES=[{key:'unit',file:'unit_error.csv'},{key:'offset',file:'calibration_offset.csv'},{key:'values',file:'missing_values.csv'},
  {key:'rows',file:'missing_rows.csv'},{key:'healthy',file:'healthy.csv'}];
 const SA_POLL_MS=1000,SA_POLL_MAX=120;
@@ -158,6 +159,38 @@ function saHealth(comparison,refHeader,curHeader){
  for(const c of columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(file)))if(c.state in counts)counts[c.state]++;
  return {columns,file,counts};
 }
+// The history summary: per current column its mean (numeric cells only) and whether any check marked it changed.
+function saSummary(model,health,curTable,curHeader){
+ const columns=curHeader.slice(0,40).map(name=>{
+  const col=saColumn(curTable,name),st=col?saStats(col.values):{n:0,mean:null},hc=health.columns.find(c=>c.name===name);
+  const cells=hc?[hc.schema,hc.empty,hc.distribution]:[];
+  const status=cells.some(c=>c.state==='changed')?'changed':cells.some(c=>c.state==='skipped')?'skipped':'ok';
+  return {name,mean:st.n?Number(st.mean.toPrecision(6)):null,status};
+ });
+ return {state:model.state,findings:model.count,records:model.records,columns};
+}
+// A numeric column's chart data, computed once from the files and saved with the analysis, so a reopened result draws
+// the same chart without the files.
+function saSeries(name,curTable,refTables){
+ const cur=saColumn(curTable,name),refs=refTables.map(tbl=>saColumn(tbl,name)).filter(Boolean);
+ if(!cur||!refs.length||!cur.values.some(v=>v!==null))return null;
+ const rs=saStats(refs.flatMap(c=>c.values)),cs=saStats(cur.values);
+ const band=rs.n?[rs.mean-3*rs.sd,rs.mean+3*rs.sd]:null;
+ // A loop, not Math.min(...values): a long file would overflow the argument list.
+ let lo=Infinity,hi=-Infinity;
+ for(const v of [...cur.values,...refs[0].values,...(band||[])])if(v!==null){if(v<lo)lo=v;if(v>hi)hi=v;}
+ const curPts=saDownsample(cur.values),refPts=saDownsample(refs[0].values),refN=refs[0].values.filter(v=>v!==null).length;
+ const runs=[];
+ for(const i of cur.empties){const last=runs[runs.length-1];if(last&&i===last[1]+1)last[1]=i;else runs.push([i,i]);}
+ const outside=band&&cs.n?cur.values.filter(v=>v!==null&&(v<band[0]||v>band[1])).length/cs.n:null;
+ return {curLen:cur.values.length,refLen:refs[0].values.length,curPts,refPts,curFull:curPts.length===cs.n,refFull:refPts.length===refN,
+  runs,emptyCount:cur.empties.length,cs,rs,band,outside,lo,hi};
+}
+// The columns a finding draws as a line chart.
+function saChartColumns(model){
+ return [...new Set(model.findings.filter(it=>it.observation.column&&(['distribution_shift','empty_rate_change'].includes(it.finding?.check)||(!it.finding&&it.observation.check==='flatline')))
+  .map(it=>it.observation.column))];
+}
 // The five-step strip at the top of the page.
 const SA_STEPS=['files','compare','explain','ai','report'];
 function saSteps({busy=false,result=null,ai=null}={}){
@@ -167,17 +200,18 @@ function saSteps({busy=false,result=null,ai=null}={}){
 }
 
 if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
- saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps};
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
 // saError is a string key (or a server message shown as sent), so a language switch re-translates it.
+const SA_ACCEPT='.csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 let saRefs=[],saFile=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null,saPrinting=false;
 
 function saFields(){
  if(saInputs)return saInputs;
- const refs=h('input',{type:'file',id:'sa-refs',class:'sa-file-input',accept:'.csv,text/csv',multiple:true});
- const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:'.csv,text/csv'});
+ const refs=h('input',{type:'file',id:'sa-refs',class:'sa-file-input',accept:SA_ACCEPT,multiple:true});
+ const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:SA_ACCEPT});
  const asOf=h('input',{type:'datetime-local',id:'sa-asof',step:'1'});
  refs.onchange=()=>{saRefs=[...refs.files];saChanged();};
  file.onchange=()=>{saFile=file.files[0]||null;saChanged();};
@@ -185,7 +219,16 @@ function saFields(){
  saInputs={refs,file,asOf};return saInputs;
 }
 // New inputs make any shown result (and any pending answer) stale.
-function saChanged(){saSeq++;saBusy=false;saError='';saResult=null;saAi=null;render();}
+function saChanged(){saSeq++;saBusy=false;saError='';saResult=null;saAi=null;afRun=null;afSelected=null;render();}
+// Any table file becomes the engine's CSV on the server (Excel's first sheet, semicolons, decimal commas, Windows
+// Turkish text); the converted file keeps the original name for display. ``note`` says what was converted.
+async function saNormalize(file){
+ const table=await request('/api/convert','POST',JSON.stringify({data_b64:await blBase64(file)}),JSON_HEADERS);
+ const bytes=Uint8Array.from(atob(table.csv_b64),c=>c.charCodeAt(0));
+ const note={name:file.name,format:table.format,sheet:table.sheet,delimiter:table.delimiter,encoding:table.encoding,decimal:table.decimal_comma};
+ return {file:new File([bytes],file.name,{type:'text/csv'}),note};
+}
+const saNoteNeeded=n=>n.format==='xlsx'||n.delimiter!==','||n.encoding!=='utf-8'||n.decimal.length>0;
 const saSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function saAnalyse(refs,file,asOf,example=null){
@@ -195,6 +238,9 @@ async function saAnalyse(refs,file,asOf,example=null){
  const seq=++saSeq;saBusy=true;saError='';saResult=null;saAi=null;render();
  let result=null,error='';
  try{
+  const converted=await Promise.all([...refs,file].map(saNormalize));
+  const notes=converted.map(c=>c.note).filter(saNoteNeeded);
+  refs=converted.slice(0,-1).map(c=>c.file);file=converted[converted.length-1].file;
   const references_b64=await Promise.all(refs.map(blBase64)),csv_b64=await blBase64(file);
   const saved=await request('/api/baselines/save','POST',JSON.stringify({name:SA_BASELINE,references_b64,analysis:true}),JSON_HEADERS);
   const body={name:SA_BASELINE,csv_b64};
@@ -211,15 +257,62 @@ async function saAnalyse(refs,file,asOf,example=null){
   // The files are read again here only to draw them; every judgement above came from the server's checks.
   const [refTables,curTable]=await Promise.all([Promise.all(refs.map(async f=>saParseCsv(await f.text()))),file.text().then(saParseCsv)]);
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
-  result={model:saModel(comparison,record),record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,
-   comparison,refTables,curTable,refHeader,curHeader,health:saHealth(comparison,refHeader,curHeader)};
+  const model=saModel(comparison,record),health=saHealth(comparison,refHeader,curHeader);
+  const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
+  result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,
+   comparison,refHeader,curHeader,health,series,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
  saBusy=false;saResult=result;saError=error;
- saAi=result?{state:result.model.state==='inconsistent'?'running':'not_asked'}:null;
+ saAi=result?{state:'running'}:null;
+ afRun=null;afSelected=null;
  render();
  document.getElementById(result?'sa-verdict':'sa-error')?.focus();
- if(result?.model.state==='inconsistent')saAsk(seq);
+ if(result){saSave(seq);saAsk(seq);}
+}
+// ---------- history ----------
+// Every finished analysis is saved: the summary for the history list and trend, and the page's view for reopening.
+async function saSave(seq){
+ const r=saResult;
+ const view={comparison:r.comparison,record:r.record,profile:r.profile,refHeader:r.refHeader,curHeader:r.curHeader,health:r.health,
+  series:r.series,example:r.example,notes:r.notes};
+ try{
+  const saved=await request('/api/analyses/save','POST',JSON.stringify({file:r.fileName,references:r.refNames,as_of:r.body.as_of??null,
+   summary:r.summary,run_id:null,view}),JSON_HEADERS);
+  if(seq!==saSeq)return;
+  r.savedId=saved.id;r.savedAt=saved.saved_at;svList=null;
+  if(saAi&&saAi.state!=='running'&&saAi.state!=='busy')saAnnotate(r);
+ }catch{if(seq===saSeq){r.saveFailed=true;}}
+ if(seq===saSeq)document.getElementById('sa-saved')?.replaceWith(saSavedNote(r));
+}
+// The model comment (and its run, for the agent workflow) joins the saved analysis once the run has answered.
+function saAnnotate(r){
+ if(!r?.savedId||!saAi)return;
+ request('/api/analyses/annotate','POST',JSON.stringify({id:r.savedId,ai:saAi,run_id:saAi.runId||afRun?.runId||null}),JSON_HEADERS).catch(()=>{});
+}
+function saSavedNote(r){
+ return h('p',{class:'sa-saved-note sa-noprint',id:'sa-saved'},
+  r.saveFailed?h('span',{text:t('sa.saved.failed')}):r.savedId?[saIcon('check'),h('span',{text:t(r.reopened?'sa.saved.reopened':'sa.saved.ok',{at:when(r.savedAt)})}),
+   h('a',{href:'/saved',class:'route text-link',text:t('sa.saved.history')})]:h('span',{text:t('sa.saved.saving')}));
+}
+// Reopen a saved analysis: the verdict, findings and charts come from the saved view; the files are not needed.
+async function saOpenSaved(id){
+ if(!requireSession())return;
+ saChanged();
+ try{
+  const item=await request('/api/analyses/'+encodeURIComponent(id));
+  const v=item.view;
+  saResult={model:saModel(v.comparison,v.record),record:v.record,profile:v.profile,body:{as_of:item.as_of},example:v.example||null,
+   refNames:item.references,fileName:item.file,notes:v.notes||[],comparison:v.comparison,refHeader:v.refHeader,curHeader:v.curHeader,
+   health:v.health,series:v.series||{},summary:item.summary,savedId:item.id,savedAt:item.saved_at,reopened:true};
+  saAi=item.ai||{state:'not_asked'};
+  navigate('/analyze');
+  if(item.run_id){
+   try{const detail=await request('/api/agents/runs/'+encodeURIComponent(item.run_id));afRun={runId:item.run_id,activity:detail.activity||[],record:detail.record};}
+   catch{afRun={runId:null,activity:[],record:null,gone:true};}
+   if(saResult?.savedId===id)render();  // the panel appears only now that its run is known
+  }
+ }catch{saError='sa.err.saved';render();}
 }
 // The comment panel alone is repainted while the model works, so focus elsewhere on the page is kept.
 function saPaintAi(){
@@ -256,6 +349,7 @@ async function saAsk(seq,runId=null){
   }
   if(!runId)comment={state:'busy_end'};
   else{
+   afRun={runId,activity:[],record:null};afRepaint();
    saSetAi({state:'running',runId});
    comment={state:'timeout',runId};
    for(let i=0;i<SA_POLL_MAX;i++){
@@ -263,6 +357,7 @@ async function saAsk(seq,runId=null){
     if(seq!==saSeq)return;
     const detail=await request('/api/agents/runs/'+encodeURIComponent(runId));
     if(seq!==saSeq)return;
+    afRun={runId,activity:detail.activity||[],record:detail.record||null};afRepaint();
     const now=saComment(detail,expect);
     if(now.state!=='running'){comment=now;break;}
    }
@@ -271,6 +366,7 @@ async function saAsk(seq,runId=null){
  finally{if(saAsking===seq)saAsking=0;}
  if(seq!==saSeq)return;
  saSetAi(comment);
+ saAnnotate(saResult);
 }
 async function saExample(example){
  if(saBusy||!requireSession())return;
@@ -388,7 +484,9 @@ function saVerdict(r){
     h('p',{class:'sa-kicker',text:t('sa.verdict.kicker')}),
     h('h2',{id:'sa-verdict-title',text:t('sa.verdict.'+m.state,{n:N(m.count)})}),
     h('p',{class:'sa-verdict-x',text:t('sa.verdict.'+m.state+'.x')}),
-    h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null))),
+    h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
+    r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,
+    saSavedNote(r))),
   h('dl',{class:'sa-tiles'},
    saTile(t('sa.tile.findings'),N(m.count),m.count?'warn':'ok',t(m.count?'sa.tile.findings.x':'sa.tile.findings.none')),
    saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):t('sa.tile.checks.all')),
@@ -400,6 +498,12 @@ function saVerdict(r){
     h('dt',{text:t('sa.report.baseline')}),h('dd',{},h('code',{text:m.baselineDigest})))));
 }
 
+// What the file reader converted, in one sentence per file.
+function saNoteText(n){
+ const parts=[n.format==='xlsx'?t('sa.note.xlsx',{sheet:n.sheet||'1'}):n.delimiter===';'?t('sa.note.semicolon'):n.delimiter==='\t'?t('sa.note.tab'):null,
+  n.encoding==='cp1254'?t('sa.note.cp1254'):null,n.decimal.length?t('sa.note.decimal',{columns:n.decimal.join(', ')}):null].filter(Boolean);
+ return n.name+': '+parts.join('; ');
+}
 // ---------- health matrix ----------
 const SA_CELL_ICON={ok:'ok',changed:'warn',skipped:'skip'};
 function saCellBody(c,check){
@@ -443,20 +547,16 @@ function saTicks(lo,hi){
 // A numeric column: the new series, the first reference faintly behind it, the reference band (mean ± 3 sd over all
 // reference files) and the empty cells as a strip under the axis. Both series are stretched over the same width.
 function saLineChart(name,r){
- const cur=saColumn(r.curTable,name),refs=r.refTables.map(tbl=>saColumn(tbl,name)).filter(Boolean);
- if(!cur||!refs.length||!cur.values.some(v=>v!==null))return null;
- const refAll=refs.flatMap(c=>c.values),rs=saStats(refAll),cs=saStats(cur.values);
- const band=rs.n?[rs.mean-3*rs.sd,rs.mean+3*rs.sd]:null;
- // A loop, not Math.min(...values): a long file would overflow the argument list.
- let lo=Infinity,hi=-Infinity;
- for(const v of [...cur.values,...refs[0].values,...(band||[])])if(v!==null){if(v<lo)lo=v;if(v>hi)hi=v;}
+ const sr=r.series?.[name];
+ if(!sr)return null;
+ const {cs,rs,band}=sr;
+ let {lo,hi}=sr;
  if(lo===hi){lo-=1;hi+=1;}
  const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
  const narrow=saNarrow(),W=narrow?380:720,H=narrow?230:240,l=narrow?46:60,rr=narrow?8:14,top=14,plotB=H-44,strip=plotB+8;
  const xOf=n=>i=>l+(n>1?i/(n-1):0.5)*(W-l-rr),y=v=>top+(hi-v)/(hi-lo)*(plotB-top);
- const xc=xOf(cur.values.length),xr=xOf(refs[0].values.length);
- const curPts=saDownsample(cur.values),refPts=saDownsample(refs[0].values);
- const id='sa-ch-'+(++saChartId),summary=saChartSummary(cs,rs,band,cur);
+ const xc=xOf(sr.curLen),xr=xOf(sr.refLen);
+ const id='sa-ch-'+(++saChartId),summary=saChartSummary(sr);
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart'+(narrow?' narrow':''),role:'img','aria-labelledby':`${id}-t ${id}-d`});
  const title=svgEl('title',{id:id+'-t'}),desc=svgEl('desc',{id:id+'-d'});
  title.textContent=t('sa.chart.label',{column:name});desc.textContent=summary;
@@ -469,25 +569,22 @@ function saLineChart(name,r){
   if(b1>b0)svg.append(svgEl('rect',{x:l,y:b0,width:W-l-rr,height:b1-b0,class:'sa-band'}));
   svg.append(svgEl('line',{x1:l,x2:W-rr,y1:y(rs.mean),y2:y(rs.mean),class:'sa-mean'}));
  }
- svg.append(svgEl('path',{d:saPath(refPts,xr,y,refPts.length===refs[0].values.filter(v=>v!==null).length),class:'sa-line ref'}));
- svg.append(svgEl('path',{d:saPath(curPts,xc,y,curPts.length===cs.n),class:'sa-line cur'}));
+ svg.append(svgEl('path',{d:saPath(sr.refPts,xr,y,sr.refFull),class:'sa-line ref'}));
+ svg.append(svgEl('path',{d:saPath(sr.curPts,xc,y,sr.curFull),class:'sa-line cur'}));
  svg.append(svgEl('line',{x1:l,x2:W-rr,y1:plotB,y2:plotB,class:'sa-axis-line'}));
  // Empty cells: consecutive runs become one block on the strip under the axis.
- const runs=[];
- for(const i of cur.empties){const last=runs[runs.length-1];if(last&&i===last[1]+1)last[1]=i;else runs.push([i,i]);}
- const step=(W-l-rr)/Math.max(1,cur.values.length-1);
- for(const [a,b] of runs)svg.append(svgEl('rect',{x:xc(a)-step/2,y:strip,width:Math.max(2,(b-a+1)*step),height:7,class:'sa-empty'}));
+ const step=(W-l-rr)/Math.max(1,sr.curLen-1);
+ for(const [a,b] of sr.runs)svg.append(svgEl('rect',{x:xc(a)-step/2,y:strip,width:Math.max(2,(b-a+1)*step),height:7,class:'sa-empty'}));
  svg.append(svgText('1',{x:l,y:H-8,class:'sa-axis','text-anchor':'start'}),
-  svgText(N(cur.values.length),{x:W-rr,y:H-8,class:'sa-axis','text-anchor':'end'}),
+  svgText(N(sr.curLen),{x:W-rr,y:H-8,class:'sa-axis','text-anchor':'end'}),
   svgText(t('sa.chart.x'),{x:(l+W-rr)/2,y:H-8,class:'sa-axis','text-anchor':'middle'}));
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
  return h('figure',{class:'sa-figure'},svg,
-  h('ul',{class:'sa-keys'},key('cur',t('sa.chart.cur')),key('ref',t('sa.chart.ref')),band?key('band',t('sa.chart.band')):null,cur.empties.length?key('empty',t('sa.chart.empty')):null),
+  h('ul',{class:'sa-keys'},key('cur',t('sa.chart.cur')),key('ref',t('sa.chart.ref')),band?key('band',t('sa.chart.band')):null,sr.emptyCount?key('empty',t('sa.chart.empty')):null),
   h('figcaption',{class:'hint',text:summary}));
 }
-function saChartSummary(cs,rs,band,cur){
- const outside=band&&cs.n?cur.values.filter(v=>v!==null&&(v<band[0]||v>band[1])).length/cs.n:null;
- return [t('sa.chart.sum.cur',{n:N(cs.n),mean:blNum(cs.mean),sd:blNum(cs.sd),e:N(cur.empties.length)}),
+function saChartSummary({cs,rs,outside,emptyCount}){
+ return [t('sa.chart.sum.cur',{n:N(cs.n),mean:blNum(cs.mean),sd:blNum(cs.sd),e:N(emptyCount)}),
   rs.n?t('sa.chart.sum.ref',{mean:blNum(rs.mean),sd:blNum(rs.sd)}):'',
   outside!==null?t('sa.chart.sum.out',{p:blShare(outside)}):''].filter(Boolean).join(' ');
 }
@@ -634,6 +731,7 @@ function renderSensor(){
   saHero(),
   saFilesPanel(),
   r?saVerdict(r):null,
+  r&&(!r.reopened||afRun)?afPanel():null,
   r?saMatrix(r):null,
   r&&r.model.count?saFindings(r):null,
   r?saComments():null,

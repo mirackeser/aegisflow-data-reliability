@@ -152,7 +152,18 @@ class _Run:
         finished = next((e["data"] for e in self.events if e["type"] == "run_finished"), None)
         return {"run_id": self.run_id, "state": "error" if self.error else "finished" if self.done else "running",
                 "status": finished["status"] if finished else None, "started_at": self.started_at,
-                "finished_at": self.finished_at, "events": len(self.events), "input": dict(self.meta)}
+                "finished_at": self.finished_at, "events": len(self.events), "input": dict(self.meta),
+                "activity": self.activity()}
+
+    def activity(self):
+        """Each agent that started so far, in start order, with ``running``/``finished``: the page's live workflow."""
+        seen = {}
+        for event in self.events:
+            if event["type"] == "agent_started":
+                seen.setdefault(event["agent_id"], "running")
+            elif event["type"] == "agent_finished" and event["agent_id"] in seen:
+                seen[event["agent_id"]] = "finished"
+        return [[agent, state] for agent, state in seen.items()]
 
 
 class RunManager:

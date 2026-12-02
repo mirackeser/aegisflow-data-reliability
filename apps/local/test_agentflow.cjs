@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: Apache-2.0
+// The agent workflow in plain language: stages, routing, and one sentence per claim with every key translated.
+const assert=require('node:assert/strict');
+global.language='en';
+const {STRINGS}=require('./strings.js');
+const A=require('./agentflow.js');
+
+const claim=(text_key,params)=>({text_key,params});
+const agent=(agent_id,status,claims=[],error_code=null,selected=true)=>({agent_id,selected,result:{status,error_code,claims}});
+const record={
+ agents:[
+  agent('A01','COMPLETED',[claim('a01.run_status',{completed:21,skipped:14})]),
+  agent('A02','COMPLETED',[claim('a02.plan',{goals:1,checks:['distribution_shift']}),claim('a02.worded',{goals:['g1']})]),
+  agent('A03','COMPLETED',[claim('a03.selected',{selected:['A10','A20','A23','A24']}),claim('a03.reason',{agent:'A10',reason:'first_specialist'})]),
+  agent('A10','COMPLETED',[claim('a10.profile',{records:400,columns:4,findings:0})]),
+  agent('A20','COMPLETED',[claim('a20.summary',{measured:3,shifted:1}),claim('a20.psi',{column:'temp_c',shifted:true}),claim('a20.psi',{column:'flow',shifted:false})]),
+  agent('A23','SKIPPED',[],'MODEL_UNAVAILABLE'),
+  agent('A24','COMPLETED',[claim('a24.hypothesis',{hypothesis:'hyp-2',mechanism:'calibration_offset',column:'temp_c',status:'supported'})]),
+  agent('A28','COMPLETED',[claim('a28.ranking',{ranking:['hyp-2'],verdict:'single_supported',supported:1})]),
+  agent('A27','FAILED',[],'TIMEOUT'),
+  agent('A35','COMPLETED',[claim('a35.usage',{llm_calls:3}),claim('a35.agent',{agent:'A02'})]),
+  agent('A99','COMPLETED',[claim('a99.new',{})]),
+  agent('A07','SKIPPED',[],'NOT_SELECTED',false)],
+ selection:[{agent_id:'A10',selected:true,reason:'first_specialist'},{agent_id:'A07',selected:false,reason:'no_history'}],
+ judge:{verdicts:[{agent:'A20',verdict:'accepted'},{agent:'A20',verdict:'advisory'},{agent:'A20',verdict:'rejected'},{agent:'A20',verdict:'odd'}]},
+ usage:{agents:{A02:{llm_calls:1,latency_ms:1760},A10:{llm_calls:0,latency_ms:4}}}};
+
+// Stages: read order, only agents that ran; unknown agents are kept under "other"; skipped-not-selected are listed apart.
+const flow=A.afWorkflow(record);
+assert.deepEqual(flow.stages.map(s=>s.key),['take','route','check','explain','judge','background','other']);
+assert.deepEqual(flow.stages.find(s=>s.key==='explain').agents,[{id:'A24',state:'done'},{id:'A23',state:'unavailable'},{id:'A28',state:'done'}]);
+assert.deepEqual(flow.stages.find(s=>s.key==='judge').agents,[{id:'A27',state:'failed'}]);
+assert.deepEqual(flow.notRun,[{id:'A07',reason:'no_history'}]);
+assert.deepEqual(flow.routed,['A10','A20','A23','A24']);
+assert.equal(flow.taker,'A02');assert.equal(flow.router,'A03');assert.equal(flow.running,false);
+// Live: from the activity list before the record is sealed.
+const live=A.afWorkflow(null,[['A02','finished'],['A03','running']]);
+assert.equal(live.running,true);
+assert.deepEqual(live.stages.map(s=>[s.key,s.agents]),[['take',[{id:'A02',state:'done'}]],['route',[{id:'A03',state:'running'}]]]);
+assert.deepEqual(A.afWorkflow(null).stages,[]);
+assert.equal(A.afWorkflow(null).taker,null);
+assert.equal(A.afState(null),'waiting');
+
+// One agent's output: why, sentences (bookkeeping lines dropped), Judge counts, model use and time.
+const a20=A.afAgent(record,'A20');
+assert.deepEqual(a20.claims,[{key:'af.c.a20.shift',params:{n:1,of:3}},{key:'af.c.a20.column',params:{column:'temp_c'}}]);
+assert.deepEqual(a20.judged,{accepted:1,advisory:1,rejected:1});
+assert.equal(A.afAgent(record,'A10').why,'first_specialist');
+assert.equal(A.afAgent(record,'A02').model,true);
+assert.equal(A.afAgent(record,'A02').ms,1760);
+assert.deepEqual(A.afAgent(record,'A03').claims.map(c=>c.key),['af.c.a03']);
+assert.deepEqual(A.afAgent(record,'A35').claims.map(c=>c.key),['af.c.a35']);
+assert.equal(A.afAgent(record,'A28').claims[0].params.mech,'calibration_offset');
+assert.equal(A.afAgent(record,'A23').code,'MODEL_UNAVAILABLE');
+assert.equal(A.afAgent(record,'A99').claims[0].key,'af.c.other');
+assert.equal(A.afAgent(record,'A55'),null);
+assert.equal(A.afAgent({agents:[agent('A10','COMPLETED')]},'A10').ms,null);
+
+// Every claim the runtime emits maps to a translated sentence whose placeholders are all supplied.
+const samples=[
+ ['a01.run_status',{completed:1,skipped:2}],['a02.plan',{goals:1,checks:[]}],['a02.worded',{}],['a03.selected',{selected:[]}],['a04.plan',{waves:5}],
+ ['a05.within_budget',{exceeded:[]}],['a05.within_budget',{exceeded:['tokens']}],['a08.schema_diff',{status:'IDENTICAL'}],['a08.schema_diff',{status:'CHANGED',added:['x'],removed:[]}],
+ ['a10.profile',{records:1,columns:1,findings:0}],['a10.profile',{records:1,columns:1,findings:2}],['a10.finding',{check:'outlier',column:'p',count:3}],
+ ['a11.volume',{changed:false,current:5}],['a11.volume',{changed:true,current:5,baseline_min:9,baseline_max:9}],['a11.freshness',{evaluated:false}],
+ ['a11.freshness',{evaluated:true,stale:false,lag_seconds:1,sla_seconds:3}],['a11.freshness',{evaluated:true,stale:true,lag_seconds:9,sla_seconds:3}],
+ ['a15.watermark',{gaps:0}],['a15.watermark',{gaps:2,duplicates:1}],['a20.summary',{shifted:0,measured:3}],['a22.retrieved',{citations:0}],['a22.retrieved',{citations:2}],
+ ['a23.suggested',{mechanisms:['unit_change']}],['a23.compared',{agreed:['unit_change'],model_only:[]}],['a23.compared',{agreed:[],model_only:['x']}],
+ ['a23.compared',{agreed:['a'],model_only:['b']}],['a24.summary',{hypotheses:5}],['a24.hypothesis',{status:'refuted'}],['a24.hypothesis',{status:'open'}],
+ ['a24.hypothesis',{status:'strange'}],['a25.stop',{stop_reason:'resolved',used:3}],['a25.stop',{stop_reason:'no_informative_probe',used:3}],['a25.stop',{stop_reason:'budget',used:3}],
+ ['a25.probe',{probe:'scale_ratio',column:'t'}],['a26.stored',{}],['a27.verdict',{accepted:3,advisory:1,rejected:0}],['a27.verdict',{accepted:3,advisory:1,rejected:2}],
+ ['a28.ranking',{ranking:['hyp-9'],verdict:'single_supported',supported:1}],['a28.ranking',{ranking:[],verdict:'multiple',supported:2}],['a28.ranking',{ranking:[],supported:0}],
+ ['a29.options',{options:3}],['a33.pending_approval',{decision:'pending'}],['a33.pending_approval',{decision:'approved'}],['a34.reviewed',{denied:0}],['a34.reviewed',{denied:2}],
+ ['a36.recorded',{}],['unknown.key',{}]];
+const keys=new Set();
+for(const [k,p] of samples){
+ const out=A.afClaim({text_key:k,params:p});
+ assert.ok(out,`${k} is shown`);
+ assert.ok(STRINGS[out.key],`${out.key} is translated`);
+ for(const name of [...STRINGS[out.key][0].matchAll(/\{(\w+)\}/g)].map(m=>m[1]))assert.ok(name in out.params,`${out.key} gets {${name}}`);
+ keys.add(out.key);
+}
+assert.equal(A.afClaim({text_key:'a24.hypothesis',params:{status:'strange'}}).key,'af.c.a24.open');
+assert.equal(A.afClaim({text_key:'a28.ranking',params:{ranking:['hyp-9'],verdict:'single_supported',supported:1}}).key,'af.c.a28.none');
+for(const k of ['a03.reason','a04.wave','a35.agent'])assert.equal(A.afClaim({text_key:k}),null);
+assert.deepEqual(A.afClaim({text_key:'a02.plan'}).params,{n:undefined,checks:[]});
+// Names, stages, states, reasons and descriptions shown on the page are translated.
+for(const [stage,ids] of A.AF_STAGES){
+ assert.ok(STRINGS['af.stage.'+stage],`stage ${stage}`);
+ for(const id of ids)assert.ok(STRINGS['flow.name.'+id]&&(STRINGS['af.does.'+id]||STRINGS['role.'+id+'.does']),`agent ${id}`);
+}
+for(const s of ['done','running','unavailable','failed','waiting','not_run'])assert.ok(STRINGS['af.state.'+s]);
+for(const r of ['always','first_specialist','baseline_given','time_column_present','knowledge_source_given','observations_exist','baseline_and_observations','a24_selected','accepted_findings','proposals_exist'])
+ assert.ok(STRINGS['af.why.'+r],`why ${r}`);
+for(const r of ['no_history','not_order_extract','no_log_source','no_cdc_source','no_type_signal','no_second_order_extract','no_failed_agent','no_patch_proposal'])
+ assert.ok(STRINGS['af.skip.'+r],`skip ${r}`);
+console.log(`agent workflow verified (${keys.size} sentence kinds).`);

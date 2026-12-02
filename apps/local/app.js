@@ -15,7 +15,7 @@ const locale=()=>language==='tr'?'tr-TR':'en-GB';
 const A=value=>formatAmount(value,language),P=ratio=>percent(ratio,language),N=n=>Number(n).toLocaleString(locale());
 const when=iso=>iso?new Date(iso).toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'}):'—';
 const PAGES={
- '/analyze':'analyze','/overview':'overview','/investigations':'investigations','/sources':'sources','/activity':'activity','/history':'history','/knowledge':'knowledge','/quality':'quality','/agents':'agents','/flow':'flow','/incident':'incident','/report':'report'};
+ '/analyze':'analyze','/saved':'saved','/overview':'overview','/investigations':'investigations','/sources':'sources','/activity':'activity','/history':'history','/knowledge':'knowledge','/quality':'quality','/agents':'agents','/flow':'flow','/incident':'incident','/report':'report'};
 const WAITING_PLAN=[['contract_check','A09',[]],['profiling','A10',['contract_check']],['reconciliation','A19',['contract_check']],['impact','A13',['contract_check']],
  ['evidence','A26',['contract_check','profiling']],['verification','A27',['evidence']],['human_review','A33',['verification']],['root_cause','A23',['verification']],['remediation','A29',['human_review']]]
  .map(([id,role,depends_on])=>({id,role,depends_on,status:'waiting',reason:null,capability:id}));
@@ -86,6 +86,7 @@ function briefTexts(screen,run){
  if(screen==='flow'){const b=flowBriefNow();return {happened:b.happened,next:{text:b.next,href:null}};}
  if(screen==='incident'){const b=incidentBrief();return {happened:b.happened,next:{text:b.next,href:null}};}
  if(screen==='report'){const b=reportBrief();return {happened:b.happened,next:{text:b.next,href:null}};}
+ if(screen==='saved')return {happened:t('sv.brief'),next:{text:t('sv.brief.next'),href:null}};
  if(screen==='analyze'){const b=saBrief({connected,model:saResult?.model||null});return {happened:t(b.happened.key,b.happened.params),next:{text:t(b.next.key),href:null}};}
  const next=screen==='quality'?{text:t('next.quality'),href:null}:screen==='agents'?{text:t('next.agents'),href:null}:nextStep(run);
  return {happened:screen==='quality'?quaHappened():screen==='agents'?agentsHappened(run):happened(run),next};
@@ -363,9 +364,9 @@ function render(){
  if(screen!=='overview')ccStop();
  if(screen!=='incident')incStop();
  if(screen!=='report')repLeave();
- if(screen!=='analyze')$('page-actions').replaceChildren(...(screen==='history'?[link('/sources',t('cta.new')+' ↗','primary route')]:[]));
+ if(screen!=='analyze'&&screen!=='saved')$('page-actions').replaceChildren(...(screen==='history'?[link('/sources',t('cta.new')+' ↗','primary route')]:[]));
  renderShell();renderBrief(screen,run);
- ({analyze:renderSensor,overview:commandRender,investigations:()=>renderWorkspace(),sources:()=>renderSources(),activity:renderActivity,history:renderHistory,knowledge:renderKnowledge,quality:renderQuality,agents:renderAgents,flow:renderFlow,incident:renderIncident,report:renderReport})[screen]();
+ ({analyze:renderSensor,saved:renderSaved,overview:commandRender,investigations:()=>renderWorkspace(),sources:()=>renderSources(),activity:renderActivity,history:renderHistory,knowledge:renderKnowledge,quality:renderQuality,agents:renderAgents,flow:renderFlow,incident:renderIncident,report:renderReport})[screen]();
  $('notice').hidden=!$('notice').textContent;
 }
 async function refresh(){
@@ -398,4 +399,14 @@ addEventListener('DOMContentLoaded',()=>{
  $('connect').addEventListener('click',connect);
  $('token').addEventListener('keydown',e=>{if(e.key==='Enter')connect();});
  setNotice('');navigate(location.pathname,false);
+ startLink();
 });
+// One-click start (workbench.py --open): the token arrives in the URL fragment, which is never sent to the server. It is
+// read once, kept only in this page's memory, and removed from the address bar and the history entry straight away.
+function startLink(){
+ const match=/^#access=([A-Za-z0-9_-]{16,128})$/.exec(location.hash);
+ if(!location.hash.startsWith('#access='))return;
+ history.replaceState(history.state,'',location.pathname+location.search);
+ if(!match){setNotice(t('notice.link.bad'),true);return;}
+ $('token').value=match[1];connect();
+}

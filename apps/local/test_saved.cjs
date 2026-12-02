@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0
+// History: the sensors offered for a trend, one sensor over time, and the trend sentence; plus the sensor page's saved
+// summary and chart data.
+const assert=require('node:assert/strict');
+global.language='en';
+const {STRINGS}=require('./strings.js');
+const V=require('./saved.js');
+const S=require('./sensor.js');
+
+const analysis=(id,at,columns,state='inconsistent')=>({id,saved_at:at,file:id+'.csv',summary:{state,findings:1,records:10,columns}});
+const col=(name,mean,status='ok')=>({name,mean,status});
+const list=[
+ analysis('b','2026-12-02T10:00:00Z',[col('ts',null),col('temp',21,'changed'),col('flow',5)]),
+ analysis('a','2026-12-01T10:00:00Z',[col('temp',20),col('flow',5)]),
+ analysis('c','2026-12-03T10:00:00Z',[col('temp',22,'changed'),col('pressure',99,'skipped')])];
+
+// The most often changed sensor first, then by name; columns without a numeric mean are not offered.
+assert.deepEqual(V.svSensors(list).map(s=>[s.name,s.count,s.changed]),[['temp',3,2],['flow',2,0],['pressure',1,0]]);
+assert.deepEqual(V.svSensors([]),[]);
+// One sensor, oldest first.
+assert.deepEqual(V.svTrend(list,'temp').map(p=>[p.id,p.mean,p.status]),[['a',20,'ok'],['b',21,'changed'],['c',22,'changed']]);
+assert.deepEqual(V.svTrend(list,'ts'),[]);
+// The sentence.
+const pts=(...statuses)=>statuses.map((status,i)=>({at:String(i),mean:i,status}));
+assert.deepEqual(V.svTrendText(pts('ok')),{key:'sv.trend.few',params:{}});
+assert.deepEqual(V.svTrendText(pts('ok','ok')),{key:'sv.trend.steady',params:{n:2}});
+assert.deepEqual(V.svTrendText(pts('changed','ok','changed')),{key:'sv.trend.now',params:{n:3,k:2}});
+assert.deepEqual(V.svTrendText(pts('changed','ok')),{key:'sv.trend.before',params:{n:2,k:1}});
+for(const key of ['sv.trend.few','sv.trend.steady','sv.trend.now','sv.trend.before','sv.status.ok','sv.status.changed','sv.status.skipped',
+ 'sv.state.inconsistent','sv.state.consistent','sv.state.consistent_partial'])assert.ok(STRINGS[key],key);
+
+// The saved summary: per column its mean (numbers only) and the worst state any check gave it.
+const table=S.saParseCsv('ts,temp,flow,label\n2026-01-01T00:00:00,1,,a\n2026-01-01T00:01:00,2,4,b\n2026-01-01T00:02:00,3,x,c\n');
+const health={columns:[{name:'temp',schema:{state:'ok'},empty:{state:'ok'},distribution:{state:'changed'}},
+ {name:'flow',schema:{state:'ok'},empty:{state:'ok'},distribution:{state:'skipped',reason:'too_few_values'}}]};
+const summary=S.saSummary({state:'inconsistent',count:1,records:3},health,table,table.header);
+assert.deepEqual(summary,{state:'inconsistent',findings:1,records:3,columns:[
+ {name:'ts',mean:null,status:'ok'},{name:'temp',mean:2,status:'changed'},{name:'flow',mean:4,status:'skipped'},{name:'label',mean:null,status:'ok'}]});
+assert.equal(S.saSummary({state:'consistent',count:0,records:1},{columns:[]},S.saParseCsv('v\n0.1234567891\n'),['v']).columns[0].mean,0.123457);
+
+// Chart data is computed once and saved: downsampled series, empty runs, the reference band and the range.
+const ref=S.saParseCsv('v\n10\n12\n11\n13\n');
+const cur=S.saParseCsv('v,w\n10,1\n,1\n,1\n40,1\n11,1\n');  // a lone blank cell would be a skipped blank line
+const series=S.saSeries('v',cur,[ref]);
+assert.equal(series.curLen,5);assert.equal(series.refLen,4);
+assert.deepEqual(series.runs,[[1,2]]);assert.equal(series.emptyCount,2);
+assert.equal(series.curFull,true);assert.equal(series.refFull,true);
+assert.equal(series.hi,40);assert.ok(series.lo<10);
+assert.ok(Math.abs(series.outside-1/3)<1e-9);
+assert.equal(S.saSeries('missing',cur,[ref]),null);
+assert.equal(S.saSeries('v',S.saParseCsv('v,w\n,1\n'),[ref]),null);
+assert.equal(S.saSeries('v',cur,[S.saParseCsv('w\n1\n')]),null);
+assert.equal(S.saSeries('v',cur,[S.saParseCsv('v\nx\n')]).band,null);
+// Only findings that draw a line chart get series.
+const item=(check,column,source='baseline')=>({observation:{check,column,source},finding:source==='baseline'?{check,column}:null});
+assert.deepEqual(S.saChartColumns({findings:[item('distribution_shift','a'),item('empty_rate_change','b'),item('distribution_shift','a'),
+ item('volume_change',null),item('flatline','c','profile'),item('outlier','d','profile')]}),['a','b','c']);
+console.log('history and saved-analysis core verified.');

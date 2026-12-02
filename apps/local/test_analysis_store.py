@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: Apache-2.0
+import base64
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+
+from aegisflow_dr.pipeline import InputRejected
+from analysis_store import FILE, MAX_RECORD_BYTES, REJECTED, AnalysisStore
+from workbench import Workbench, make_server, start_link
+
+
+def analysis(**changes):
+    item = {"file": "unit_error.csv", "references": ["reference.csv"], "as_of": "2026-01-02T02:40:00",
+            "summary": {"state": "inconsistent", "findings": 2, "records": 400,
+                        "columns": [{"name": "temp_c", "mean": 71.6, "status": "changed"},
+                                    {"name": "flow_lpm", "mean": None, "status": "ok"}]},
+            "run_id": None, "view": {"comparison": {"findings": []}}}
+    item.update(changes)
+    return item
+
+
+class AnalysisStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_save_list_get_annotate_remove_and_restart(self):
+        store = AnalysisStore(self.tmp.name, clock=lambda: "2026-12-02T10:00:00Z")
+        first = store.save(analysis())
+        second = store.save(analysis(file="<b>healthy.csv</b>", summary={**analysis()["summary"], "state": "consistent"}))
+        self.assertRegex(first["id"], r"an-[0-9a-f]{16}")
+        self.assertEqual(second["file"], "bhealthy.csvb")
+        listing = store.overview()["analyses"]
+        self.assertEqual([item["id"] for item in listing], [second["id"], first["id"]])  # newest first
+        self.assertNotIn("view", listing[0])
+        self.assertFalse(listing[0]["has_ai"])
+        ai = {"state": "done", "mechanisms": ["unit_change"]}
+        annotated = store.annotate({"id": first["id"], "ai": ai, "run_id": "run-" + "a" * 24})
+        self.assertTrue(annotated["has_ai"])
+        self.assertEqual(oct(os.stat(Path(self.tmp.name) / FILE).st_mode & 0o777), "0o600")
+        restored = AnalysisStore(self.tmp.name)
+        self.assertEqual(restored.get(first["id"])["ai"], ai)
+        self.assertEqual(restored.get(first["id"])["view"], {"comparison": {"findings": []}})
+        restored.remove(first["id"])
+        self.assertEqual([item["id"] for item in AnalysisStore(self.tmp.name).overview()["analyses"]], [second["id"]])
+        for missing in (lambda: restored.get("an-0000000000000000"), lambda: restored.remove(first["id"]),
+                        lambda: restored.annotate({"id": first["id"], "ai": None, "run_id": None})):
+            with self.assertRaises(KeyError):
+                missing()
+
+    def test_oldest_drop_out_at_the_limit(self):
+        store = AnalysisStore(self.tmp.name, limit=3)
+        ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]
+        self.assertEqual([item["id"] for item in store.overview()["analyses"]], ids[:1:-1])
+
+    def test_refusals(self):
+        store = AnalysisStore(self.tmp.name)
+        summary = analysis()["summary"]
+        bad = [
+            "not an object", analysis(extra=1), analysis(references=[]), analysis(references=["a"] * 6), analysis(references=[3]),
+            analysis(file="  "), analysis(as_of="yesterday <b>"), analysis(as_of=5), analysis(view=[]),
+            analysis(ai="text"), analysis(ai={"x": "y" * 30_000}), analysis(run_id="run-1"),
+            analysis(summary=None), analysis(summary={**summary, "state": "great"}), analysis(summary={**summary, "findings": -1}),
+            analysis(summary={**summary, "records": True}), analysis(summary={**summary, "columns": {}}),
+            analysis(summary={**summary, "columns": [{"name": "x", "mean": 1, "status": "odd"}]}),
+            analysis(summary={**summary, "columns": [{"name": "x", "mean": float("nan"), "status": "ok"}]}),
+            analysis(summary={**summary, "columns": [{"name": "x", "mean": "1", "status": "ok"}]}),
+            analysis(view={"blob": "x" * (MAX_RECORD_BYTES + 30_000)}),
+        ]
+        for request in bad:
+            with self.assertRaises(InputRejected, msg=str(request)[:80]):
+                store.save(request)
+        with self.assertRaises(InputRejected):
+            store.annotate({"id": "x"})
+        self.assertEqual(store.overview()["analyses"], [])
+
+    def test_unreadable_file_is_moved_aside(self):
+        path = Path(self.tmp.name) / FILE
+        for content in ("{", json.dumps({"format_version": "1", "analyses": [{"id": "an-1"}]})):
+            path.write_text(content)
+            store = AnalysisStore(self.tmp.name)
+            self.assertTrue(store.rejected_on_load)
+            self.assertTrue((Path(self.tmp.name) / REJECTED).exists())
+            self.assertFalse(path.exists())
+
+
+class AnalysisHttpTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.server = make_server(Workbench(self.tmp.name, "/missing"), "history-token")
+        self.thread = Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join()
+
+    def call(self, path, body=None, token="history-token"):
+        connection = HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        headers = {"Authorization": "Bearer " + token}
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        connection.request("POST" if body is not None else "GET", path,
+                           body=None if body is None else json.dumps(body).encode(), headers=headers)
+        response = connection.getresponse()
+        status, payload = response.status, response.read()
+        connection.close()
+        return status, json.loads(payload) if payload.startswith((b"{", b"[")) else None
+
+    def test_saved_analyses_over_http(self):
+        self.assertEqual(self.call("/api/analyses", token="wrong")[0], 403)
+        self.assertEqual(self.call("/api/analyses")[1]["analyses"], [])
+        status, saved = self.call("/api/analyses/save", analysis())
+        self.assertEqual(status, 200)
+        self.assertEqual(self.call("/api/analyses/" + saved["id"])[1]["view"], {"comparison": {"findings": []}})
+        self.assertEqual(self.call("/api/analyses/an-0000000000000000")[0], 404)
+        self.assertEqual(self.call("/api/analyses/annotate", {"id": saved["id"], "ai": {"state": "done"}, "run_id": None})[0], 200)
+        self.assertEqual(self.call("/api/analyses/save", analysis(summary=None))[0], 422)
+        self.assertEqual(self.call("/api/analyses/save", [1])[0], 400)
+        self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[1], {"removed": saved["id"]})
+        self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[0], 404)
+        self.assertEqual(self.call("/saved")[0], 200)
+
+    def test_convert_turns_a_turkish_csv_into_engine_csv(self):
+        source = "zaman;sıcaklık\n2026-01-01T00:00:00;21,5\n".encode("cp1254")
+        status, table = self.call("/api/convert", {"data_b64": base64.b64encode(source).decode()})
+        self.assertEqual(status, 200)
+        self.assertEqual(base64.b64decode(table["csv_b64"]).decode(), "zaman,sıcaklık\n2026-01-01T00:00:00,21.5\n")
+        self.assertEqual((table["delimiter"], table["encoding"], table["decimal_comma"]), (";", "cp1254", ["sıcaklık"]))
+        self.assertEqual(self.call("/api/convert", {"data_b64": base64.b64encode(b"\xd0\xcf\x11\xe0").decode()})[0], 422)
+        self.assertEqual(self.call("/api/convert", {"data_b64": "%%%"})[0], 422)
+        self.assertEqual(self.call("/api/convert", {"data": "x"})[0], 400)
+
+
+class StartLinkTests(unittest.TestCase):
+    def test_token_rides_in_the_fragment_only(self):
+        link = start_link(8765, "abc_DEF-123")
+        self.assertEqual(link, "http://127.0.0.1:8765/analyze#access=abc_DEF-123")
+        self.assertNotIn("?", link)

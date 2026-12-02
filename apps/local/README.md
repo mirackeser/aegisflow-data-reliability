@@ -6,7 +6,8 @@ Zero external spending. This local pilot connects a disposable PostgreSQL source
 
 | Page | What it shows |
 |---|---|
-| Analysis (`/analyze`, the first page) | A reference and a new sensor CSV (drop zones), or a synthetic example from `examples/`: the verdict with summary tiles, a health matrix of every check on every column, each inconsistency in plain words with a chart and the best supported explanation, the checks that could not run, the file profile, the local model's advisory comment and "Save as PDF". |
+| Analysis (`/analyze`, the first page) | A reference and a new sensor file (drop zones; CSV or Excel `.xlsx`, converted by `/api/convert`: first sheet, semicolons or tabs, decimal commas, UTF-8 or Windows Turkish text), or a synthetic example from `examples/`: the verdict with summary tiles, the agent workflow (who took the job, where it was routed, each agent's output in plain words, live while the run works), a health matrix of every check on every column, each inconsistency in plain words with a chart and the best supported explanation, the checks that could not run, the file profile, the local model's advisory comment and "Save as PDF". Every finished analysis is saved. |
+| History (`/saved`) | Saved analyses, newest first (`analyses.json` in the state directory, the latest 100, owner-only, raw files never stored): reopen one without its files, delete one, and a sensor's mean and changed/unchanged state across analyses. |
 | Command Center (`/overview`) | The simulated plant: live sensor charts, window checks, fault injection (simulation only), incidents and agent KPIs. |
 | Agent flow (`/flow`) | One agent run of the 36-role runtime, drawn from its events and its sealed record, with replay at a readable speed. |
 | Incident (`/incident?id=…`) | One incident from detection to human decision: change point, frozen evidence, probe results, agent operations, the recorded decision and the verified evidence chain. |
@@ -18,10 +19,10 @@ Zero external spending. This local pilot connects a disposable PostgreSQL source
 From the repository root with the package installed:
 
 ```sh
-python apps/local/workbench.py --state-dir /tmp/aegis-local-private --postgres-bindir /path/to/postgresql/bin
+python apps/local/workbench.py --state-dir /tmp/aegis-local-private --postgres-bindir /path/to/postgresql/bin --open
 ```
 
-Open the printed loopback address. Read `access-token` from the private state directory and paste it into the access field. It is kept only in page memory, never localStorage or a URL. Do not commit the state directory. The server binds only 127.0.0.1, checks Host/Origin and requires a bearer token for state and execution; assets are public but contain no investigation data. Restart rotates the token. This is a trusted single-user local process boundary, not production authentication, tenant hosting, distributed rate limiting or hardened Internet service.
+Add `--open` and the signed-in page opens in your default browser: the token travels only in the URL fragment (`#access=…`), which browsers never send to a server or in a Referer; the page reads it once, keeps it in memory and removes it from the address bar and the history entry. The link is handed to the browser, never printed. Without `--open`, open the printed loopback address, read `access-token` from the private state directory and paste it into the access field. Either way the token is kept only in page memory, never localStorage; a reload asks for the link or the token again. Do not commit the state directory. The server binds only 127.0.0.1, checks Host/Origin and requires a bearer token for state and execution; assets are public but contain no investigation data. Restart rotates the token. This is a trusted single-user local process boundary, not production authentication, tenant hosting, distributed rate limiting or hardened Internet service.
 
 Run investigation creates a separate temporary PostgreSQL cluster, never accesses existing servers, and checks clean/missing/duplicate data through the existing evidence engine. Database writes are limited to fixture setup using the fixture owner; the inspected reader has SELECT only and three denied write operations are verified. Temporary server shutdown is attempted in finally. Unexpected process termination may require manual cleanup of a leftover temporary cluster; no automatic uncertain worker restart is permitted.
 

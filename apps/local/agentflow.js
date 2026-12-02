@@ -1,0 +1,177 @@
+'use strict';
+// The agent workflow of one analysis, in plain language: which agent took the job, which agents it routed it to, and
+// what each one produced. Everything shown comes from the run's live activity (GET /api/agents/runs/<id>, "activity")
+// or from its sealed record; nothing is inferred. Claims become sentences through fixed keys (af.c.*); an unknown claim
+// is shown as "recorded an output", never guessed. The pure core is tested in Node (test_agentflow.cjs).
+
+// ---------- pure core ----------
+// Stages in the order a person reads the job; "background" holds the bookkeeping agents, folded away by default.
+const AF_STAGES=[
+ ['take',['A02']],['route',['A03']],
+ ['check',['A10','A08','A09','A11','A12','A13','A14','A15','A16','A17','A18','A19','A20','A21','A22']],
+ ['explain',['A24','A25','A23','A28']],['judge',['A27']],['act',['A29','A30','A31','A32','A33']],
+ ['background',['A04','A05','A06','A07','A26','A34','A35','A36','A01']]];
+const AF_STAGE_OF=Object.fromEntries(AF_STAGES.flatMap(([stage,ids])=>ids.map(id=>[id,stage])));
+
+const afResult=(record,id)=>(record?.agents||[]).find(a=>a.agent_id===id)?.result||null;
+function afState(result){
+ if(!result)return 'waiting';
+ if(result.status==='COMPLETED')return 'done';
+ if(result.status==='SKIPPED')return result.error_code==='NOT_SELECTED'?'not_run':'unavailable';
+ return 'failed';
+}
+// The workflow: stages with the agents that ran (or are running), the agents that were not needed, and the routing.
+// ``activity`` is the live list [[agent, 'running'|'finished']] while the record is not sealed yet.
+function afWorkflow(record,activity=[]){
+ const states={};
+ if(record){
+  for(const a of record.agents||[]){const s=afState(a.result);if(a.selected&&s!=='not_run')states[a.agent_id]=s;}
+ }else for(const [id,s] of activity||[])states[id]=s==='finished'?'done':'running';
+ const stages=AF_STAGES.map(([key,ids])=>({key,agents:ids.filter(id=>id in states).map(id=>({id,state:states[id]}))}))
+  .filter(s=>s.agents.length);
+ const other=Object.keys(states).filter(id=>!(id in AF_STAGE_OF)).map(id=>({id,state:states[id]}));
+ if(other.length)stages.push({key:'other',agents:other});
+ const notRun=record?(record.selection||[]).filter(s=>!s.selected).map(s=>({id:s.agent_id,reason:s.reason})):[];
+ const routed=afResult(record,'A03')?.claims?.find(c=>c.text_key==='a03.selected')?.params?.selected||[];
+ const running=!record;
+ return {stages,notRun,routed,running,taker:'A02' in states?'A02':null,router:'A03' in states?'A03':null};
+}
+// Hypothesis id -> mechanism, from the counter-hypothesis agent's claims.
+function afMechanisms(record){
+ const out={};
+ for(const c of afResult(record,'A24')?.claims||[])if(c.text_key==='a24.hypothesis')out[c.params.hypothesis]=c.params.mechanism;
+ return out;
+}
+// One claim as {key, params} for a sentence, or null for bookkeeping lines a person does not need.
+function afClaim(claim,mechanisms={}){
+ const p=claim.params||{},k=claim.text_key,list=v=>Array.isArray(v)?v:[];
+ switch(k){
+  case 'a01.run_status':return {key:'af.c.a01',params:{done:p.completed,skipped:p.skipped}};
+  case 'a02.plan':return {key:'af.c.a02',params:{n:p.goals,checks:list(p.checks)}};
+  case 'a02.worded':return {key:'af.c.a02.worded',params:{}};
+  case 'a03.selected':return {key:'af.c.a03',params:{n:list(p.selected).length,agents:list(p.selected)}};
+  case 'a04.plan':return {key:'af.c.a04',params:{n:p.waves}};
+  case 'a05.within_budget':return {key:list(p.exceeded).length?'af.c.a05.over':'af.c.a05.ok',params:{used:p.used_llm_calls,limit:p.limit_llm_calls}};
+  case 'a08.schema_diff':return p.status==='IDENTICAL'?{key:'af.c.a08.same',params:{}}:{key:'af.c.a08.diff',params:{added:list(p.added).length,removed:list(p.removed).length}};
+  case 'a10.profile':return {key:p.findings?'af.c.a10.found':'af.c.a10.clean',params:{rows:p.records,columns:p.columns,n:p.findings}};
+  case 'a10.finding':return {key:'af.c.a10.finding',params:{check:p.check,column:p.column,n:p.count}};
+  case 'a11.volume':return p.changed?{key:'af.c.a11.rows_changed',params:{n:p.current,lo:p.baseline_min,hi:p.baseline_max}}:{key:'af.c.a11.rows_same',params:{n:p.current}};
+  case 'a11.freshness':return !p.evaluated?{key:'af.c.a11.fresh_skip',params:{}}:{key:p.stale?'af.c.a11.late':'af.c.a11.fresh',params:{lag:p.lag_seconds,sla:p.sla_seconds}};
+  case 'a15.watermark':{const issues=(p.gaps||0)+(p.duplicates||0)+(p.out_of_order||0)+(p.mixed_timezone||0);
+   return issues?{key:'af.c.a15.issues',params:{gaps:p.gaps||0,dup:p.duplicates||0,back:p.out_of_order||0}}:{key:'af.c.a15.ok',params:{}};}
+  case 'a20.summary':return p.shifted?{key:'af.c.a20.shift',params:{n:p.shifted,of:p.measured}}:{key:'af.c.a20.none',params:{of:p.measured}};
+  case 'a20.psi':return p.shifted?{key:'af.c.a20.column',params:{column:p.column}}:null;
+  case 'a22.retrieved':return {key:p.citations?'af.c.a22.found':'af.c.a22.none',params:{n:p.citations}};
+  case 'a23.suggested':return {key:'af.c.a23.suggested',params:{mechs:list(p.mechanisms)}};
+  case 'a23.compared':return list(p.model_only).length?{key:list(p.agreed).length?'af.c.a23.mixed':'af.c.a23.only',params:{agreed:list(p.agreed),only:list(p.model_only)}}
+   :{key:'af.c.a23.agreed',params:{agreed:list(p.agreed)}};
+  case 'a24.summary':return {key:'af.c.a24',params:{n:p.hypotheses}};
+  case 'a24.hypothesis':return {key:'af.c.a24.'+(['supported','refuted','open'].includes(p.status)?p.status:'open'),params:{mech:p.mechanism,column:p.column}};
+  case 'a25.stop':return {key:p.stop_reason==='resolved'?'af.c.a25.resolved':p.stop_reason==='no_informative_probe'?'af.c.a25.exhausted':'af.c.a25.stop',params:{n:p.used}};
+  case 'a25.probe':return {key:'af.c.a25.probe',params:{probe:p.probe,column:p.column}};
+  case 'a26.stored':return {key:'af.c.a26',params:{}};
+  case 'a27.verdict':return {key:p.rejected?'af.c.a27.rejected':'af.c.a27.ok',params:{accepted:p.accepted,advisory:p.advisory,rejected:p.rejected}};
+  case 'a28.ranking':{const top=mechanisms[list(p.ranking)[0]]||null;
+   return p.verdict==='single_supported'&&top?{key:'af.c.a28.single',params:{mech:top}}:p.supported>1?{key:'af.c.a28.many',params:{n:p.supported}}:{key:'af.c.a28.none',params:{}};}
+  case 'a29.options':return {key:'af.c.a29',params:{n:p.options}};
+  case 'a33.pending_approval':return {key:p.decision==='pending'?'af.c.a33.pending':'af.c.a33.decided',params:{}};
+  case 'a34.reviewed':return {key:p.denied?'af.c.a34.denied':'af.c.a34.ok',params:{n:p.denied}};
+  case 'a35.usage':return {key:'af.c.a35',params:{n:p.llm_calls}};
+  case 'a36.recorded':return {key:'af.c.a36',params:{}};
+  case 'a03.reason':case 'a04.wave':case 'a35.agent':return null;
+  default:return {key:'af.c.other',params:{}};
+ }
+}
+// What one agent did: why it ran, its sentences, how the Judge treated its claims, whether it used the model.
+function afAgent(record,id){
+ const result=afResult(record,id);
+ if(!result)return null;
+ const mechanisms=afMechanisms(record);
+ const claims=(result.claims||[]).map(c=>afClaim(c,mechanisms)).filter(Boolean);
+ const judged={accepted:0,advisory:0,rejected:0};
+ for(const v of record.judge?.verdicts||[])if(v.agent===id&&v.verdict in judged)judged[v.verdict]++;
+ const usage=record.usage?.agents?.[id]||{};
+ const why=(record.selection||[]).find(s=>s.agent_id===id)?.reason||null;
+ return {id,state:afState(result),why,claims,judged,model:(usage.llm_calls||0)>0,ms:usage.latency_ms??null,code:result.error_code||null};
+}
+
+if(typeof module!=='undefined')module.exports={AF_STAGES,afState,afWorkflow,afMechanisms,afClaim,afAgent};
+
+// ---------- browser ----------
+let afSelected=null,afShowBackground=false;
+const afName=id=>tt('af.name.'+id,tt('flow.name.'+id,id));
+// List parameters become translated, comma-joined names.
+function afParams(params){
+ const out={...params},join=items=>items.join(', ')||t('af.nothing');
+ if(params.checks)out.checks=join(params.checks.map(c=>tt('bl.check.'+c,tt('hy.check.'+c,c))));
+ if(params.agents)out.agents=join(params.agents.map(afName));
+ for(const k of ['mechs','agreed','only'])if(params[k])out[k]=join(params[k].map(m=>tt('hy.mech.'+m,m)));
+ if(params.mech)out.mech=tt('hy.mech.'+params.mech,params.mech);
+ if(params.probe)out.probe=tt('hy.probe.'+params.probe,params.probe);
+ if(params.check)out.check=tt('pf.check.'+params.check,tt('bl.check.'+params.check,params.check));
+ for(const k of ['lag','sla'])if(params[k]!==undefined)out[k]=blDur(params[k]);
+ for(const k of ['n','of','done','skipped','rows','columns','used','limit','accepted','advisory','rejected','added','removed','gaps','dup','back','lo','hi'])
+  if(typeof params[k]==='number')out[k]=N(params[k]);
+ return out;
+}
+const AF_ICON={done:'check',running:'spark',unavailable:'skip',failed:'warn',waiting:'skip'};
+function afChip(agent){
+ const pressed=afSelected===agent.id;
+ return h('button',{type:'button',class:'af-agent '+agent.state,'aria-pressed':String(pressed),'data-agent':agent.id,
+  onclick:()=>{afSelected=pressed?null:agent.id;afRepaint();}},
+  h('span',{class:'af-dot','aria-hidden':'true'},agent.state==='running'?h('span',{class:'sa-spinner'}):saIcon(AF_ICON[agent.state]||'info')),
+  h('span',{class:'af-agent-name',text:afName(agent.id)}),
+  h('span',{class:'sr-only',text:t('af.state.'+agent.state)}));
+}
+function afDetail(record,id){
+ const a=record?afAgent(record,id):null;
+ const head=h('div',{class:'af-detail-head'},h('h3',{id:'af-detail-title',text:afName(id)}),
+  h('button',{type:'button',class:'secondary af-close',onclick:()=>{afSelected=null;afRepaint();}},t('af.close')));
+ const does=h('p',{class:'af-does',text:tt('af.does.'+id,t('role.'+id+'.does'))});
+ if(!a)return h('div',{class:'af-detail',role:'region','aria-labelledby':'af-detail-title'},head,does,h('p',{class:'hint',text:t('af.detail.wait')}));
+ const judged=a.judged,total=judged.accepted+judged.advisory+judged.rejected;
+ return h('div',{class:'af-detail',role:'region','aria-labelledby':'af-detail-title'},head,does,
+  a.why?h('p',{class:'af-why'},h('strong',{text:t('af.why')}),h('span',{text:tt('af.why.'+a.why,t('af.why.other'))})):null,
+  h('h4',{text:t('af.output')}),
+  a.state==='done'?(a.claims.length?h('ul',{class:'af-claims'},a.claims.map(c=>h('li',{text:t(c.key,afParams(c.params))}))):h('p',{class:'hint',text:t('af.output.none')}))
+   :h('p',{class:'hint',text:t('af.state.'+a.state)+(a.code?' · '+tt('flow.code.'+a.code,a.code):'')}),
+  h('p',{class:'af-facts'},
+   total?chip(t(judged.rejected?'af.judge.rejected':judged.advisory?'af.judge.advisory':'af.judge.ok',{n:N(judged.rejected)}),judged.rejected?'bad':judged.advisory?'info':'ok'):null,
+   a.model?chip(t('af.model'),'info'):null,
+   a.ms!==null&&a.ms>=1000?chip(t('af.took',{s:(a.ms/1000).toLocaleString(locale(),{maximumFractionDigits:1})}),'muted'):null));
+}
+// The panel; ``run`` is {runId, activity, record} or null before an agent run exists.
+let afRun=null;
+function afPanel(run=afRun){
+ afRun=run;
+ const record=run?.record||null,flow=afWorkflow(record,run?.activity||[]);
+ const visible=flow.stages.filter(s=>s.key!=='background'),background=flow.stages.find(s=>s.key==='background');
+ const status=!run||run.gone?'waiting':flow.running?'running':'done';
+ const lead=run?.gone?t('af.lead.gone'):!run?t('af.lead.waiting'):flow.taker?t(flow.routed.length?'af.lead.routed':'af.lead.took',{taker:afName(flow.taker),router:afName(flow.router||'A03'),n:N(flow.routed.length)}):t('af.lead.starting');
+ const stage=s=>h('li',{class:'af-stage '+s.key},
+  h('p',{class:'af-stage-name',text:t('af.stage.'+s.key)}),
+  h('div',{class:'af-stage-agents'},s.agents.map(afChip)));
+ const selectedHere=afSelected&&flow.stages.some(s=>s.agents.some(a=>a.id===afSelected));
+ return h('section',{class:'panel af-panel '+status,id:'af-panel','aria-labelledby':'af-title','aria-busy':status==='running'?'true':null},
+  h('div',{class:'panel-heading'},h('h2',{id:'af-title'},saIcon('spark'),h('span',{text:t('af.title')})),chip(t('af.status.'+status),status==='done'?'ok':status==='running'?'info':'muted')),
+  h('p',{class:'af-lead',role:'status',text:lead}),
+  visible.length?h('ol',{class:'af-flow'},visible.map(stage)):null,
+  background?h('div',{class:'af-more'},
+   h('button',{type:'button',class:'text-button','aria-expanded':String(afShowBackground),onclick:()=>{afShowBackground=!afShowBackground;afRepaint();}},
+    t(afShowBackground?'af.background.hide':'af.background.show',{n:N(background.agents.length)})),
+   afShowBackground?h('ol',{class:'af-flow'},stage(background)):null):null,
+  selectedHere?afDetail(record,afSelected):visible.length?h('p',{class:'hint af-tip',text:t('af.tip')}):null,
+  flow.notRun.length?h('details',{class:'af-notrun'},h('summary',{text:t('af.notrun',{n:N(flow.notRun.length)})}),
+   h('ul',{},flow.notRun.map(n=>h('li',{},h('strong',{text:afName(n.id)}),h('span',{text:' — '+tt('af.skip.'+n.reason,t('af.skip.other'))}))))):null,
+  run?.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(run.runId),class:'text-link',onclick:e=>ccOpenRun(e,run.runId)},t('af.open'))):null);
+}
+// Only the panel is repainted, so focus stays on the agent the person clicked.
+function afRepaint(){
+ const old=document.getElementById('af-panel');
+ if(!old)return;
+ const focused=document.activeElement?.dataset?.agent||(document.activeElement?.classList.contains('text-button')?'__more':null);
+ const fresh=afPanel();
+ old.replaceWith(fresh);
+ if(focused==='__more')fresh.querySelector('.af-more .text-button')?.focus();
+ else if(focused)fresh.querySelector(`[data-agent="${focused}"]`)?.focus();
+}
