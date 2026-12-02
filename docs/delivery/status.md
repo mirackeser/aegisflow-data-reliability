@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 71, the narrowed sensor data consistency analysis page (see the last section). Increments 46 to 70 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 72, a presentation-grade analysis page (see the last section). Increments 46 to 71 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -473,3 +473,35 @@ and no earlier result; a file without a column shows the missing column; without
 "consistent in the checks that ran" and lists freshness as not run; the print view. The model-unavailable state is
 covered by a unit test only.
 
+## Increment 72 — a presentation-grade analysis page
+
+The `/analyze` page keeps its engine and endpoints and changes how the result reads
+([design](../superpowers/specs/2026-12-02-analysis-premium-design.md)).
+
+- A hero with the promise and a five-step strip (files, comparison, explanations, AI comment, report) that follows the
+  live state.
+- Drop zones for the reference and the new file; each zone is the label of a real file input, so a click, Enter or
+  Space opens the picker. The examples are cards that say what was injected.
+- The verdict has four tiles: inconsistencies, checks passed of those run, records and columns (reference → new). The
+  digests moved into a "Technical identity" disclosure.
+- A health matrix shows every check on every column (OK, changed, not run with its reason, or not applicable), with
+  the record-count, sampling and freshness checks above it.
+- Each finding has a plain-language headline computed from the finding, before → after numbers, a chart and the best
+  supported explanation with the probe measurement behind it. The full candidate cards and the bin chart sit under
+  "Technical details".
+- The charts are SVG drawn in the page from the chosen files: the new series, the first reference behind it, the
+  reference band (mean ± 3 standard deviations), empty cells as a strip under the axis, and a text summary with the
+  share of values outside the band. A record-count change is two bars. More than 600 points are reduced to each
+  bucket's minimum and maximum, so a spike stays visible. The files are read here only for drawing; every judgement
+  still comes from the server's checks.
+- The AI card marks each suggestion as also supported by the probes or suggested only by the model, and shows the
+  Judge verdict as a badge.
+- The printed report gains a cover band, opens every disclosure and uses dark print colours.
+- Error messages are stored as string keys, so a language switch translates a shown error.
+
+The pure parts (CSV reading, columns, statistics, downsampling, headlines, the health matrix, the step strip) are
+tested in `test_sensor.cjs`, including the headlines and matrix counts for the five examples' real engine output.
+
+Checked in the browser: the five examples and a file with a missing and an added column, in Turkish and English, on
+desktop and at 375 px; keyboard focus on the drop zones; the print rules applied on screen. A real drag and drop and the
+browser's print dialog were not exercised by the automated checks.

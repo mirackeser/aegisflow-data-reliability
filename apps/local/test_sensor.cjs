@@ -160,4 +160,21 @@ for(const x of texts)assert.ok(STRINGS[x.happened.key]&&STRINGS[x.next.key],`${x
  assert.deepEqual(st({result:{model:{state:'consistent'}},ai:{state:'not_asked'}}),['done','done','done','done','active']);
  for(const k of keys)assert.ok(STRINGS['sa.step.'+k],`sa.step.${k} missing`);
 }
+// ---------- the five examples, as the engine reports them (baseline.compare on apps/local/examples) ----------
+{
+ const psi={temp_c:0.03,pressure_kpa:0.07,flow_lpm:0.03},header=['ts','temp_c','pressure_kpa','flow_lpm'];
+ const real={
+  unit:{findings:[{check:'distribution_shift',column:'pressure_kpa',detail:{psi:5.942988,threshold:0.25,baseline_mean:100.103538,current_mean:999.456725,baseline_sd:0.964568,current_sd:10.041886}}]},
+  offset:{findings:[{check:'distribution_shift',column:'temp_c',detail:{psi:2.558852,threshold:0.25,baseline_mean:20.007662,current_mean:23.2281,baseline_sd:2.160145,current_sd:2.214235}}]},
+  values:{findings:[{check:'empty_rate_change',column:'flow_lpm',detail:{baseline:0,current:0.25}}]},
+  rows:{findings:[{check:'volume_change',column:null,detail:{baseline_min:400,baseline_max:400,current:160,direction:'drop'}}]},
+  healthy:{findings:[]}};
+ const headline={unit:{key:'sa.h.scale',params:{column:'pressure_kpa',r:'10'}},offset:{key:'sa.h.shift_up',params:{column:'temp_c',k:'1.5'}},
+  values:{key:'sa.h.empty',params:{column:'flow_lpm',a:0,b:0.25}},rows:{key:'sa.h.rows_drop',params:{n:160,lo:400,hi:400}}};
+ for(const [name,c] of Object.entries(real)){
+  const hm=S.saHealth({...c,not_evaluated:[],measurements:{psi}},header,header);
+  assert.deepEqual(hm.counts,{ok:14-c.findings.length,changed:c.findings.length,skipped:0},name);
+  if(c.findings.length)assert.deepEqual(S.saHeadline(c.findings[0]),headline[name],name);
+ }
+}
 console.log('sensor analysis core verified.');
