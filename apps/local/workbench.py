@@ -55,6 +55,8 @@ BASELINE_BODY_LIMITS = {'save': 7200000, 'compare': 1400000, 'investigate': 1400
 AGENT_RUN_BODY_LIMIT = 2900000
 # Simulated plant controls are small JSON objects.
 PLANT_BODY_LIMIT = 256
+# Committed synthetic files for the analysis page (tools/build_sensor_examples.py); served by exact name only.
+SENSOR_EXAMPLES = ('reference.csv', 'unit_error.csv', 'calibration_offset.csv', 'missing_values.csv', 'missing_rows.csv', 'healthy.csv')
 PLANT_INVESTIGATE = re.compile(r'/api/plant/incidents/(INC-[0-9]{4})/investigate')
 PLANT_DECIDE = re.compile(r'/api/plant/incidents/(INC-[0-9]{4})/decision')
 PLANT_INCIDENT = re.compile(r'/api/plant/incidents/(INC-[0-9]{4})(/evidence\.csv|/case)?')
@@ -304,17 +306,18 @@ def make_server(workbench, token, port=0, catalog=None):
         def do_GET(self):
             if self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}':
                 self.respond(403, b'{}'); return
-            pages = ('/', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
+            pages = ('/', '/analyze', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
             assets = {**{page: ('index.html', 'text/html; charset=utf-8') for page in pages},
                       '/app.js': ('app.js', 'text/javascript'), '/i18n.js': ('i18n.js', 'text/javascript'),
                       '/presentation.js': ('presentation.js', 'text/javascript'), '/charts.js': ('charts.js', 'text/javascript'), '/strings.js': ('strings.js', 'text/javascript'), '/workspace.js': ('workspace.js', 'text/javascript'), '/knowledgebase.js': ('knowledgebase.js', 'text/javascript'), '/schemaregistry.js': ('schemaregistry.js', 'text/javascript'), '/profile.js': ('profile.js', 'text/javascript'), '/baseline.js': ('baseline.js', 'text/javascript'), '/flow.js': ('flow.js', 'text/javascript'), '/command.js': ('command.js', 'text/javascript'), '/incident.js': ('incident.js', 'text/javascript'), '/report.js': ('report.js', 'text/javascript'), '/quality.js': ('quality.js', 'text/javascript'),
+                      **{'/examples/' + name: ('examples/' + name, 'text/csv; charset=utf-8') for name in SENSOR_EXAMPLES},
                       '/style.css': ('style.css', 'text/css'), '/favicon.svg': ('favicon.svg', 'image/svg+xml')}
             page = self.path.split('?', 1)[0]
             if page != self.path and page in pages:  # a page link with a query, e.g. /flow?run=<id>
                 self.respond(200, Path(__file__).with_name('index.html').read_bytes(), 'text/html; charset=utf-8')
             elif self.path in assets:
                 name, mime = assets[self.path]
-                self.respond(200, Path(__file__).with_name(name).read_bytes(), mime)
+                self.respond(200, Path(__file__).parent.joinpath(name).read_bytes(), mime)
             elif self.path == '/api/capabilities' and self.authorized():
                 self.respond(200, json.dumps(capability_map()).encode())
             elif self.path == '/api/platform' and self.authorized():
