@@ -7,7 +7,7 @@ const {STRINGS}=require('./strings.js');
 const V=require('./saved.js');
 const S=require('./sensor.js');
 
-const analysis=(id,at,columns,state='inconsistent')=>({id,saved_at:at,file:id+'.csv',summary:{state,findings:1,records:10,columns}});
+const analysis=(id,at,columns,state='inconsistent')=>({id,saved_at:at,file:id+'.csv',references:['r.csv'],summary:{state,findings:1,records:10,columns}});
 const col=(name,mean,status='ok')=>({name,mean,status});
 const list=[
  analysis('b','2026-12-02T10:00:00Z',[col('ts',null),col('temp',21,'changed'),col('flow',5)]),
@@ -61,4 +61,22 @@ const exported=V.svCsv([{saved_at:'2026-12-02T10:00:00Z',file:'=cmd.csv',referen
 assert.equal(exported[0],'saved_at,file,references,state,findings,records,changed_sensors,mean:flow,mean:temp');
 assert.equal(exported[1],"2026-12-02T10:00:00Z,'=cmd.csv,\"a, b.csv; c.csv\",inconsistent,2,10,temp,5,21");
 assert.equal(exported[2],'');
+// Comparing two analyses: older first whatever the order given; findings by key; sensors by state, then by move.
+const A=analysis('a','2026-12-01T10:00:00Z',[col('temp',20),col('flow',5),col('level',10),col('old',1)]);
+const B=analysis('b','2026-12-02T10:00:00Z',[col('temp',24,'changed'),col('flow',5.1),col('level',12),col('new',3)]);
+B.references=['r.csv'];A.references=['r.csv'];
+const cmp=V.svCompare(B,A,[{key:'baseline|distribution_shift|temp'},{key:'baseline|empty_rate_change|flow'}],[{key:'baseline|empty_rate_change|flow'},{key:'profile|flatline|level'}]);
+assert.equal(cmp.older.id,'a');assert.equal(cmp.newer.id,'b');
+assert.deepEqual([cmp.added.map(i=>i.key),cmp.removed.map(i=>i.key),cmp.kept.map(i=>i.key)],
+ [['baseline|distribution_shift|temp'],['profile|flatline|level'],['baseline|empty_rate_change|flow']]);
+assert.deepEqual(cmp.sensors.map(s=>[s.name,s.stateChanged,s.notable]),
+ [['temp',true,true],['new',true,true],['old',true,true],['level',false,true],['flow',false,false]]);
+assert.ok(Math.abs(cmp.sensors.find(s=>s.name==='level').ratio-0.2)<1e-9);
+assert.deepEqual(cmp.sentences.map(s=>[s.key,s.n]),[['sv.cmp.added',1],['sv.cmp.removed',1],['sv.cmp.kept',1]]);
+assert.equal(cmp.sameRefs,true);
+const clean=V.svCompare(A,{...B,references:['other.csv']});
+assert.deepEqual(clean.sentences,[{key:'sv.cmp.clean',n:0}]);assert.equal(clean.sameRefs,false);
+const zero=V.svCompare(analysis('z','2026-12-01T00:00:00Z',[col('v',0)]),analysis('y','2026-12-02T00:00:00Z',[col('v',2)]));
+assert.deepEqual([zero.sensors[0].ratio,zero.sensors[0].notable],[null,true]);
+for(const key of ['sv.cmp.added','sv.cmp.removed','sv.cmp.kept','sv.cmp.clean'])assert.ok(STRINGS[key],key);
 console.log('history and saved-analysis core verified.');

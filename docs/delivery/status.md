@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 75, folder watching, after increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 74 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 76, comparing two saved analyses, after increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 75 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -587,3 +587,23 @@ Tests: `apps/local/test_watch_store.py` covers new-only files, settling, the ign
 changed between check and read, the paused states, refusals and the HTTP routes. Checked in the browser: a folder with
 one existing file (skipped) and four new files arriving in three batches, including across a page reload. Each was
 analysed against the saved reference and saved to the history; then watching was stopped.
+
+## Increment 76 — comparing two analyses
+
+The history can now answer "what changed since last time?". Nothing on the server changed; the comparison is computed
+in the page from what was already saved.
+
+- **Pick two.** Each analysis on `/saved` has a "Compare" toggle. After two are picked, a panel opens at the top,
+  older on the left. Picking a third replaces the first one picked.
+- **What it says.** Both verdicts side by side, then one plain sentence: how many findings are new, how many are gone
+  and how many are still there. The findings are listed under "New", "Gone" and "Still there", with the same sentences
+  the analysis page uses. A finding is matched by where it came from, its check and its column. If the two analyses
+  used different reference files, the panel says that part of the difference may come from the reference.
+- **Sensors.** Each sensor's mean before → after with the relative change, and the checks' state when it changed.
+  Sensors whose state changed, or whose mean moved by 5% or more, are shown. The rest are folded under "sensors with
+  little change". The page states that a moving mean alone is not a finding; the checks decide that.
+
+Tests: `svCompare` in `test_saved.cjs` covers the order, new/gone/kept findings, sensor ordering and the 5% line, a
+zero mean, the sentences and the reference warning. Checked in the browser: inconsistent → consistent with the same
+reference, a comparison across different references, replacing a pick, focus moving to the panel, and the 375 px
+layout.
