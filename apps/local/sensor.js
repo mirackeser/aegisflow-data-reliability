@@ -447,8 +447,9 @@ function saLineChart(name,r){
  if(!cur||!refs.length||!cur.values.some(v=>v!==null))return null;
  const refAll=refs.flatMap(c=>c.values),rs=saStats(refAll),cs=saStats(cur.values);
  const band=rs.n?[rs.mean-3*rs.sd,rs.mean+3*rs.sd]:null;
- const ys=[...cur.values,...refs[0].values].filter(v=>v!==null).concat(band||[]);
- let lo=Math.min(...ys),hi=Math.max(...ys);
+ // A loop, not Math.min(...values): a long file would overflow the argument list.
+ let lo=Infinity,hi=-Infinity;
+ for(const v of [...cur.values,...refs[0].values,...(band||[])])if(v!==null){if(v<lo)lo=v;if(v>hi)hi=v;}
  if(lo===hi){lo-=1;hi+=1;}
  const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
  const narrow=saNarrow(),W=narrow?380:720,H=narrow?230:240,l=narrow?46:60,rr=narrow?8:14,top=14,plotB=H-44,strip=plotB+8;
