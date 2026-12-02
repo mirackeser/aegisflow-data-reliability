@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Authenticated loopback workbench for retained local data investigations."""
 import argparse
+import base64
 import hashlib
 import hmac
 import json
@@ -20,6 +21,7 @@ from plant import PlantController
 from decision_store import DecisionStore
 from schema_store import SchemaStore
 from baseline_store import BaselineStore, from_base64
+from analysis_store import AnalysisStore
 from knowledge_base import MAX_TEXT_BYTES, MAX_USER_DOCUMENTS, KnowledgeBase
 from reference_documents import REFERENCE_DOCUMENTS
 from passage_eval import evaluate as evaluate_passages
@@ -30,6 +32,7 @@ from check_postgres_local import qualify
 from dataclasses import asdict
 from aegisflow_dr.analysis import analyze_csv, apply_mapping, discover_schema
 from aegisflow_dr.profiling import profile_csv
+from aegisflow_dr.tabular import MAX_INPUT_BYTES as TABLE_INPUT_BYTES, normalize as normalize_table
 from aegisflow_dr.simulation import EvidenceNotReady
 from functools import lru_cache
 
@@ -53,6 +56,9 @@ from aegisflow_dr.coordination.judge import review
 BASELINE_BODY_LIMITS = {'save': 7200000, 'compare': 1400000, 'investigate': 1400000, 'remove': 2048}
 # An agent run carries up to two 1 MB files as base64 (2 x 1,333,336 bytes) plus the baseline name and as-of time.
 AGENT_RUN_BODY_LIMIT = 2900000
+# A table file to convert (up to 5 MB as base64, plus its key); saved analyses carry the page's view of the result.
+CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
+ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'remove': 256}
 # Simulated plant controls are small JSON objects.
 PLANT_BODY_LIMIT = 256
 # Committed synthetic files for the analysis page (tools/build_sensor_examples.py); served by exact name only.
@@ -89,6 +95,7 @@ class Workbench:
         self.knowledge = self.kb.knowledge
         self.schemas = SchemaStore(self.root)
         self.baselines = BaselineStore(self.root)
+        self.analyses = AnalysisStore(self.root)
         self.agents = RunManager(baselines=self.baselines, retriever=knowledge_retriever(self.kb), store=RunStore(self.root))
         self.model_status = model_status
         self.decisions = DecisionStore(self.root)
@@ -281,6 +288,12 @@ def retrieval_report():
     return json.dumps(evaluate_retrieval()).encode()
 
 
+def start_link(port, token, page='/analyze'):
+    """The one-click start address: the token rides in the URL fragment, which browsers never send to a server or in a
+    Referer; the page reads it once, keeps it in memory and removes it from the address bar and history entry."""
+    return f'http://127.0.0.1:{port}{page}#access={token}'
+
+
 def make_server(workbench, token, port=0, catalog=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -306,10 +319,10 @@ def make_server(workbench, token, port=0, catalog=None):
         def do_GET(self):
             if self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}':
                 self.respond(403, b'{}'); return
-            pages = ('/', '/analyze', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
+            pages = ('/', '/analyze', '/saved', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
             assets = {**{page: ('index.html', 'text/html; charset=utf-8') for page in pages},
                       '/app.js': ('app.js', 'text/javascript'), '/i18n.js': ('i18n.js', 'text/javascript'),
-                      '/presentation.js': ('presentation.js', 'text/javascript'), '/charts.js': ('charts.js', 'text/javascript'), '/strings.js': ('strings.js', 'text/javascript'), '/workspace.js': ('workspace.js', 'text/javascript'), '/knowledgebase.js': ('knowledgebase.js', 'text/javascript'), '/schemaregistry.js': ('schemaregistry.js', 'text/javascript'), '/profile.js': ('profile.js', 'text/javascript'), '/baseline.js': ('baseline.js', 'text/javascript'), '/flow.js': ('flow.js', 'text/javascript'), '/command.js': ('command.js', 'text/javascript'), '/incident.js': ('incident.js', 'text/javascript'), '/report.js': ('report.js', 'text/javascript'), '/quality.js': ('quality.js', 'text/javascript'), '/sensor.js': ('sensor.js', 'text/javascript'),
+                      '/presentation.js': ('presentation.js', 'text/javascript'), '/charts.js': ('charts.js', 'text/javascript'), '/strings.js': ('strings.js', 'text/javascript'), '/workspace.js': ('workspace.js', 'text/javascript'), '/knowledgebase.js': ('knowledgebase.js', 'text/javascript'), '/schemaregistry.js': ('schemaregistry.js', 'text/javascript'), '/profile.js': ('profile.js', 'text/javascript'), '/baseline.js': ('baseline.js', 'text/javascript'), '/flow.js': ('flow.js', 'text/javascript'), '/command.js': ('command.js', 'text/javascript'), '/incident.js': ('incident.js', 'text/javascript'), '/report.js': ('report.js', 'text/javascript'), '/quality.js': ('quality.js', 'text/javascript'), '/sensor.js': ('sensor.js', 'text/javascript'), '/agentflow.js': ('agentflow.js', 'text/javascript'), '/saved.js': ('saved.js', 'text/javascript'),
                       **{'/examples/' + name: ('examples/' + name, 'text/csv; charset=utf-8') for name in SENSOR_EXAMPLES},
                       '/style.css': ('style.css', 'text/css'), '/favicon.svg': ('favicon.svg', 'image/svg+xml')}
             page = self.path.split('?', 1)[0]
@@ -327,6 +340,13 @@ def make_server(workbench, token, port=0, catalog=None):
                                               'limits': {'documents': MAX_USER_DOCUMENTS, 'bytes': MAX_TEXT_BYTES}}).encode())
             elif self.path == '/api/schemas' and self.authorized():
                 self.respond(200, json.dumps(workbench.schemas.overview()).encode())
+            elif self.path == '/api/analyses' and self.authorized():
+                self.respond(200, json.dumps(workbench.analyses.overview()).encode())
+            elif self.path.startswith('/api/analyses/') and self.authorized():
+                try:
+                    self.respond(200, json.dumps(workbench.analyses.get(self.path.removeprefix('/api/analyses/'))).encode())
+                except KeyError:
+                    self.respond(404, b'{"error": "NOT_FOUND"}')
             elif self.path == '/api/baselines' and self.authorized():
                 self.respond(200, json.dumps(workbench.baselines.overview()).encode())
             elif self.path == '/api/passages' and self.authorized():
@@ -534,6 +554,45 @@ def make_server(workbench, token, port=0, catalog=None):
                 except (ValueError, TypeError):
                     self.respond(400, b'{}')
                 return
+            if self.path == '/api/convert':
+                body = self.read_body('application/json', CONVERT_BODY_LIMIT)
+                if body is None:
+                    return
+                try:
+                    request = json.loads(body)
+                    if type(request) is not dict or set(request) != {'data_b64'}:
+                        raise ValueError('Object with data_b64 required')
+                    table = normalize_table(from_base64(request['data_b64']))
+                    table['csv_b64'] = base64.b64encode(table.pop('csv')).decode()
+                    self.respond(200, json.dumps(table).encode())
+                except InputRejected as error:
+                    self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
+                except (ValueError, TypeError):
+                    self.respond(400, b'{}')
+                return
+            if self.path in ('/api/analyses/save', '/api/analyses/annotate', '/api/analyses/remove'):
+                body = self.read_body('application/json', ANALYSIS_BODY_LIMITS[self.path.rsplit('/', 1)[1]])
+                if body is None:
+                    return
+                try:
+                    request = json.loads(body)
+                    if type(request) is not dict:
+                        raise ValueError('Object required')
+                    if self.path.endswith('/save'):
+                        result = workbench.analyses.save(request)
+                    elif self.path.endswith('/annotate'):
+                        result = workbench.analyses.annotate(request)
+                    else:
+                        workbench.analyses.remove(request.get('id'))
+                        result = {'removed': request.get('id')}
+                    self.respond(200, json.dumps(result).encode())
+                except KeyError:
+                    self.respond(404, b'{"error": "NOT_FOUND"}')
+                except InputRejected as error:
+                    self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
+                except (ValueError, TypeError, RecursionError):
+                    self.respond(400, b'{}')
+                return
             if self.path in ('/api/schemas/register', '/api/schemas/contract'):
                 body = self.read_body('application/json', 120000)
                 if body is None:
@@ -697,11 +756,18 @@ if __name__ == '__main__':
     parser.add_argument('--postgres-bindir', required=True)
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--source-dir', help='directory whose CSV and SQLite files are exposed read-only')
+    parser.add_argument('--open', action='store_true', help='open the signed-in page in the default browser (no token to paste)')
     args = parser.parse_args()
     workbench = Workbench(args.state_dir, args.postgres_bindir)
     token = secrets.token_urlsafe(32)
     write_private(Path(args.state_dir) / 'access-token', token)
     server = make_server(workbench, token, args.port, SourceCatalog(args.source_dir) if args.source_dir else None)
     print(f'Local workbench: http://127.0.0.1:{server.server_port}; access token is in the private state directory.', flush=True)
+    if args.open:  # the link is handed to the browser only, never printed, so it does not end up in terminal logs
+        import webbrowser
+        webbrowser.open(start_link(server.server_port, token))
+        print('Opened the signed-in page in your browser.', flush=True)
+    else:
+        print('Tip: start with --open to sign in with one click.', flush=True)
     Thread(target=quality_report, daemon=True).start()  # warm the quality summary before the page asks for it
     server.serve_forever()

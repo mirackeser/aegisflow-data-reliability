@@ -210,6 +210,8 @@ class RunManagerTests(unittest.TestCase):
                                       for e in events)
         self.assertEqual(strip(live), strip(record['events']))  # same events; only the order and numbering differ
         self.assertEqual((live[0]['type'], live[-1]['type']), ('run_started', 'run_finished'))
+        started = list(dict.fromkeys(e['agent_id'] for e in live if e['type'] == 'agent_started'))
+        self.assertEqual(detail['activity'], [[agent, 'finished'] for agent in started])  # the page's live workflow
         model_calls = [e['data'] for e in live if e['type'] == 'llm_call']
         self.assertTrue(model_calls)
         self.assertTrue(all(not c['ok'] and c['error_code'] == 'MODEL_UNAVAILABLE' and c['tokens_out'] == 0
