@@ -327,6 +327,108 @@ function saLibraryRow(){
    h('button',{type:'button',class:'secondary',onclick:()=>{saLibNaming=false;render();}},t('sa.lib.cancel'))):null,
   saLibMessage?h('p',{class:'hint',role:'status',text:saLibMessage}):null);
 }
+// ---------- folder watching ----------
+// The workbench watches one folder; while a page is open, each new file there is analysed against a saved reference
+// set, one at a time, and saved to the history like any other analysis. The page asks every SA_WATCH_MS; a file the
+// person is choosing by hand, or an analysis (and its agents) still working, makes the next file wait.
+const SA_WATCH_MS=5000,SA_WATCH_RECENT=6;
+let saWatch=null,saWatchOpen=false,saWatchBusy=false,saWatchMessage='',saWatchRecent=[],saWatchTimer=0,saWatchTaking=false;
+const saB64File=(b64,name)=>new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],name,{type:'text/csv'});
+function saWatchIdle(){
+ const choosing=!saResult&&!saError&&(saFile||(saRefs.length&&!saRefSet));
+ return !saBusy&&!saAsking&&!saWatchTaking&&!choosing;
+}
+async function saWatchTick(){
+ if(!connected||saWatchTaking)return;
+ const before=JSON.stringify(saWatch);
+ try{saWatch=await request('/api/watch');}catch{return;}
+ const next=saWatch.watching&&!saWatch.problem?saWatch.pending?.[0]:null;
+ if(!next||!saWatchIdle()){if(JSON.stringify(saWatch)!==before)saWatchPaint();return;}
+ saWatchTaking=true;
+ const entry={name:next.name,result:null,error:''};
+ try{
+  const set=await request('/api/references/get','POST',JSON.stringify({name:saWatch.reference_set}),JSON_HEADERS);
+  const taken=await request('/api/watch/take','POST',JSON.stringify({name:next.name}),JSON_HEADERS);
+  const refs=set.files.map(f=>saB64File(f.csv_b64,f.name)),file=saB64File(taken.data_b64,taken.name);
+  saWatch={...saWatch,pending:saWatch.pending.filter(p=>p.name!==next.name)};
+  saChanged();saRefs=refs;saFile=file;saRefSet=saWatch.reference_set;
+  saWatchRecent=[entry,...saWatchRecent].slice(0,SA_WATCH_RECENT);
+  await saAnalyse(refs,file,'');
+  entry.result=saResult;entry.error=saResult?'':saError||'sa.watch.failed';
+ }catch(error){
+  if(error.status!==404){entry.error=error.message;saWatchRecent=[entry,...saWatchRecent.filter(e=>e!==entry)].slice(0,SA_WATCH_RECENT);}
+ }
+ saWatchTaking=false;saWatchPaint();
+}
+function saWatchStartTimer(){if(!saWatchTimer){saWatchTimer=setInterval(saWatchTick,SA_WATCH_MS);saWatchTick();}}
+async function saWatchStart(folder,set){
+ saWatchBusy=true;saWatchMessage='';saWatchPaint(true);
+ try{saWatch=await request('/api/watch/start','POST',JSON.stringify({folder,reference_set:set}),JSON_HEADERS);saWatchOpen=false;}
+ catch(error){saWatchMessage=error.message;}
+ saWatchBusy=false;saWatchPaint(true);
+ document.getElementById(saWatch?.watching?'sa-watch-title':'sa-watch-folder')?.focus();
+}
+async function saWatchStop(){
+ saWatchBusy=true;saWatchPaint(true);
+ try{saWatch=await request('/api/watch/stop','POST','{}',JSON_HEADERS);saWatchMessage=t('sa.watch.stopped');}
+ catch(error){saWatchMessage=error.message;}
+ saWatchBusy=false;saWatchPaint(true);
+ document.getElementById('sa-watch-title')?.focus();
+}
+// Only the panel is repainted on each check, so focus and typing elsewhere on the page are kept.
+// A background check never repaints the open form under the person's typing; their own clicks (force) always do.
+function saWatchPaint(force=false){
+ if(document.body.dataset.screen!=='analyze')return;
+ const old=document.getElementById('sa-watch');
+ if(!old||(!force&&saWatchOpen&&old.contains(document.activeElement)))return;
+ const fresh=saWatchPanel();
+ if(fresh)old.replaceWith(fresh);
+}
+function saWatchRecentList(){
+ if(!saWatchRecent.length)return null;
+ return h('ul',{class:'sa-watch-recent'},saWatchRecent.map(e=>{
+  const r=e.result,state=r?.summary?.state;
+  return h('li',{class:state==='inconsistent'?'bad':e.error?'bad':state?'ok':''},
+   h('span',{class:'sa-watch-file',text:e.name}),
+   h('span',{class:'sa-watch-state',text:e.error?tt(e.error,e.error):state?t('sv.state.'+state,{n:N(r.summary.findings)}):t('sa.watch.working')}),
+   r?.savedId&&r!==saResult?h('button',{type:'button',class:'text-button',onclick:()=>saOpenSaved(r.savedId)},t('sa.watch.open')):null);
+ }));
+}
+function saWatchPanel(){
+ if(!connected)return null;
+ saWatchStartTimer();
+ if(saLib===null){saLibLoad();}
+ const w=saWatch,sets=saLib||[];
+ const heading=h('div',{class:'panel-heading'},h('h2',{id:'sa-watch-title',tabindex:'-1',text:t('sa.watch.title')}),
+  w?.watching?chip(t(w.problem?'sa.watch.paused':'sa.watch.on'),w.problem?'warn':'ok'):null);
+ const body=[];
+ if(w?.watching){
+  body.push(h('p',{class:'sa-watch-line'},h('span',{class:'sa-watch-dot'+(w.problem?' paused':''),'aria-hidden':'true'}),
+   h('span',{text:t('sa.watch.where',{folder:w.folder,set:w.reference_set})})));
+  body.push(h('p',{class:'hint',text:w.problem?t('sa.watch.problem.'+w.problem):
+   w.pending.length?t('sa.watch.queue',{n:N(w.pending.length)}):w.settling?t('sa.watch.settling'):t('sa.watch.waiting')}));
+  body.push(saWatchRecentList());
+  body.push(h('div',{class:'sa-watch-actions'},h('button',{type:'button',class:'secondary',disabled:saWatchBusy,onclick:saWatchStop},t('sa.watch.stop'))));
+ }else if(!sets.length){
+  body.push(h('p',{class:'hint',text:t('sa.watch.x')}),h('p',{class:'hint',text:t('sa.watch.needref')}));
+ }else if(!saWatchOpen){
+  body.push(h('p',{class:'hint',text:t('sa.watch.x')}),
+   h('div',{class:'sa-watch-actions'},h('button',{type:'button',class:'secondary',onclick:()=>{saWatchOpen=true;saWatchMessage='';saWatchPaint(true);document.getElementById('sa-watch-folder')?.focus();}},t('sa.watch.open.form'))));
+ }else{
+  body.push(h('form',{class:'sa-watch-form',onsubmit:e=>{e.preventDefault();saWatchStart(document.getElementById('sa-watch-folder').value,document.getElementById('sa-watch-set').value);}},
+   h('div',{class:'bl-field'},h('label',{for:'sa-watch-folder',text:t('sa.watch.folder')}),
+    h('input',{id:'sa-watch-folder',type:'text',required:true,maxlength:'1024',autocomplete:'off',spellcheck:'false',placeholder:t('sa.watch.folder.ph'),value:saWatch?.folder||''}),
+    h('small',{text:t('sa.watch.folder.x')})),
+   h('div',{class:'bl-field'},h('label',{for:'sa-watch-set',text:t('sa.watch.set')}),
+    h('select',{id:'sa-watch-set'},sets.map(set=>h('option',{value:set.name,selected:saRefSet===set.name?true:null,text:set.name})))),
+   h('p',{class:'hint',text:t('sa.watch.rule')}),
+   h('div',{class:'sa-watch-actions'},
+    h('button',{type:'submit',class:'primary',disabled:saWatchBusy},t('sa.watch.start')),
+    h('button',{type:'button',class:'secondary',onclick:()=>{saWatchOpen=false;saWatchMessage='';saWatchPaint(true);}},t('sa.lib.cancel')))));
+ }
+ if(saWatchMessage)body.push(h('p',{class:'hint',role:'status',text:saWatchMessage}));
+ return h('section',{class:'panel sa-watch sa-noprint',id:'sa-watch','aria-labelledby':'sa-watch-title'},heading,...body.filter(Boolean));
+}
 // ---------- history ----------
 // Every finished analysis is saved: the summary for the history list and trend, and the page's view for reopening.
 async function saSave(seq){
@@ -788,6 +890,7 @@ function renderSensor(){
   saPrintHead(r),
   saHero(),
   saFilesPanel(),
+  saWatchPanel(),
   r?saVerdict(r):null,
   r&&(!r.reopened||afRun)?afPanel():null,
   r?saMatrix(r):null,

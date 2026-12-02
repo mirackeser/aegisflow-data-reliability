@@ -1637,7 +1637,30 @@ const STRINGS={
 'sa.lib.saved':['Saved as "{name}". Next time, choose it instead of the files.','"{name}" adıyla kaydedildi. Bir dahaki sefere dosyalar yerine bunu seçin.'],
 'sa.lib.removed':['"{name}" was deleted from the saved references.','"{name}" kayıtlı referanslardan silindi.'],
 'sa.lib.remove.confirm':['Delete the saved reference "{name}"? Its files are removed from this computer\'s library.','"{name}" kayıtlı referansı silinsin mi? Dosyaları bu bilgisayardaki kitaplıktan kaldırılır.'],
-'sv.export':['Download as CSV','CSV olarak indir']
+'sv.export':['Download as CSV','CSV olarak indir'],
+'sa.watch.title':['Watch a folder','Klasör izleme'],
+'sa.watch.x':['New files that land in a folder are analysed automatically against a saved reference, and kept in the history.','Bir klasöre düşen yeni dosyalar kayıtlı bir referansla kendiliğinden analiz edilir ve geçmişe kaydedilir.'],
+'sa.watch.needref':['First keep a reference with "Keep this reference for next time" after an analysis.','Önce bir analizden sonra "Bu referansı sonraki analizler için sakla" ile bir referans kaydedin.'],
+'sa.watch.open.form':['Set up folder watching','Klasör izlemeyi kur'],
+'sa.watch.folder':['Folder\'s full path','Klasörün tam yolu'],
+'sa.watch.folder.ph':['/Users/you/Sensors','/Users/siz/Sensorler'],
+'sa.watch.folder.x':['Tip: in Finder, right-click the folder, hold Option and choose "Copy as Pathname".','İpucu: Finder\'da klasöre sağ tıklayıp Option tuşuyla "Yol Adı Olarak Kopyala"yı seçin.'],
+'sa.watch.set':['Reference to compare with','Karşılaştırılacak referans'],
+'sa.watch.rule':['Only files that arrive from now on are analysed, one at a time, while this page is open. Subfolders are not read.','Yalnızca bundan sonra gelen dosyalar, bu sayfa açıkken tek tek analiz edilir. Alt klasörlere bakılmaz.'],
+'sa.watch.start':['Start watching','İzlemeye başla'],
+'sa.watch.stop':['Stop watching','İzlemeyi durdur'],
+'sa.watch.stopped':['Folder watching stopped.','Klasör izleme durduruldu.'],
+'sa.watch.on':['Watching','İzleniyor'],
+'sa.watch.paused':['Paused','Duraklatıldı'],
+'sa.watch.where':['{folder} · compared with "{set}"','{folder} · "{set}" ile karşılaştırılıyor'],
+'sa.watch.waiting':['Waiting for a new file.','Yeni dosya bekleniyor.'],
+'sa.watch.settling':['A new file is still being copied; it is analysed once it stops changing.','Yeni bir dosya hâlâ kopyalanıyor; değişmeyi bırakınca analiz edilecek.'],
+'sa.watch.queue':['{n} new file(s) in line.','Sırada {n} yeni dosya var.'],
+'sa.watch.problem.reference_missing':['The saved reference was deleted. Stop watching and set it up again with another reference.','Kayıtlı referans silinmiş. İzlemeyi durdurup başka bir referansla yeniden kurun.'],
+'sa.watch.problem.folder_unreadable':['The folder cannot be read right now (moved, renamed or disconnected).','Klasör şu anda okunamıyor (taşınmış, adı değişmiş ya da bağlantısı kopmuş olabilir).'],
+'sa.watch.working':['Analysing…','Analiz ediliyor…'],
+'sa.watch.open':['Open','Aç'],
+'sa.watch.failed':['Could not be analysed','Analiz edilemedi']
 };
 function tt(key,fallback){return STRINGS[key]?t(key):fallback;}
 function t(key,params){
