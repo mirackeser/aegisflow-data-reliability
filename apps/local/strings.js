@@ -1643,7 +1643,7 @@ const STRINGS={
 'sa.watch.needref':['First keep a reference with "Keep this reference for next time" after an analysis.','Önce bir analizden sonra "Bu referansı sonraki analizler için sakla" ile bir referans kaydedin.'],
 'sa.watch.open.form':['Set up folder watching','Klasör izlemeyi kur'],
 'sa.watch.folder':['Folder\'s full path','Klasörün tam yolu'],
-'sa.watch.folder.ph':['/Users/you/Sensors','/Users/siz/Sensorler'],
+'sa.watch.folder.ph':['~/Sensors','~/Sensorler'],
 'sa.watch.folder.x':['Tip: in Finder, right-click the folder, hold Option and choose "Copy as Pathname".','İpucu: Finder\'da klasöre sağ tıklayıp Option tuşuyla "Yol Adı Olarak Kopyala"yı seçin.'],
 'sa.watch.set':['Reference to compare with','Karşılaştırılacak referans'],
 'sa.watch.rule':['Only files that arrive from now on are analysed, one at a time, while this page is open. Subfolders are not read.','Yalnızca bundan sonra gelen dosyalar, bu sayfa açıkken tek tek analiz edilir. Alt klasörlere bakılmaz.'],

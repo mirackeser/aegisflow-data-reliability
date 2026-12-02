@@ -100,7 +100,7 @@ class FolderWatch:
             raise InputRejected("Enter the folder's full path")
         folder = Path(raw).expanduser()
         if not folder.is_absolute():
-            raise InputRejected("Enter the folder's full path, for example /Users/name/Sensors")
+            raise InputRejected("Enter the folder's full path, for example ~/Sensors")
         try:
             folder = folder.resolve(strict=True)
             if not folder.is_dir():
