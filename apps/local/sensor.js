@@ -61,16 +61,123 @@ function saBrief(c){
  return out(c.model.state==='consistent'?'sa.brief.ok':'sa.brief.partial',{},'sa.next.print');
 }
 
-if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,saProblem,saModel,saComment,saCommentKey,saBrief};
+// ---------- drawing data (pure): the charts read the uploaded files in the browser, nothing is sent again ----------
+// RFC 4180 CSV: quoted cells, doubled quotes, CRLF and a leading byte-order mark; blank lines are skipped.
+function saParseCsv(text){
+ const src=String(text).replace(/^﻿/,''),records=[];
+ let row=[],cell='',quoted=false,touched=false;
+ const end=()=>{if(touched||row.length){row.push(cell);records.push(row);}row=[];cell='';touched=false;};
+ for(let i=0;i<src.length;i++){
+  const ch=src[i];
+  if(quoted){if(ch!=='"')cell+=ch;else if(src[i+1]==='"'){cell+='"';i++;}else quoted=false;}
+  else if(ch==='"'){quoted=true;touched=true;}
+  else if(ch===','){row.push(cell);cell='';touched=true;}
+  else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&src[i+1]==='\n')i++;end();}
+  else{cell+=ch;touched=true;}
+ }
+ end();
+ return {header:records[0]||[],rows:records.slice(1)};
+}
+// One column as numbers: a blank cell is empty (its index is kept), a non-numeric cell is null but not empty.
+function saColumn(table,name){
+ let k=table.header.indexOf(name);
+ if(k<0)k=table.header.findIndex(n=>n.trim()===name);
+ if(k<0)return null;
+ const values=[],empties=[];
+ table.rows.forEach((row,i)=>{
+  const cell=(row[k]??'').trim();
+  if(!cell){empties.push(i);values.push(null);return;}
+  const v=Number(cell);values.push(Number.isFinite(v)?v:null);
+ });
+ return {values,empties};
+}
+// Mean and population standard deviation over the numeric values.
+function saStats(values){
+ const xs=values.filter(v=>v!==null&&Number.isFinite(v));
+ if(!xs.length)return {n:0,mean:null,sd:null};
+ const mean=xs.reduce((a,b)=>a+b,0)/xs.length;
+ return {n:xs.length,mean,sd:Math.sqrt(xs.reduce((a,b)=>a+(b-mean)**2,0)/xs.length)};
+}
+// At most ``max`` points: each bucket keeps its lowest and highest value, so a single spike is never drawn away.
+function saDownsample(values,max=600){
+ const points=values.map((v,i)=>({i,v})).filter(p=>p.v!==null&&Number.isFinite(p.v));
+ if(points.length<=max)return points;
+ const buckets=Math.max(1,Math.floor(max/2)),size=Math.ceil(points.length/buckets),out=[];
+ for(let s=0;s<points.length;s+=size){
+  const part=points.slice(s,s+size);
+  let lo=part[0],hi=part[0];
+  for(const p of part){if(p.v<lo.v)lo=p;if(p.v>hi.v)hi=p;}
+  out.push(...(lo===hi?[lo]:lo.i<hi.i?[lo,hi]:[hi,lo]));
+ }
+ return out;
+}
+// A one-line, plain-language headline for a finding (or a profile observation): a key and raw parameters.
+function saHeadline(finding,observation=null){
+ if(!finding)return {key:'sa.h.profile.'+observation.check,params:{column:observation.column}};
+ const column=finding.column,d=finding.detail||{};
+ switch(finding.check){
+  case 'distribution_shift':{
+   const {baseline_mean:bm,current_mean:cm,baseline_sd:bs,current_sd:cs}=d;
+   if(bm&&cm&&bm*cm>0&&Math.abs(Math.log10(cm/bm))>=0.9)
+    return cm>bm?{key:'sa.h.scale',params:{column,r:String(Math.round(cm/bm))}}:{key:'sa.h.scale_down',params:{column,r:String(Math.round(bm/cm))}};
+   if(bs>0){
+    const k=Math.abs(cm-bm)/bs;
+    if(k>=0.5)return {key:cm>bm?'sa.h.shift_up':'sa.h.shift_down',params:{column,k:k.toFixed(1)}};
+    if(cs/bs>=1.5)return {key:'sa.h.wider',params:{column}};
+    if(cs/bs<=0.8)return {key:'sa.h.narrower',params:{column}};
+   }
+   return {key:'sa.h.shift',params:{column}};
+  }
+  case 'empty_rate_change':return {key:'sa.h.empty',params:{column,a:d.baseline,b:d.current}};
+  case 'volume_change':return {key:d.direction==='drop'?'sa.h.rows_drop':'sa.h.rows_increase',params:{n:d.current,lo:d.baseline_min,hi:d.baseline_max}};
+  case 'sampling_interval_change':return {key:'sa.h.interval',params:{column,a:d.baseline_seconds,b:d.current_seconds}};
+  case 'freshness':return {key:'sa.h.late',params:{column,lag:d.lag_seconds,sla:d.sla_seconds}};
+  case 'column_missing':return {key:'sa.h.missing',params:{column}};
+  case 'column_added':return {key:'sa.h.added',params:{column}};
+  case 'role_change':return {key:'sa.h.role',params:{column,a:d.baseline,b:d.current}};
+  default:return {key:'sa.h.other',params:{column}};
+ }
+}
+// The health matrix: per column its schema, empty-rate and distribution checks, and the three file-level checks.
+// A cell is ok, changed, skipped (with the engine's reason) or na (the check does not apply to that column).
+function saHealth(comparison,refHeader,curHeader){
+ const found=(check,column)=>comparison.findings.find(f=>f.check===check&&(column===undefined||f.column===column));
+ const skipped=(check,column)=>comparison.not_evaluated.find(n=>n.check===check&&(column===undefined||n.column===column));
+ const psi=comparison.measurements?.psi||{},cell=(state,reason)=>reason?{state,reason}:{state};
+ const columns=[...refHeader,...curHeader.filter(n=>!refHeader.includes(n))].map(name=>{
+  const schemaFinding=['column_missing','column_added','role_change'].map(check=>found(check,name)).find(Boolean);
+  const schema=schemaFinding?cell('changed',schemaFinding.check):cell('ok');
+  if(!refHeader.includes(name)||!curHeader.includes(name))return {name,schema,empty:cell('na'),distribution:cell('na')};
+  const skip=skipped('distribution_shift',name);
+  return {name,schema,empty:cell(found('empty_rate_change',name)?'changed':'ok'),
+   distribution:found('distribution_shift',name)?cell('changed'):skip?cell('skipped',skip.reason):name in psi?cell('ok'):cell('na')};
+ });
+ const fileCell=check=>{const skip=skipped(check);return found(check)?cell('changed'):skip?cell('skipped',skip.reason):cell('ok');};
+ const file={volume:fileCell('volume_change'),sampling:fileCell('sampling_interval_change'),freshness:fileCell('freshness')};
+ const counts={ok:0,changed:0,skipped:0};
+ for(const c of columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(file)))if(c.state in counts)counts[c.state]++;
+ return {columns,file,counts};
+}
+// The five-step strip at the top of the page.
+const SA_STEPS=['files','compare','explain','ai','report'];
+function saSteps({busy=false,result=null,ai=null}={}){
+ const waiting=ai&&(ai.state==='running'||ai.state==='busy');
+ const at=result?(waiting?3:4):busy?1:0;
+ return SA_STEPS.map((key,i)=>({key,state:i<at?'done':i===at?'active':'todo'}));
+}
+
+if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
-let saRefs=[],saFile=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null;
+// saError is a string key (or a server message shown as sent), so a language switch re-translates it.
+let saRefs=[],saFile=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null,saPrinting=false;
 
 function saFields(){
  if(saInputs)return saInputs;
- const refs=h('input',{type:'file',id:'sa-refs',accept:'.csv,text/csv',multiple:true});
- const file=h('input',{type:'file',id:'sa-file',accept:'.csv,text/csv'});
+ const refs=h('input',{type:'file',id:'sa-refs',class:'sa-file-input',accept:'.csv,text/csv',multiple:true});
+ const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:'.csv,text/csv'});
  const asOf=h('input',{type:'datetime-local',id:'sa-asof',step:'1'});
  refs.onchange=()=>{saRefs=[...refs.files];saChanged();};
  file.onchange=()=>{saFile=file.files[0]||null;saChanged();};
@@ -84,7 +191,7 @@ const saSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function saAnalyse(refs,file,asOf,example=null){
  if(saBusy||!requireSession())return;
  const problem=saProblem(refs,file);
- if(problem){saError=t(problem);saResult=null;saAi=null;render();document.getElementById('sa-error')?.focus();return;}
+ if(problem){saError=problem;saResult=null;saAi=null;render();document.getElementById('sa-error')?.focus();return;}
  const seq=++saSeq;saBusy=true;saError='';saResult=null;saAi=null;render();
  let result=null,error='';
  try{
@@ -99,9 +206,13 @@ async function saAnalyse(refs,file,asOf,example=null){
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv'})]);
   const record=investigation.investigation;
   // Another analysis (this tab's older one, or another tab) can replace the slot between the save and the compare.
-  if(comparison.baseline_digest!==saved.digest)throw new Error(t('sa.err.changed'));
-  if(!hyMatches(record,comparison))throw new Error(t('hy.err.changed'));
-  result={model:saModel(comparison,record),record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name};
+  if(comparison.baseline_digest!==saved.digest)throw new Error('sa.err.changed');
+  if(!hyMatches(record,comparison))throw new Error('hy.err.changed');
+  // The files are read again here only to draw them; every judgement above came from the server's checks.
+  const [refTables,curTable]=await Promise.all([Promise.all(refs.map(async f=>saParseCsv(await f.text()))),file.text().then(saParseCsv)]);
+  const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
+  result={model:saModel(comparison,record),record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,
+   comparison,refTables,curTable,refHeader,curHeader,health:saHealth(comparison,refHeader,curHeader)};
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
  saBusy=false;saResult=result;saError=error;
@@ -116,7 +227,8 @@ function saPaintAi(){
  if(!old)return;
  const fresh=saComments();
  old.replaceChildren(...fresh.childNodes);
- if(fresh.hasAttribute('aria-busy'))old.setAttribute('aria-busy','true');else old.removeAttribute('aria-busy');
+ for(const name of ['class','aria-busy'])if(fresh.hasAttribute(name))old.setAttribute(name,fresh.getAttribute(name));else old.removeAttribute(name);
+ document.getElementById('sa-steps')?.replaceWith(saStepList());
 }
 function saSetAi(comment){
  const changed=JSON.stringify(comment)!==JSON.stringify(saAi);
@@ -167,59 +279,320 @@ async function saExample(example){
   const load=async name=>{const response=await fetch('/examples/'+name,{cache:'no-store'});if(!response.ok)throw new Error();
    return new File([await response.blob()],name,{type:'text/csv'});};
   const [reference,file]=await Promise.all([load('reference.csv'),load(example.file)]);
+  saRefs=[reference];saFile=file;
   await saAnalyse([reference],file,SA_AS_OF,example.key);
- }catch{saError=t('sa.err.example');render();}
+ }catch{saError='sa.err.example';render();}
 }
 
 // ---------- drawing ----------
+// Icons are decorative (aria-hidden): every state they mark is also written as text next to them.
+const SA_ICONS={
+ ref:'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3',
+ file:'M6 2.5h8l4 4v15H6zM14 2.5v4h4M9 12h6M9 16h6',
+ upload:'M12 15V4M7.5 8.5 12 4l4.5 4.5M4 15v5h16v-5',
+ play:'M7 4.5v15l12-7.5z',
+ ok:'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM7.5 12.2l3 3 6-6.2',
+ warn:'M12 3 22 20.5H2zM12 9.5v5M12 17.6v.4',
+ info:'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM12 11v6M12 7.4v.4',
+ skip:'M12 2.5a9.5 9.5 0 1 0 0 19 9.5 9.5 0 0 0 0-19zM8 12h8',
+ check:'M5 12.5l4.5 4.5L19 7.5',
+ spark:'M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18',
+ print:'M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7z',
+ ex_unit:'M4 20h16M6 16v4M10.5 12v8M15 7v13M19.5 3v17',
+ ex_offset:'M3 18c3-3 6 3 9 0s6 3 9 0M3 10c3-3 6 3 9 0s6 3 9 0M12 13.5V9',
+ ex_values:'M3 16l3.5-5 3 3M14.5 10l3 3 3.5-5M11 12.5h.01M13 12.5h.01',
+ ex_rows:'M4 6h16M4 10h16M4 14h7M4 18h4',
+ ex_healthy:'M3 13l3-3 3 4 3-7 3 9 3-5 3 2'
+};
+function saIcon(name){
+ const svg=svgEl('svg',{viewBox:'0 0 24 24',class:'sa-ico','aria-hidden':'true',focusable:'false'});
+ svg.append(svgEl('path',{d:SA_ICONS[name]}));
+ return svg;
+}
+function saSize(bytes){
+ if(bytes<1024)return t('sa.size.b',{v:N(bytes)});
+ const kb=bytes/1024;
+ return kb<1024?t('sa.size.kb',{v:kb.toLocaleString(locale(),{maximumFractionDigits:1})}):t('sa.size.mb',{v:(kb/1024).toLocaleString(locale(),{maximumFractionDigits:1})});
+}
+const saRange=(lo,hi)=>lo===hi?N(lo):`${N(lo)}–${N(hi)}`;
+
+function saStepList(){
+ return h('ol',{class:'sa-steps',id:'sa-steps','aria-label':t('sa.steps.label')},saSteps({busy:saBusy,result:saResult,ai:saAi}).map((s,i)=>
+  h('li',{class:'sa-step '+s.state,'aria-current':s.state==='active'?'step':null},
+   h('span',{class:'sa-step-n','aria-hidden':'true'},s.state==='done'?saIcon('check'):String(i+1)),
+   h('span',{class:'sa-step-name',text:t('sa.step.'+s.key)}),
+   h('span',{class:'sr-only',text:t('sa.step.state.'+s.state)}))));
+}
+function saHero(){
+ return h('section',{class:'sa-hero','aria-labelledby':'sa-hero-title'},
+  h('div',{class:'sa-hero-copy'},
+   h('p',{class:'sa-kicker'},saIcon('spark'),h('span',{text:t('sa.hero.kicker')})),
+   h('h2',{id:'sa-hero-title',text:t('sa.hero.title')}),
+   h('p',{class:'sa-lede',text:t('sa.hero.x')})),
+  saStepList());
+}
+// A drop zone is the visible label of a real file input: a click, Enter or Space opens the picker, a drop sets the files.
+function saZone(kind){
+ const f=saFields(),input=kind==='refs'?f.refs:f.file,files=kind==='refs'?saRefs:saFile?[saFile]:[];
+ const zone=h('div',{class:'sa-zone'+(files.length?' filled':''),'data-zone':kind},input,
+  h('label',{for:input.id,class:'sa-zone-label'},
+   h('span',{class:'sa-zone-icon'},saIcon(kind==='refs'?'ref':'file')),
+   h('strong',{class:'sa-zone-title',text:t(kind==='refs'?'sa.ref.label':'sa.new.label')}),
+   h('span',{class:'sa-zone-hint',text:t(kind==='refs'?'sa.zone.refs':'sa.zone.file')}),
+   h('span',{class:'sa-zone-cta'},saIcon('upload'),h('span',{text:t(files.length?'sa.zone.change':'sa.zone.choose')}))),
+  files.length?h('ul',{class:'sa-file-chips','aria-label':t('sa.zone.chosen')},files.map(x=>h('li',{},saIcon('file'),
+   h('span',{class:'sa-file-name',text:x.name}),h('small',{text:saSize(x.size)})))):null);
+ zone.ondragenter=zone.ondragover=e=>{e.preventDefault();zone.classList.add('over');};
+ zone.ondragleave=e=>{if(!zone.contains(e.relatedTarget))zone.classList.remove('over');};
+ zone.ondrop=e=>{
+  e.preventDefault();zone.classList.remove('over');
+  const dropped=[...(e.dataTransfer?.files||[])];
+  if(!dropped.length||saBusy)return;
+  if(kind==='refs')saRefs=dropped;else saFile=dropped[0];
+  saChanged();
+ };
+ return zone;
+}
 function saFilesPanel(){
- const f=saFields(),field=(input,label,extra)=>h('div',{class:'bl-field'},h('label',{for:input.id,text:t(label)}),input,extra||null);
+ const f=saFields();
  return h('section',{class:'panel sa-files','aria-labelledby':'sa-files-title'},
-  h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')})),
-  h('div',{class:'sa-inputs'},field(f.refs,'sa.ref.label'),field(f.file,'sa.new.label'),
-   field(f.asOf,'sa.asof.label',h('small',{text:t('sa.asof.x')}))),
-  h('div',{class:'button-row'},h('button',{type:'button',class:'primary',id:'sa-run',disabled:saBusy,onclick:()=>saAnalyse(saRefs,saFile,saAsOf)},t(saBusy?'sa.busy':'sa.run'))),
-  saError?h('p',{class:'hint bad',id:'sa-error',role:'alert',tabindex:'-1',text:saError}):null,
-  h('div',{class:'sa-examples'},h('h3',{text:t('sa.examples.title')}),h('p',{class:'hint',text:t('sa.examples.x')}),
-   h('div',{class:'button-row'},SA_EXAMPLES.map(e=>h('button',{type:'button',class:'secondary','data-example':e.key,disabled:saBusy,onclick:()=>saExample(e)},t('sa.ex.'+e.key))))));
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')}),h('small',{text:t('sa.files.local')})),
+  h('div',{class:'sa-zones'},saZone('refs'),h('span',{class:'sa-vs','aria-hidden':'true',text:'vs'}),saZone('file')),
+  h('div',{class:'sa-run-row'},
+   h('div',{class:'bl-field sa-asof'},h('label',{for:f.asOf.id,text:t('sa.asof.label')}),f.asOf,h('small',{text:t('sa.asof.x')})),
+   h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy,'aria-busy':saBusy?'true':null,onclick:()=>saAnalyse(saRefs,saFile,saAsOf)},
+    saBusy?h('span',{class:'sa-spinner','aria-hidden':'true'}):saIcon('play'),h('span',{text:t(saBusy?'sa.busy':'sa.run')}))),
+  saError?h('p',{class:'hint bad sa-error',id:'sa-error',role:'alert',tabindex:'-1'},saIcon('warn'),h('span',{text:tt(saError,saError)})):null,
+  h('div',{class:'sa-examples'},
+   h('div',{class:'sa-examples-head'},h('h3',{text:t('sa.examples.title')}),chip(t('sa.example.synthetic'),'muted')),
+   h('p',{class:'hint',text:t('sa.examples.x')}),
+   h('ul',{class:'sa-example-grid'},SA_EXAMPLES.map(e=>h('li',{},
+    h('button',{type:'button',class:'sa-example'+(saResult?.example===e.key?' current':''),'data-example':e.key,disabled:saBusy,
+     'aria-pressed':saResult?.example===e.key?'true':'false',onclick:()=>saExample(e)},
+     h('span',{class:'sa-example-icon '+e.key},saIcon('ex_'+e.key)),
+     h('strong',{text:t('sa.ex.'+e.key)}),
+     h('span',{class:'sa-example-x',text:t('sa.exd.'+e.key)})))))));
 }
+
+// ---------- verdict ----------
 const SA_TONE={inconsistent:'warn',consistent:'ok',consistent_partial:'info'};
-function saVerdict(r){
- const m=r.model;
- return h('section',{class:'panel sa-verdict '+m.state,id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
-  h('div',{class:'panel-heading'},h('h2',{id:'sa-verdict-title',text:t('sa.verdict.'+m.state,{n:N(m.count)})}),
-   h('div',{class:'sa-chips'},r.example?chip(t('sa.example.tag'),'info'):null,chip(t('bl.state.'+(m.state==='inconsistent'?'changed':'ok')),SA_TONE[m.state]))),
-  h('p',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),
-  h('p',{class:'hint',text:t('sa.summary',{file:r.fileName,n:N(m.records),asof:m.asOf||t('sa.asof.none')})}),
-  h('dl',{class:'sa-ids'},h('dt',{text:t('sa.report.sha')}),h('dd',{},h('code',{text:m.sha})),
-   h('dt',{text:t('sa.report.baseline')}),h('dd',{},h('code',{text:m.baselineDigest}))));
+function saTile(label,value,tone,note){
+ return h('div',{class:'sa-tile '+(tone||'')},h('dt',{text:label}),h('dd',{},h('span',{class:'sa-tile-v',text:value}),note?h('small',{text:note}):null));
 }
-function saFinding(item,i,rec,byId,obsById){
- const o=item.observation,name=o.source==='baseline'?t('bl.check.'+o.check):tt('pf.check.'+o.check,t('hy.check.'+o.check));
- const detail=item.finding?blDetail(item.finding):tt('pf.explain.'+o.check,'');
+function saVerdict(r){
+ const m=r.model,c=r.health.counts,vol=r.comparison.measurements.volume,tone=SA_TONE[m.state];
+ return h('section',{class:'panel sa-verdict '+m.state,id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
+  h('div',{class:'sa-verdict-top'},
+   h('span',{class:'sa-mark '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),
+   h('div',{class:'sa-verdict-copy'},
+    h('p',{class:'sa-kicker',text:t('sa.verdict.kicker')}),
+    h('h2',{id:'sa-verdict-title',text:t('sa.verdict.'+m.state,{n:N(m.count)})}),
+    h('p',{class:'sa-verdict-x',text:t('sa.verdict.'+m.state+'.x')}),
+    h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null))),
+  h('dl',{class:'sa-tiles'},
+   saTile(t('sa.tile.findings'),N(m.count),m.count?'warn':'ok',t(m.count?'sa.tile.findings.x':'sa.tile.findings.none')),
+   saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):t('sa.tile.checks.all')),
+   saTile(t('sa.tile.records'),`${saRange(vol.baseline_min,vol.baseline_max)} → ${N(m.records)}`,'',t('sa.tile.records.x')),
+   saTile(t('sa.tile.columns'),`${N(r.refHeader.length)} → ${N(r.curHeader.length)}`,'',t('sa.tile.columns.x'))),
+  h('details',{class:'sa-tech',open:saPrinting||null},h('summary',{text:t('sa.tech.title')}),
+   h('p',{class:'hint',text:t('sa.summary',{file:r.fileName,n:N(m.records),asof:m.asOf||t('sa.asof.none')})}),
+   h('dl',{class:'sa-ids'},h('dt',{text:t('sa.report.sha')}),h('dd',{},h('code',{text:m.sha})),
+    h('dt',{text:t('sa.report.baseline')}),h('dd',{},h('code',{text:m.baselineDigest})))));
+}
+
+// ---------- health matrix ----------
+const SA_CELL_ICON={ok:'ok',changed:'warn',skipped:'skip'};
+function saCellBody(c,check){
+ if(c.state==='na')return [h('span',{class:'sa-na','aria-hidden':'true',text:'—'}),h('span',{class:'sr-only',text:t('sa.cell.na')})];
+ const label=c.state==='changed'&&c.reason?t('sa.cell.'+c.reason):t('sa.cell.'+c.state);
+ return [saIcon(SA_CELL_ICON[c.state]),h('span',{class:'sa-cell-t',text:label}),
+  c.state==='skipped'?h('small',{class:'sa-cell-why',text:blReason({check,reason:c.reason})}):null];
+}
+function saMatrix(r){
+ const hm=r.health,cell=(c,check)=>h('td',{class:'sa-cell '+c.state},saCellBody(c,check));
+ const file=[['volume','volume_change'],['sampling','sampling_interval_change'],['freshness','freshness']];
+ return h('section',{class:'panel sa-matrix','aria-labelledby':'sa-matrix-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-matrix-title',text:t('sa.matrix.title')}),
+   h('div',{class:'sa-counts'},chip(t('sa.count.ok',{n:N(hm.counts.ok)}),'ok'),chip(t('sa.count.changed',{n:N(hm.counts.changed)}),hm.counts.changed?'warn':'muted'),
+    chip(t('sa.count.skipped',{n:N(hm.counts.skipped)}),'muted'))),
+  h('p',{class:'hint',text:t('sa.matrix.x')}),
+  h('ul',{class:'sa-file-checks'},file.map(([k,check])=>h('li',{class:'sa-file-check '+hm.file[k].state},
+   h('span',{class:'sa-file-check-name',text:t('sa.matrix.'+k)}),h('span',{class:'sa-cell '+hm.file[k].state},saCellBody(hm.file[k],check))))),
+  h('div',{class:'sa-table-wrap',tabindex:'0',role:'region','aria-labelledby':'sa-matrix-title'},
+   h('table',{class:'sa-table'},
+    h('thead',{},h('tr',{},['sa.matrix.column','sa.matrix.schema','sa.matrix.empty','sa.matrix.dist'].map(k=>h('th',{scope:'col',text:t(k)})))),
+    h('tbody',{},hm.columns.map(c=>h('tr',{class:[c.schema,c.empty,c.distribution].some(x=>x.state==='changed')?'hot':null},
+     h('th',{scope:'row'},h('code',{text:c.name})),cell(c.schema,'schema'),cell(c.empty,'empty_rate_change'),cell(c.distribution,'distribution_shift')))))));
+}
+
+// ---------- charts (SVG, presentation attributes and classes only) ----------
+function saPath(points,x,y,breakGaps){
+ let d='',prev=null;
+ for(const p of points){d+=(prev===null||(breakGaps&&p.i-prev>1)?'M':'L')+x(p.i).toFixed(1)+' '+y(p.v).toFixed(1);prev=p.i;}
+ return d;
+}
+let saChartId=0;
+// Narrow screens get a smaller drawing, so its text stays readable when scaled to the width.
+const saNarrow=()=>typeof matchMedia==='function'&&!matchMedia('(min-width:700px)').matches;
+// Round axis values (steps of 1, 2, 2.5 or 5 times a power of ten) inside [lo, hi].
+function saTicks(lo,hi){
+ const raw=(hi-lo)/4,mag=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].map(k=>k*mag).find(v=>v>=raw),out=[];
+ for(let v=Math.ceil(lo/step)*step;v<=hi+step*1e-9;v+=step)out.push(Number(v.toPrecision(12)));
+ return out;
+}
+// A numeric column: the new series, the first reference faintly behind it, the reference band (mean ± 3 sd over all
+// reference files) and the empty cells as a strip under the axis. Both series are stretched over the same width.
+function saLineChart(name,r){
+ const cur=saColumn(r.curTable,name),refs=r.refTables.map(tbl=>saColumn(tbl,name)).filter(Boolean);
+ if(!cur||!refs.length||!cur.values.some(v=>v!==null))return null;
+ const refAll=refs.flatMap(c=>c.values),rs=saStats(refAll),cs=saStats(cur.values);
+ const band=rs.n?[rs.mean-3*rs.sd,rs.mean+3*rs.sd]:null;
+ // A loop, not Math.min(...values): a long file would overflow the argument list.
+ let lo=Infinity,hi=-Infinity;
+ for(const v of [...cur.values,...refs[0].values,...(band||[])])if(v!==null){if(v<lo)lo=v;if(v>hi)hi=v;}
+ if(lo===hi){lo-=1;hi+=1;}
+ const pad=(hi-lo)*0.06;lo-=pad;hi+=pad;
+ const narrow=saNarrow(),W=narrow?380:720,H=narrow?230:240,l=narrow?46:60,rr=narrow?8:14,top=14,plotB=H-44,strip=plotB+8;
+ const xOf=n=>i=>l+(n>1?i/(n-1):0.5)*(W-l-rr),y=v=>top+(hi-v)/(hi-lo)*(plotB-top);
+ const xc=xOf(cur.values.length),xr=xOf(refs[0].values.length);
+ const curPts=saDownsample(cur.values),refPts=saDownsample(refs[0].values);
+ const id='sa-ch-'+(++saChartId),summary=saChartSummary(cs,rs,band,cur);
+ const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart'+(narrow?' narrow':''),role:'img','aria-labelledby':`${id}-t ${id}-d`});
+ const title=svgEl('title',{id:id+'-t'}),desc=svgEl('desc',{id:id+'-d'});
+ title.textContent=t('sa.chart.label',{column:name});desc.textContent=summary;
+ svg.append(title,desc);
+ for(const v of saTicks(lo,hi)){
+  svg.append(svgEl('line',{x1:l,x2:W-rr,y1:y(v),y2:y(v),class:'sa-grid'}),svgText(blNum(v),{x:l-8,y:y(v)+4,class:'sa-axis','text-anchor':'end'}));
+ }
+ if(band){
+  const b0=Math.max(top,y(band[1])),b1=Math.min(plotB,y(band[0]));
+  if(b1>b0)svg.append(svgEl('rect',{x:l,y:b0,width:W-l-rr,height:b1-b0,class:'sa-band'}));
+  svg.append(svgEl('line',{x1:l,x2:W-rr,y1:y(rs.mean),y2:y(rs.mean),class:'sa-mean'}));
+ }
+ svg.append(svgEl('path',{d:saPath(refPts,xr,y,refPts.length===refs[0].values.filter(v=>v!==null).length),class:'sa-line ref'}));
+ svg.append(svgEl('path',{d:saPath(curPts,xc,y,curPts.length===cs.n),class:'sa-line cur'}));
+ svg.append(svgEl('line',{x1:l,x2:W-rr,y1:plotB,y2:plotB,class:'sa-axis-line'}));
+ // Empty cells: consecutive runs become one block on the strip under the axis.
+ const runs=[];
+ for(const i of cur.empties){const last=runs[runs.length-1];if(last&&i===last[1]+1)last[1]=i;else runs.push([i,i]);}
+ const step=(W-l-rr)/Math.max(1,cur.values.length-1);
+ for(const [a,b] of runs)svg.append(svgEl('rect',{x:xc(a)-step/2,y:strip,width:Math.max(2,(b-a+1)*step),height:7,class:'sa-empty'}));
+ svg.append(svgText('1',{x:l,y:H-8,class:'sa-axis','text-anchor':'start'}),
+  svgText(N(cur.values.length),{x:W-rr,y:H-8,class:'sa-axis','text-anchor':'end'}),
+  svgText(t('sa.chart.x'),{x:(l+W-rr)/2,y:H-8,class:'sa-axis','text-anchor':'middle'}));
+ const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
+ return h('figure',{class:'sa-figure'},svg,
+  h('ul',{class:'sa-keys'},key('cur',t('sa.chart.cur')),key('ref',t('sa.chart.ref')),band?key('band',t('sa.chart.band')):null,cur.empties.length?key('empty',t('sa.chart.empty')):null),
+  h('figcaption',{class:'hint',text:summary}));
+}
+function saChartSummary(cs,rs,band,cur){
+ const outside=band&&cs.n?cur.values.filter(v=>v!==null&&(v<band[0]||v>band[1])).length/cs.n:null;
+ return [t('sa.chart.sum.cur',{n:N(cs.n),mean:blNum(cs.mean),sd:blNum(cs.sd),e:N(cur.empties.length)}),
+  rs.n?t('sa.chart.sum.ref',{mean:blNum(rs.mean),sd:blNum(rs.sd)}):'',
+  outside!==null?t('sa.chart.sum.out',{p:blShare(outside)}):''].filter(Boolean).join(' ');
+}
+// A record-count change: the reference range and the new count as two bars.
+function saBarsChart(d){
+ const narrow=saNarrow(),W=narrow?380:720,H=104,l=narrow?96:118,rr=narrow?66:70,max=Math.max(d.baseline_max,d.current,1),x=v=>l+v/max*(W-l-rr);
+ const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart bars'+(narrow?' narrow':''),role:'img','aria-label':t('sa.chart.rows.label',{ref:saRange(d.baseline_min,d.baseline_max),n:N(d.current)})});
+ const row=(yy,label,v,cls,lo)=>{
+  svg.append(svgText(label,{x:l-12,y:yy+19,class:'sa-axis strong','text-anchor':'end'}));
+  svg.append(svgEl('rect',{x:l,y:yy,width:Math.max(2,x(v)-l),height:28,rx:5,class:'sa-bar '+cls}));
+  if(lo!==undefined&&lo<v)svg.append(svgEl('rect',{x:l,y:yy,width:Math.max(2,x(lo)-l),height:28,rx:5,class:'sa-bar '+cls+' floor'}));
+  svg.append(svgText(lo!==undefined?saRange(lo,v):N(v),{x:x(v)+10,y:yy+19,class:'sa-axis strong'}));
+ };
+ row(12,t('sa.chart.rows.ref'),d.baseline_max,'ref',d.baseline_min);
+ row(58,t('sa.chart.rows.cur'),d.current,'cur');
+ return h('figure',{class:'sa-figure'},svg);
+}
+function saChart(item,r){
+ const f=item.finding,o=item.observation;
+ if(f?.check==='volume_change')return saBarsChart(f.detail);
+ if(o.column&&(['distribution_shift','empty_rate_change'].includes(f?.check)||(!f&&o.check==='flatline')))return saLineChart(o.column,r);
+ return null;
+}
+
+// ---------- findings ----------
+function saHeadlineText(f,o){
+ const {key,params}=saHeadline(f,o),p={...params};
+ if(key==='sa.h.empty'){p.a=blShare(p.a);p.b=blShare(p.b);}
+ if(key==='sa.h.rows_drop'||key==='sa.h.rows_increase'){p.range=saRange(p.lo,p.hi);p.n=N(p.n);}
+ if(key==='sa.h.interval'){p.a=blDur(p.a);p.b=blDur(p.b);}
+ if(key==='sa.h.late'){p.lag=blDur(p.lag);p.sla=blDur(p.sla);}
+ if(key==='sa.h.role'){p.a=tt('pf.role.'+p.a,p.a);p.b=tt('pf.role.'+p.b,p.b);}
+ if(p.k!==undefined)p.k=Number(p.k).toLocaleString(locale(),{maximumFractionDigits:1});
+ if(p.r!==undefined)p.r=N(Number(p.r));
+ return t(key,p);
+}
+// Before → after numbers for a finding, as a definition list.
+function saMetrics(f){
+ if(!f)return null;
+ const d=f.detail||{},m=(label,a,b)=>h('div',{class:'sa-metric'},h('dt',{text:label}),h('dd',{},h('span',{class:'sa-before',text:a}),h('span',{class:'sa-arrow','aria-hidden':'true',text:'→'}),h('span',{class:'sr-only',text:t('sa.m.to')}),h('strong',{text:b})));
+ let rows=[];
+ if(f.check==='distribution_shift')rows=[m(t('sa.m.mean'),blNum(d.baseline_mean),blNum(d.current_mean)),m(t('sa.m.sd'),blNum(d.baseline_sd),blNum(d.current_sd)),
+  m(t('sa.m.psi'),t('sa.m.limit',{v:N(d.threshold)}),blPsi(d.psi))];
+ else if(f.check==='empty_rate_change')rows=[m(t('sa.m.empty'),blShare(d.baseline),blShare(d.current))];
+ else if(f.check==='volume_change')rows=[m(t('sa.m.rows'),saRange(d.baseline_min,d.baseline_max),N(d.current))];
+ else if(f.check==='sampling_interval_change')rows=[m(t('sa.m.interval'),blDur(d.baseline_seconds),blDur(d.current_seconds))];
+ else if(f.check==='freshness')rows=[m(t('sa.m.age'),t('sa.m.max',{v:blDur(d.sla_seconds)}),blDur(d.lag_seconds))];
+ else if(f.check==='role_change')rows=[m(t('sa.m.type'),tt('pf.role.'+d.baseline,d.baseline),tt('pf.role.'+d.current,d.current))];
+ return rows.length?h('dl',{class:'sa-metrics','aria-label':t('sa.m.legend')},rows):null;
+}
+// The best supported candidate and the probe measurement that supports it.
+function saBest(item,rec){
+ const best=item.supported[0];
+ if(!best)return h('div',{class:'sa-best none'},h('p',{class:'sa-best-label',text:t('sa.best.title')}),h('p',{class:'hint',text:t('sa.cand.none')}),
+  item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null);
+ const probe=rec.probes.find(p=>p.outcomes[best.id]==='supports');
+ return h('div',{class:'sa-best'},
+  h('p',{class:'sa-best-label',text:t('sa.best.title')}),
+  h('p',{class:'sa-best-name'},hyIcon('supported'),h('strong',{text:t('hy.mech.'+best.mechanism)}),best.column?h('code',{text:best.column}):null),
+  h('p',{class:'hint',text:t('hy.mech.'+best.mechanism+'.x')}),
+  probe?h('p',{class:'sa-because',text:t('sa.best.because',{probe:hyProbeName(probe),values:hyValues(probe.measured)})}):null,
+  item.supported.length>1?h('p',{class:'hy-meta',text:t('sa.best.more',{n:N(item.supported.length-1)})}):null,
+  item.genuineOpen?h('p',{class:'hy-genuine'},hyIcon('open'),h('span',{text:t('hy.genuine')})):null);
+}
+function saFinding(item,i,r,byId,obsById){
+ const rec=r.record,o=item.observation,f=item.finding;
+ const name=o.source==='baseline'?t('bl.check.'+o.check):tt('pf.check.'+o.check,t('hy.check.'+o.check));
+ const detail=f?blDetail(f):tt('pf.explain.'+o.check,'');
+ const bins=f?.check==='distribution_shift'?r.comparison.measurements.bin_shares?.[o.column]:null;
  return h('li',{class:'sa-finding'},
-  h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),h('h3',{},name,o.column?h('code',{text:o.column}):null)),
-  detail?h('p',{class:'hint',text:detail}):null,
-  h('h4',{text:t('sa.cand.title')}),
-  item.supported.length?h('ol',{class:'hy-cards'},item.supported.map(hp=>hyCard(hp,rec,byId,obsById))):h('p',{class:'sa-none',text:t('sa.cand.none')}),
-  item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null,
-  item.genuineOpen&&item.supported.length?h('p',{class:'hy-genuine'},hyIcon('open'),h('span',{text:t('hy.genuine')})):null);
+  h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
+   h('span',{class:'sa-check'},h('span',{text:name}),o.column?h('code',{text:o.column}):null)),
+  h('h3',{class:'sa-headline',text:saHeadlineText(f,o)}),
+  saMetrics(f),
+  saChart(item,r),
+  saBest(item,rec),
+  h('details',{class:'sa-details',open:saPrinting||null},h('summary',{text:t('sa.details')}),
+   detail?h('p',{class:'hint',text:detail}):null,
+   bins?h('div',{},h('h4',{text:t('bl.bins.title')}),blBinChart(o.column,bins)):null,
+   h('h4',{text:t('sa.cand.title')}),
+   item.supported.length?h('ol',{class:'hy-cards'},item.supported.map(hp=>hyCard(hp,rec,byId,obsById))):h('p',{class:'sa-none',text:t('sa.cand.none')}),
+   item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null));
 }
 function saFindings(r){
  const rec=r.record,byId=Object.fromEntries(rec.hypotheses.map(hp=>[hp.id,hp])),obsById=Object.fromEntries(rec.observations.map(o=>[o.id,o]));
- return h('section',{class:'panel','aria-labelledby':'sa-findings-title'},h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.title')}),chip(N(r.model.count),'warn')),
-  h('ol',{class:'sa-finding-list'},r.model.findings.map((item,i)=>saFinding(item,i,rec,byId,obsById))));
+ return h('section',{class:'panel sa-findings','aria-labelledby':'sa-findings-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.title')}),chip(N(r.model.count),'warn')),
+  h('p',{class:'hint',text:t('sa.findings.x')}),
+  h('ol',{class:'sa-finding-list'},r.model.findings.map((item,i)=>saFinding(item,i,r,byId,obsById))));
 }
+
+// ---------- advisory comment ----------
+const SA_JUDGE_TONE={accepted:'ok',advisory:'info',rejected:'bad'};
 function saComments(){
- const c=saAi||{state:'running'},list=items=>items.length?items.map(m=>t('hy.mech.'+m)).join(', '):t('sa.ai.none');
- return h('section',{class:'panel sa-ai',id:'sa-ai','aria-labelledby':'sa-ai-title','aria-busy':c.state==='running'||c.state==='busy'?'true':null},
-  h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title',text:t('sa.ai.title')}),chip(t('flow.verdict.advisory'),'info')),
+ const c=saAi||{state:'running'},waiting=c.state==='running'||c.state==='busy';
+ return h('section',{class:'panel sa-ai '+c.state,id:'sa-ai','aria-labelledby':'sa-ai-title','aria-busy':waiting?'true':null},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title'},saIcon('spark'),h('span',{text:t('sa.ai.title')})),chip(t('flow.verdict.advisory'),'info')),
   h('p',{class:'hint',text:t('sa.ai.x')}),
-  h('p',{class:'sa-ai-state',role:'status',text:t(saCommentKey(c),{code:c.code?tt('flow.code.'+c.code,c.code):''})}),
-  c.state==='done'?[h('ol',{class:'sa-ai-list'},c.mechanisms.map(m=>h('li',{text:t('hy.mech.'+m)}))),
-   h('p',{class:'hy-meta',text:t('sa.ai.verdict',{verdict:t('flow.verdict.'+(c.verdict||'none'))})}),
-   h('p',{class:'hy-meta',text:t('sa.ai.agreed',{list:list(c.agreed)})}),
-   h('p',{class:'hy-meta',text:t('sa.ai.only',{list:list(c.modelOnly)})})]:null,
+  h('p',{class:'sa-ai-state',role:'status'},waiting?h('span',{class:'sa-spinner','aria-hidden':'true'}):null,
+   h('span',{text:t(saCommentKey(c),{code:c.code?tt('flow.code.'+c.code,c.code):''})})),
+  c.state==='done'?[
+   h('ol',{class:'sa-ai-list'},c.mechanisms.map(m=>{const agreed=c.agreed.includes(m);
+    return h('li',{class:agreed?'agreed':'only'},hyIcon(agreed?'supported':'open'),h('span',{class:'sa-ai-name',text:t('hy.mech.'+m)}),
+     h('small',{class:'sa-ai-mark',text:t(agreed?'sa.ai.mark.agreed':'sa.ai.mark.only')}));})),
+   h('p',{class:'sa-judge'},h('span',{text:t('sa.ai.judge')}),chip(t('flow.verdict.'+(c.verdict||'none')),SA_JUDGE_TONE[c.verdict]||'muted'))]:null,
   c.state==='timeout'&&c.runId?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq,c.runId)},t('sa.ai.wait'))):null,
   c.state==='busy_end'||c.state==='error'||c.state==='unavailable'?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):null,
   c.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(c.runId),class:'text-link',onclick:e=>ccOpenRun(e,c.runId)},t('sa.ai.open'))):null);
@@ -232,15 +605,36 @@ function saSkipped(r){
 function saLimits(){
  return h('section',{class:'panel sa-limits','aria-labelledby':'sa-limits-title'},h('h2',{id:'sa-limits-title',text:t('sa.limits.title')}),h('p',{class:'hint',text:t('sa.limits.x')}));
 }
-function saPrint(){saPrinted=new Date().toISOString();render();window.print();}
+// Printing opens every disclosure first, so the report carries the technical details too.
+function saPrint(){
+ saPrinted=new Date().toISOString();saPrinting=true;render();
+ try{window.print();}finally{saPrinting=false;render();}
+}
+function saPrintHead(r){
+ return h('header',{class:'sa-print-head'},
+  h('p',{class:'sa-print-brand',text:'AegisFlow · '+t('page.analyze.title')}),
+  h('h1',{text:t('sa.report.title')}),
+  h('p',{text:t('sa.report.generated',{at:when(saPrinted||new Date().toISOString())})}),
+  r?h('p',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}):null);
+}
+// A file dropped outside a zone would make the browser open it; on this page the drop is ignored instead.
+let saDropGuard=false;
 function renderSensor(){
  const root=$('screen-analyze'),r=saResult;
- $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},t('sa.print'))]:[]));
- if(!connected){root.replaceChildren(saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}
+ if(!saDropGuard){
+  saDropGuard=true;
+  for(const type of ['dragover','drop'])addEventListener(type,e=>{if(document.body.dataset.screen==='analyze'&&!e.defaultPrevented)e.preventDefault();});
+  // Crossing the narrow breakpoint redraws the charts at the other size.
+  matchMedia('(min-width:700px)').addEventListener('change',()=>{if(document.body.dataset.screen==='analyze'&&saResult)render();});
+ }
+ $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},saIcon('print'),h('span',{text:t('sa.print')}))]:[]));
+ if(!connected){root.replaceChildren(saHero(),saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}
  root.replaceChildren(...[
-  h('header',{class:'sa-print-head'},h('h1',{text:t('sa.report.title')}),h('p',{text:t('sa.report.generated',{at:when(saPrinted||new Date().toISOString())})})),
+  saPrintHead(r),
+  saHero(),
   saFilesPanel(),
   r?saVerdict(r):null,
+  r?saMatrix(r):null,
   r&&r.model.count?saFindings(r):null,
   r?saComments():null,
   r?saSkipped(r):null,
