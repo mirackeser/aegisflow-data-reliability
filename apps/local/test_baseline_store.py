@@ -114,6 +114,29 @@ class StoreTests(unittest.TestCase):
         self.store.save("fresh", [REF], freshness_sla_seconds=99)
         self.assertEqual(self.store.get("fresh")["freshness_sla_seconds"], 99)
 
+    def test_analysis_slot_is_separate_from_saved_baselines(self):
+        # A person's own "Sensor analysis" baseline is never replaced by the analysis page, and the page's slot is
+        # neither listed, removable, nor counted against the 50 saved baselines.
+        own = self.store.save("Sensor analysis", [REF], freshness_sla_seconds=99)
+        slot = self.store.save(bs.ANALYSIS, [CUR], analysis=True)
+        self.assertEqual((own["name"], slot["name"]), ("sensor-analysis", bs.ANALYSIS))
+        self.assertEqual(self.store.get("sensor-analysis")["freshness_sla_seconds"], 99)
+        self.assertEqual([b["name"] for b in self.store.overview()["baselines"]], ["sensor-analysis"])
+        self.assertEqual(self.store.compare(bs.ANALYSIS, CUR)["baseline_digest"], slot["digest"])
+        for name, flag in ((bs.ANALYSIS, False), ("other", True), ("_analysis ", True), ("Analysis", True)):
+            with self.subTest(name=name, flag=flag), self.assertRaises(InputRejected):
+                self.store.save(name, [REF], analysis=flag)
+        with self.assertRaises(KeyError):
+            self.store.remove(bs.ANALYSIS)
+        self.store.save(bs.ANALYSIS, [REF], analysis=True)  # replaced without asking: the slot belongs to the page
+        for i in range(49):
+            self.store.save(f"n{i}", [REF])
+        self.store.save(bs.ANALYSIS, [CUR], analysis=True)
+        self.assertEqual(len(self.store.overview()["baselines"]), 50)
+        reopened = bs.BaselineStore(self.dir)
+        self.assertEqual(reopened.get(bs.ANALYSIS)["digest"], self.store.get(bs.ANALYSIS)["digest"])
+        self.assertFalse(reopened.rejected_on_load)
+
     def test_compare_remove_get_unknown(self):
         self.store.save("a", [REF])
         result = self.store.compare("a", CUR, as_of="2026-01-02T02:00:00")

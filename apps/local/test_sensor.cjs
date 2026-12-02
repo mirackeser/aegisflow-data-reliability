@@ -15,7 +15,7 @@ assert.equal(S.saProblem([{size:10}],{size:1000000}),null);
 assert.equal(S.saProblem(Array(5).fill({size:10}),{size:10}),null);
 assert.deepEqual(S.SA_EXAMPLES.map(e=>e.key),['unit','offset','values','rows','healthy']);
 assert.deepEqual(S.SA_EXAMPLES.map(e=>e.file),['unit_error.csv','calibration_offset.csv','missing_values.csv','missing_rows.csv','healthy.csv']);
-assert.equal(S.SA_AS_OF,'2026-01-02T02:40:00');assert.equal(S.SA_BASELINE,'sensor-analysis');
+assert.equal(S.SA_AS_OF,'2026-01-02T02:40:00');assert.equal(S.SA_BASELINE,'_analysis');
 
 // ---------- result model ----------
 const SHA=c=>c.repeat(64);
@@ -45,11 +45,22 @@ assert.equal(S.saComment({state:'running',record:null,run_id:'r'}).state,'runnin
 assert.equal(S.saComment({state:'error',record:null,run_id:'r'}).state,'error');
 assert.equal(S.saComment(done([])).state,'not_asked');
 assert.equal(S.saComment(done([a23('SKIPPED',[],'NOT_SELECTED')])).state,'not_asked');
+// A23 skipped for another reason (a failed dependency, a budget stop) is not "nothing to explain".
+const skipped=S.saComment(done([a23('SKIPPED',[],'DEPENDENCY_UNMET')]));
+assert.deepEqual([skipped.state,skipped.code],['unavailable','DEPENDENCY_UNMET']);
 const off=S.saComment(done([a23('FAILED',[],'MODEL_UNAVAILABLE')]));
 assert.deepEqual([off.state,off.code],['unavailable','MODEL_UNAVAILABLE']);
 const c=S.saComment(done([suggests(['unit_change','calibration_offset'])],advisory));
 assert.deepEqual([c.state,c.mechanisms,c.verdict,c.agreed,c.modelOnly,c.runId],['done',['unit_change','calibration_offset'],'advisory',['unit_change'],['calibration_offset'],'run-1']);
-for(const state of ['running','done','not_asked','unavailable','error','busy','timeout']){
+// A run is shown only for the inputs of this analysis: file hash, reference digest and "as of" time.
+const expect={sha:SHA('a'),baselineDigest:SHA('b'),asOf:'2026-01-02T02:40:00'};
+const withInput=(input)=>({...done([suggests(['unit_change'])],advisory),input:{sha256:SHA('a'),baseline_digest:SHA('b'),as_of:'2026-01-02T02:40:00',...input}});
+assert.equal(S.saComment(withInput({}),expect).state,'done');
+for(const other of [{sha256:SHA('c')},{baseline_digest:SHA('c')},{as_of:null}])
+ assert.equal(S.saComment(withInput(other),expect).state,'changed',JSON.stringify(other));
+assert.equal(S.saComment(withInput({as_of:null}),{...expect,asOf:null}).state,'done');
+assert.equal(S.saComment({state:'running',record:null,run_id:'r',input:{sha256:SHA('c')}},expect).state,'changed');
+for(const state of ['running','done','not_asked','unavailable','error','busy','busy_end','timeout','changed']){
  assert.equal(S.saCommentKey({state}),'sa.ai.'+state);assert.ok(STRINGS['sa.ai.'+state],`sa.ai.${state} is missing`);
 }
 

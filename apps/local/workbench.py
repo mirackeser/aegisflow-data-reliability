@@ -517,7 +517,7 @@ def make_server(workbench, token, port=0, catalog=None):
                         if type(encoded) is not list:
                             raise InputRejected('references_b64 must be a list of base64 strings')
                         result = workbench.baselines.save(request.get('name'), [from_base64(item) for item in encoded],
-                            request.get('freshness_sla_seconds'), request.get('replace', False))
+                            request.get('freshness_sla_seconds'), request.get('replace', False), request.get('analysis', False))
                     elif self.path.endswith('/compare'):
                         result = workbench.baselines.compare(request.get('name'), from_base64(request.get('csv_b64')),
                                                              request.get('as_of'))

@@ -8,7 +8,7 @@
 if(typeof module!=='undefined'&&typeof incCandidates==='undefined')Object.assign(globalThis,require('./incident.js'));
 
 // ---------- pure core (also used by test_sensor.cjs) ----------
-const SA_BASELINE='sensor-analysis',SA_MAX_REFS=5,SA_MAX_BYTES=1000000,SA_AS_OF='2026-01-02T02:40:00';
+const SA_BASELINE='_analysis',SA_MAX_REFS=5,SA_MAX_BYTES=1000000,SA_AS_OF='2026-01-02T02:40:00';
 const SA_EXAMPLES=[{key:'unit',file:'unit_error.csv'},{key:'offset',file:'calibration_offset.csv'},{key:'values',file:'missing_values.csv'},
  {key:'rows',file:'missing_rows.csv'},{key:'healthy',file:'healthy.csv'}];
 const SA_POLL_MS=1000,SA_POLL_MAX=120;
@@ -34,13 +34,19 @@ function saModel(comparison,record){
  return {state,count:findings.length,records:comparison.records,asOf:comparison.as_of,sha:comparison.source_sha256,
   baselineDigest:comparison.baseline_digest,findings,skipped:comparison.not_evaluated};
 }
-// The advisory comment from an agent run's detail (GET /api/agents/runs/<id>).
-function saComment(detail){
+// The advisory comment from an agent run's detail (GET /api/agents/runs/<id>). With ``expect`` ({sha, baselineDigest,
+// asOf} of the shown analysis) a run on other inputs, e.g. after another analysis replaced the reference, is 'changed'.
+function saComment(detail,expect=null){
  const base={mechanisms:[],verdict:null,agreed:[],modelOnly:[],code:null,runId:detail?.run_id||null};
+ const input=detail?.input;
+ if(expect&&(!input||input.sha256!==expect.sha||input.baseline_digest!==expect.baselineDigest||(input.as_of??null)!==(expect.asOf??null)))
+  return {...base,state:'changed'};
  if(detail?.state==='running')return {...base,state:'running'};
  if(detail?.state==='error'||!detail?.record)return {...base,state:'error'};
+ const a23=(detail.record.agents||[]).find(a=>a.agent_id==='A23')?.result||null;
+ if(!a23||(a23.status==='SKIPPED'&&a23.error_code==='NOT_SELECTED'))return {...base,state:'not_asked'};
+ if(a23.status==='SKIPPED')return {...base,state:'unavailable',code:a23.error_code};
  const model=incCandidates(detail.record,null).model;
- if(!model)return {...base,state:'not_asked'};
  if(!model.mechanisms)return {...base,state:'unavailable',code:model.error};
  return {...base,state:'done',mechanisms:model.mechanisms,verdict:model.verdict,
   agreed:model.compared?.agreed||[],modelOnly:model.compared?.modelOnly||[]};
@@ -83,7 +89,7 @@ async function saAnalyse(refs,file,asOf,example=null){
  let result=null,error='';
  try{
   const references_b64=await Promise.all(refs.map(blBase64)),csv_b64=await blBase64(file);
-  const saved=await request('/api/baselines/save','POST',JSON.stringify({name:SA_BASELINE,references_b64,replace:true}),JSON_HEADERS);
+  const saved=await request('/api/baselines/save','POST',JSON.stringify({name:SA_BASELINE,references_b64,analysis:true}),JSON_HEADERS);
   const body={name:SA_BASELINE,csv_b64};
   // Time-zone-aware data gets the entered local time as a UTC instant; naive data gets the wall-clock value as typed.
   if(asOf)body.as_of=saved.time_aware===true&&!Number.isNaN(new Date(asOf).getTime())?new Date(asOf).toISOString().replace(/\.\d{3}Z$/,'Z'):asOf;
@@ -92,39 +98,67 @@ async function saAnalyse(refs,file,asOf,example=null){
    request('/api/baselines/investigate','POST',JSON.stringify(body),JSON_HEADERS),
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv'})]);
   const record=investigation.investigation;
+  // Another analysis (this tab's older one, or another tab) can replace the slot between the save and the compare.
+  if(comparison.baseline_digest!==saved.digest)throw new Error(t('sa.err.changed'));
   if(!hyMatches(record,comparison))throw new Error(t('hy.err.changed'));
   result={model:saModel(comparison,record),record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name};
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
- saBusy=false;saResult=result;saError=error;render();
+ saBusy=false;saResult=result;saError=error;
+ saAi=result?{state:result.model.state==='inconsistent'?'running':'not_asked'}:null;
+ render();
  document.getElementById(result?'sa-verdict':'sa-error')?.focus();
  if(result?.model.state==='inconsistent')saAsk(seq);
- else if(result)saAi={state:'not_asked'};
- if(result)render();
 }
-// The advisory comment: one agent run on the same files, polled until it ends; a newer analysis drops the answer.
-async function saAsk(seq){
- const r=saResult;saAi={state:'running'};render();
- let comment;
+// The comment panel alone is repainted while the model works, so focus elsewhere on the page is kept.
+function saPaintAi(){
+ const old=document.getElementById('sa-ai');
+ if(!old)return;
+ const fresh=saComments();
+ old.replaceChildren(...fresh.childNodes);
+ if(fresh.hasAttribute('aria-busy'))old.setAttribute('aria-busy','true');else old.removeAttribute('aria-busy');
+}
+function saSetAi(comment){
+ const changed=JSON.stringify(comment)!==JSON.stringify(saAi);
+ saAi=comment;
+ if(changed)saPaintAi();
+}
+// The advisory comment: one agent run on the same files. An earlier run (for files since replaced) may still hold the
+// runtime: the start waits for it at most SA_POLL_MAX seconds, and the answer is then polled for its own SA_POLL_MAX
+// seconds. ``runId`` resumes polling a run already started. Only one loop runs per analysis.
+let saAsking=0;
+async function saAsk(seq,runId=null){
+ if(saAsking===seq||seq!==saSeq)return;
+ saAsking=seq;
+ const r=saResult,expect={sha:r.model.sha,baselineDigest:r.model.baselineDigest,asOf:r.body.as_of??null};
+ let comment=null;
  try{
-  // An earlier run (for files that were since replaced) may still hold the runtime: wait for it within the same bound.
-  let run_id=null,i=0;
-  for(;i<SA_POLL_MAX&&!run_id;i++){
-   try{({run_id}=await request('/api/agents/run','POST',JSON.stringify({csv_b64:r.body.csv_b64,baseline:SA_BASELINE,as_of:r.body.as_of,name:r.fileName}),JSON_HEADERS));}
-   catch(failure){if(failure.status!==409)throw failure;if(seq!==saSeq)return;saAi={state:'busy'};render();await saSleep(SA_POLL_MS);if(seq!==saSeq)return;}
-  }
-  if(!run_id)throw Object.assign(new Error(),{status:409});
-  saAi={state:'running'};render();
-  comment={state:'timeout',runId:run_id};
-  for(;i<SA_POLL_MAX;i++){
-   await saSleep(SA_POLL_MS);
+  for(let i=0;i<SA_POLL_MAX&&!runId;i++){
+   try{({run_id:runId}=await request('/api/agents/run','POST',JSON.stringify({csv_b64:r.body.csv_b64,baseline:SA_BASELINE,as_of:r.body.as_of,name:r.fileName}),JSON_HEADERS));}
+   catch(failure){
+    if(failure.status!==409)throw failure;
+    if(seq!==saSeq)return;
+    saSetAi({state:'busy'});await saSleep(SA_POLL_MS);
+   }
    if(seq!==saSeq)return;
-   const detail=await request('/api/agents/runs/'+encodeURIComponent(run_id));
-   if(detail.state!=='running'){comment=saComment(detail);break;}
   }
- }catch(failure){comment={state:failure.status===409?'busy':'error'};}
+  if(!runId)comment={state:'busy_end'};
+  else{
+   saSetAi({state:'running',runId});
+   comment={state:'timeout',runId};
+   for(let i=0;i<SA_POLL_MAX;i++){
+    await saSleep(SA_POLL_MS);
+    if(seq!==saSeq)return;
+    const detail=await request('/api/agents/runs/'+encodeURIComponent(runId));
+    if(seq!==saSeq)return;
+    const now=saComment(detail,expect);
+    if(now.state!=='running'){comment=now;break;}
+   }
+  }
+ }catch(failure){comment={state:'error',runId};}
+ finally{if(saAsking===seq)saAsking=0;}
  if(seq!==saSeq)return;
- saAi=comment;render();
+ saSetAi(comment);
 }
 async function saExample(example){
  if(saBusy||!requireSession())return;
@@ -178,7 +212,7 @@ function saFindings(r){
 }
 function saComments(){
  const c=saAi||{state:'running'},list=items=>items.length?items.map(m=>t('hy.mech.'+m)).join(', '):t('sa.ai.none');
- return h('section',{class:'panel sa-ai','aria-labelledby':'sa-ai-title','aria-busy':c.state==='running'?'true':null},
+ return h('section',{class:'panel sa-ai',id:'sa-ai','aria-labelledby':'sa-ai-title','aria-busy':c.state==='running'||c.state==='busy'?'true':null},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title',text:t('sa.ai.title')}),chip(t('flow.verdict.advisory'),'info')),
   h('p',{class:'hint',text:t('sa.ai.x')}),
   h('p',{class:'sa-ai-state',role:'status',text:t(saCommentKey(c),{code:c.code?tt('flow.code.'+c.code,c.code):''})}),
@@ -186,7 +220,8 @@ function saComments(){
    h('p',{class:'hy-meta',text:t('sa.ai.verdict',{verdict:t('flow.verdict.'+(c.verdict||'none'))})}),
    h('p',{class:'hy-meta',text:t('sa.ai.agreed',{list:list(c.agreed)})}),
    h('p',{class:'hy-meta',text:t('sa.ai.only',{list:list(c.modelOnly)})})]:null,
-  c.state==='busy'||c.state==='error'||c.state==='timeout'||c.state==='unavailable'?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):null,
+  c.state==='timeout'&&c.runId?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq,c.runId)},t('sa.ai.wait'))):null,
+  c.state==='busy_end'||c.state==='error'||c.state==='unavailable'?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):null,
   c.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(c.runId),class:'text-link',onclick:e=>ccOpenRun(e,c.runId)},t('sa.ai.open'))):null);
 }
 function saSkipped(r){
@@ -200,7 +235,7 @@ function saLimits(){
 function saPrint(){saPrinted=new Date().toISOString();render();window.print();}
 function renderSensor(){
  const root=$('screen-analyze'),r=saResult;
- $('page-actions').replaceChildren(...(r?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},t('sa.print'))]:[]));
+ $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},t('sa.print'))]:[]));
  if(!connected){root.replaceChildren(saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}
  root.replaceChildren(...[
   h('header',{class:'sa-print-head'},h('h1',{text:t('sa.report.title')}),h('p',{text:t('sa.report.generated',{at:when(saPrinted||new Date().toISOString())})})),
