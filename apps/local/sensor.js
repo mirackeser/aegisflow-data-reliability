@@ -56,3 +56,159 @@ function saBrief(c){
 }
 
 if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,saProblem,saModel,saComment,saCommentKey,saBrief};
+
+// ---------- browser page ----------
+// File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
+let saRefs=[],saFile=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null;
+
+function saFields(){
+ if(saInputs)return saInputs;
+ const refs=h('input',{type:'file',id:'sa-refs',accept:'.csv,text/csv',multiple:true});
+ const file=h('input',{type:'file',id:'sa-file',accept:'.csv,text/csv'});
+ const asOf=h('input',{type:'datetime-local',id:'sa-asof',step:'1'});
+ refs.onchange=()=>{saRefs=[...refs.files];saChanged();};
+ file.onchange=()=>{saFile=file.files[0]||null;saChanged();};
+ asOf.onchange=()=>{saAsOf=asOf.value;saChanged();};
+ saInputs={refs,file,asOf};return saInputs;
+}
+// New inputs make any shown result (and any pending answer) stale.
+function saChanged(){saSeq++;saBusy=false;saError='';saResult=null;saAi=null;render();}
+const saSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+async function saAnalyse(refs,file,asOf,example=null){
+ if(saBusy||!requireSession())return;
+ const problem=saProblem(refs,file);
+ if(problem){saError=t(problem);saResult=null;saAi=null;render();document.getElementById('sa-error')?.focus();return;}
+ const seq=++saSeq;saBusy=true;saError='';saResult=null;saAi=null;render();
+ let result=null,error='';
+ try{
+  const references_b64=await Promise.all(refs.map(blBase64)),csv_b64=await blBase64(file);
+  const saved=await request('/api/baselines/save','POST',JSON.stringify({name:SA_BASELINE,references_b64,replace:true}),JSON_HEADERS);
+  const body={name:SA_BASELINE,csv_b64};
+  // Time-zone-aware data gets the entered local time as a UTC instant; naive data gets the wall-clock value as typed.
+  if(asOf)body.as_of=saved.time_aware===true&&!Number.isNaN(new Date(asOf).getTime())?new Date(asOf).toISOString().replace(/\.\d{3}Z$/,'Z'):asOf;
+  const [comparison,investigation,profile]=await Promise.all([
+   request('/api/baselines/compare','POST',JSON.stringify(body),JSON_HEADERS),
+   request('/api/baselines/investigate','POST',JSON.stringify(body),JSON_HEADERS),
+   request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv'})]);
+  const record=investigation.investigation;
+  if(!hyMatches(record,comparison))throw new Error(t('hy.err.changed'));
+  result={model:saModel(comparison,record),record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name};
+ }catch(failure){error=failure.message;}
+ if(seq!==saSeq)return;
+ saBusy=false;saResult=result;saError=error;render();
+ document.getElementById(result?'sa-verdict':'sa-error')?.focus();
+ if(result?.model.state==='inconsistent')saAsk(seq);
+ else if(result)saAi={state:'not_asked'};
+ if(result)render();
+}
+// The advisory comment: one agent run on the same files, polled until it ends; a newer analysis drops the answer.
+async function saAsk(seq){
+ const r=saResult;saAi={state:'running'};render();
+ let comment;
+ try{
+  // An earlier run (for files that were since replaced) may still hold the runtime: wait for it within the same bound.
+  let run_id=null,i=0;
+  for(;i<SA_POLL_MAX&&!run_id;i++){
+   try{({run_id}=await request('/api/agents/run','POST',JSON.stringify({csv_b64:r.body.csv_b64,baseline:SA_BASELINE,as_of:r.body.as_of,name:r.fileName}),JSON_HEADERS));}
+   catch(failure){if(failure.status!==409)throw failure;if(seq!==saSeq)return;saAi={state:'busy'};render();await saSleep(SA_POLL_MS);if(seq!==saSeq)return;}
+  }
+  if(!run_id)throw Object.assign(new Error(),{status:409});
+  saAi={state:'running'};render();
+  comment={state:'timeout',runId:run_id};
+  for(;i<SA_POLL_MAX;i++){
+   await saSleep(SA_POLL_MS);
+   if(seq!==saSeq)return;
+   const detail=await request('/api/agents/runs/'+encodeURIComponent(run_id));
+   if(detail.state!=='running'){comment=saComment(detail);break;}
+  }
+ }catch(failure){comment={state:failure.status===409?'busy':'error'};}
+ if(seq!==saSeq)return;
+ saAi=comment;render();
+}
+async function saExample(example){
+ if(saBusy||!requireSession())return;
+ saChanged();
+ try{
+  const load=async name=>{const response=await fetch('/examples/'+name,{cache:'no-store'});if(!response.ok)throw new Error();
+   return new File([await response.blob()],name,{type:'text/csv'});};
+  const [reference,file]=await Promise.all([load('reference.csv'),load(example.file)]);
+  await saAnalyse([reference],file,SA_AS_OF,example.key);
+ }catch{saError=t('sa.err.example');render();}
+}
+
+// ---------- drawing ----------
+function saFilesPanel(){
+ const f=saFields(),field=(input,label,extra)=>h('div',{class:'bl-field'},h('label',{for:input.id,text:t(label)}),input,extra||null);
+ return h('section',{class:'panel sa-files','aria-labelledby':'sa-files-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')})),
+  h('div',{class:'sa-inputs'},field(f.refs,'sa.ref.label'),field(f.file,'sa.new.label'),
+   field(f.asOf,'sa.asof.label',h('small',{text:t('sa.asof.x')}))),
+  h('div',{class:'button-row'},h('button',{type:'button',class:'primary',id:'sa-run',disabled:saBusy,onclick:()=>saAnalyse(saRefs,saFile,saAsOf)},t(saBusy?'sa.busy':'sa.run'))),
+  saError?h('p',{class:'hint bad',id:'sa-error',role:'alert',tabindex:'-1',text:saError}):null,
+  h('div',{class:'sa-examples'},h('h3',{text:t('sa.examples.title')}),h('p',{class:'hint',text:t('sa.examples.x')}),
+   h('div',{class:'button-row'},SA_EXAMPLES.map(e=>h('button',{type:'button',class:'secondary','data-example':e.key,disabled:saBusy,onclick:()=>saExample(e)},t('sa.ex.'+e.key))))));
+}
+const SA_TONE={inconsistent:'warn',consistent:'ok',consistent_partial:'info'};
+function saVerdict(r){
+ const m=r.model;
+ return h('section',{class:'panel sa-verdict '+m.state,id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-verdict-title',text:t('sa.verdict.'+m.state,{n:N(m.count)})}),
+   h('div',{class:'sa-chips'},r.example?chip(t('sa.example.tag'),'info'):null,chip(t('bl.state.'+(m.state==='inconsistent'?'changed':'ok')),SA_TONE[m.state]))),
+  h('p',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),
+  h('p',{class:'hint',text:t('sa.summary',{file:r.fileName,n:N(m.records),asof:m.asOf||t('sa.asof.none')})}),
+  h('dl',{class:'sa-ids'},h('dt',{text:t('sa.report.sha')}),h('dd',{},h('code',{text:m.sha})),
+   h('dt',{text:t('sa.report.baseline')}),h('dd',{},h('code',{text:m.baselineDigest}))));
+}
+function saFinding(item,i,rec,byId,obsById){
+ const o=item.observation,name=o.source==='baseline'?t('bl.check.'+o.check):tt('pf.check.'+o.check,t('hy.check.'+o.check));
+ const detail=item.finding?blDetail(item.finding):tt('pf.explain.'+o.check,'');
+ return h('li',{class:'sa-finding'},
+  h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),h('h3',{},name,o.column?h('code',{text:o.column}):null)),
+  detail?h('p',{class:'hint',text:detail}):null,
+  h('h4',{text:t('sa.cand.title')}),
+  item.supported.length?h('ol',{class:'hy-cards'},item.supported.map(hp=>hyCard(hp,rec,byId,obsById))):h('p',{class:'sa-none',text:t('sa.cand.none')}),
+  item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null,
+  item.genuineOpen&&item.supported.length?h('p',{class:'hy-genuine'},hyIcon('open'),h('span',{text:t('hy.genuine')})):null);
+}
+function saFindings(r){
+ const rec=r.record,byId=Object.fromEntries(rec.hypotheses.map(hp=>[hp.id,hp])),obsById=Object.fromEntries(rec.observations.map(o=>[o.id,o]));
+ return h('section',{class:'panel','aria-labelledby':'sa-findings-title'},h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.title')}),chip(N(r.model.count),'warn')),
+  h('ol',{class:'sa-finding-list'},r.model.findings.map((item,i)=>saFinding(item,i,rec,byId,obsById))));
+}
+function saComments(){
+ const c=saAi||{state:'running'},list=items=>items.length?items.map(m=>t('hy.mech.'+m)).join(', '):t('sa.ai.none');
+ return h('section',{class:'panel sa-ai','aria-labelledby':'sa-ai-title','aria-busy':c.state==='running'?'true':null},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title',text:t('sa.ai.title')}),chip(t('flow.verdict.advisory'),'info')),
+  h('p',{class:'hint',text:t('sa.ai.x')}),
+  h('p',{class:'sa-ai-state',role:'status',text:t(saCommentKey(c),{code:c.code?tt('flow.code.'+c.code,c.code):''})}),
+  c.state==='done'?[h('ol',{class:'sa-ai-list'},c.mechanisms.map(m=>h('li',{text:t('hy.mech.'+m)}))),
+   h('p',{class:'hy-meta',text:t('sa.ai.verdict',{verdict:t('flow.verdict.'+(c.verdict||'none'))})}),
+   h('p',{class:'hy-meta',text:t('sa.ai.agreed',{list:list(c.agreed)})}),
+   h('p',{class:'hy-meta',text:t('sa.ai.only',{list:list(c.modelOnly)})})]:null,
+  c.state==='busy'||c.state==='error'||c.state==='timeout'||c.state==='unavailable'?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):null,
+  c.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(c.runId),class:'text-link',onclick:e=>ccOpenRun(e,c.runId)},t('sa.ai.open'))):null);
+}
+function saSkipped(r){
+ if(!r.model.skipped.length)return null;
+ return h('section',{class:'panel','aria-labelledby':'sa-skipped-title'},h('div',{class:'panel-heading'},h('h2',{id:'sa-skipped-title',text:t('sa.skipped.title')}),chip(N(r.model.skipped.length),'muted')),
+  h('ul',{class:'bl-list'},r.model.skipped.map(n=>h('li',{},blIcon('skipped'),h('div',{},h('strong',{text:t('bl.check.'+n.check)}),n.column?h('code',{text:n.column}):null,h('p',{class:'hint',text:blReason(n)}))))));
+}
+function saLimits(){
+ return h('section',{class:'panel sa-limits','aria-labelledby':'sa-limits-title'},h('h2',{id:'sa-limits-title',text:t('sa.limits.title')}),h('p',{class:'hint',text:t('sa.limits.x')}));
+}
+function saPrint(){saPrinted=new Date().toISOString();render();window.print();}
+function renderSensor(){
+ const root=$('screen-analyze'),r=saResult;
+ $('page-actions').replaceChildren(...(r?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},t('sa.print'))]:[]));
+ if(!connected){root.replaceChildren(saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}
+ root.replaceChildren(...[
+  h('header',{class:'sa-print-head'},h('h1',{text:t('sa.report.title')}),h('p',{text:t('sa.report.generated',{at:when(saPrinted||new Date().toISOString())})})),
+  saFilesPanel(),
+  r?saVerdict(r):null,
+  r&&r.model.count?saFindings(r):null,
+  r?saComments():null,
+  r?saSkipped(r):null,
+  r?profilePanel(r.profile):null,
+  saLimits()].filter(Boolean));
+}
