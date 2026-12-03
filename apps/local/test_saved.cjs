@@ -79,4 +79,21 @@ assert.deepEqual(clean.sentences,[{key:'sv.cmp.clean',n:0}]);assert.equal(clean.
 const zero=V.svCompare(analysis('z','2026-12-01T00:00:00Z',[col('v',0)]),analysis('y','2026-12-02T00:00:00Z',[col('v',2)]));
 assert.deepEqual([zero.sensors[0].ratio,zero.sensors[0].notable],[null,true]);
 for(const key of ['sv.cmp.added','sv.cmp.removed','sv.cmp.kept','sv.cmp.clean'])assert.ok(STRINGS[key],key);
+// Periods: today is the local calendar day; 7 and 30 days count back from now.
+const now=new Date('2026-12-10T12:00:00Z');
+const timeline=[analysis('p1','2026-12-10T08:00:00Z',[col('temp',20)],'consistent'),analysis('p2','2026-12-06T08:00:00Z',[col('temp',24,'changed')]),
+ analysis('p3','2026-11-20T08:00:00Z',[col('temp',25,'changed'),col('flow',4,'changed')]),analysis('p4','2026-10-01T08:00:00Z',[col('temp',20)],'consistent_partial')];
+assert.deepEqual(V.svPeriod(timeline,'today',now).map(a=>a.id),['p1']);
+assert.deepEqual(V.svPeriod(timeline,'7d',now).map(a=>a.id),['p1','p2']);
+assert.deepEqual(V.svPeriod(timeline,'30d',now).map(a=>a.id),['p1','p2','p3']);
+assert.equal(V.svPeriod(timeline,'all',now).length,4);
+// The summary of a period.
+const sum=V.svSummary(timeline);
+assert.deepEqual([sum.count,sum.bad,sum.ok,sum.from,sum.to,sum.latest.id],[4,2,2,'2026-10-01T08:00:00Z','2026-12-10T08:00:00Z','p1']);
+assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.latest.consistent']);
+assert.deepEqual(sum.sentences[1].params.list,[['temp',2],['flow',1]]);
+assert.deepEqual(V.svSummary(timeline.filter(a=>a.summary.state!=='inconsistent')).sentences.map(s=>s.key),['sv.sum.count_clean','sv.sum.sensors_none','sv.sum.latest.consistent']);
+assert.deepEqual(V.svSummary([]).sentences,[{key:'sv.sum.none',params:{}}]);
+for(const key of ['sv.sum.count','sv.sum.count_clean','sv.sum.sensors','sv.sum.sensors_none','sv.sum.none','sv.sum.latest.inconsistent',
+ 'sv.sum.latest.consistent','sv.sum.latest.consistent_partial',...V.SV_PERIODS.map(p=>'sv.period.'+p)])assert.ok(STRINGS[key],key);
 console.log('history and saved-analysis core verified.');

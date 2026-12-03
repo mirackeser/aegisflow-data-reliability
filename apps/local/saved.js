@@ -66,10 +66,34 @@ function svCompare(a,b,itemsA=[],itemsB=[]){
  return {older,newer,added,removed,kept,sensors,sentences,sameRefs};
 }
 
-if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare};
+// A period of the history: 'today' (the local calendar day of ``now``), '7d' and '30d' (the last 7 or 30 days up to
+// ``now``) or 'all'.
+const SV_PERIODS=['today','7d','30d','all'];
+function svPeriod(analyses,key,now=new Date()){
+ if(key==='all')return analyses;
+ if(key==='today')return analyses.filter(a=>new Date(a.saved_at).toDateString()===now.toDateString());
+ const days=key==='7d'?7:30,from=now.getTime()-days*86400000;
+ return analyses.filter(a=>{const at=new Date(a.saved_at).getTime();return at>=from&&at<=now.getTime();});
+}
+// The period in a few plain sentences: how many analyses and how they ended, the sensors changed most often, and the
+// latest one. Keys and raw parameters; the page formats them.
+function svSummary(analyses){
+ if(!analyses.length)return {count:0,sentences:[{key:'sv.sum.none',params:{}}],sensors:[],from:null,to:null};
+ const by=s=>analyses.filter(a=>a.summary.state===s).length;
+ const bad=by('inconsistent'),ok=analyses.length-bad;
+ const ordered=[...analyses].sort((x,y)=>x.saved_at.localeCompare(y.saved_at)),latest=ordered[ordered.length-1];
+ const sensors=svSensors(analyses).filter(s=>s.changed>0).slice(0,5);
+ const files=new Set(analyses.map(a=>a.file)).size;
+ const sentences=[{key:bad?'sv.sum.count':'sv.sum.count_clean',params:{n:analyses.length,bad,ok,files}}];
+ sentences.push(sensors.length?{key:'sv.sum.sensors',params:{list:sensors.map(s=>[s.name,s.changed])}}:{key:'sv.sum.sensors_none',params:{}});
+ sentences.push({key:'sv.sum.latest.'+latest.summary.state,params:{file:latest.file,at:latest.saved_at,n:latest.summary.findings}});
+ return {count:analyses.length,bad,ok,files,sensors,latest,from:ordered[0].saved_at,to:latest.saved_at,sentences};
+}
+
+if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,SV_PERIODS};
 
 // ---------- browser ----------
-let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={};
+let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false;
 async function svLoad(){
  if(svLoading||!connected)return;
  svLoading=true;svFailed=false;
@@ -163,13 +187,14 @@ function svComparePanel(){
   c.sensors.length?h('div',{class:'sv-cmp-sensors'},
    h('h3',{text:t('sv.cmp.sensors')}),
    notable.length?h('ul',{},notable.map(svSensorRow)):h('p',{class:'hint',text:t('sv.cmp.sensors.same')}),
-   quiet.length?h('details',{},h('summary',{text:t('sv.cmp.sensors.quiet',{n:N(quiet.length)})}),h('ul',{},quiet.map(svSensorRow))):null,
+   quiet.length?h('details',{open:svPrinting||null},h('summary',{text:t('sv.cmp.sensors.quiet',{n:N(quiet.length)})}),h('ul',{},quiet.map(svSensorRow))):null,
    h('p',{class:'hint',text:t('sv.cmp.sensors.x')})):null);
 }
 // A file download built in the page: nothing is sent anywhere.
 function svDownload(){
- const blob=new Blob(['\ufeff'+svCsv(svList)],{type:'text/csv;charset=utf-8'});
- const url=URL.createObjectURL(blob),a=h('a',{href:url,download:'aegisflow-analysis-history.csv',class:'sr-only'});
+ const blob=new Blob(['\ufeff'+svCsv(svPeriod(svList,svPeriodKey))],{type:'text/csv;charset=utf-8'});
+ const name='aegisflow-analysis-history'+(svPeriodKey==='all'?'':'-'+svPeriodKey)+'.csv';
+ const url=URL.createObjectURL(blob),a=h('a',{href:url,download:name,class:'sr-only'});
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 async function svRemove(a){
@@ -217,9 +242,50 @@ function svTrendPanel(list){
   points.length>=2?svChart(svSensor,points):null,
   h('p',{class:'hint',text:t('sv.trend.x')}));
 }
+// ---------- the period and its report ----------
+function svSentence(s){
+ const p={...s.params};
+ if(p.n!==undefined)p.n=N(p.n);
+ for(const k of ['bad','ok','files'])if(p[k]!==undefined)p[k]=N(p[k]);
+ if(p.at)p.at=when(p.at);
+ if(p.list)p.list=p.list.map(([name,n])=>t('sv.sum.sensor',{name,n:N(n)})).join(', ');
+ return t(s.key,p);
+}
+function svPeriodChips(){
+ return h('div',{class:'sv-periods',role:'group','aria-label':t('sv.period.label')},SV_PERIODS.map(key=>
+  h('button',{type:'button',class:'sv-period'+(key===svPeriodKey?' on':''),'aria-pressed':key===svPeriodKey?'true':'false',
+   onclick:()=>{svPeriodKey=key;render();document.querySelector('.sv-period.on')?.focus();}},t('sv.period.'+key))));
+}
+function svSummaryPanel(list){
+ const sum=svSummary(list);
+ return h('section',{class:'panel sv-summary','aria-labelledby':'sv-summary-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sv-summary-title',text:t('sv.sum.title')}),svPeriodChips()),
+  h('div',{class:'sv-summary-text'},sum.sentences.map(x=>h('p',{text:svSentence(x)}))),
+  sum.count?svShare(sum.bad/sum.count):null);
+}
+// The share of inconsistent analyses as one bar; the sentence above says the same in words.
+function svShare(ratio){
+ const w=Math.round(ratio*1000)/10,svg=svgEl('svg',{viewBox:'0 0 100 6',preserveAspectRatio:'none',class:'sv-share','aria-hidden':'true',focusable:'false'});
+ svg.append(svgEl('rect',{x:0,y:0,width:w,height:6,class:'sv-share-bad'}),svgEl('rect',{x:w,y:0,width:100-w,height:6,class:'sv-share-ok'}));
+ return svg;
+}
+function svPrintHead(list){
+ const sum=svSummary(list);
+ return h('header',{class:'sv-print-head'},
+  h('p',{class:'sa-print-brand',text:'AegisFlow · '+t('page.analyze.title')}),
+  h('h1',{text:t('sv.report.title')}),
+  sum.count?h('p',{text:t('sv.report.period',{period:t('sv.period.'+svPeriodKey),from:when(sum.from),to:when(sum.to)})}):null,
+  h('p',{text:t('sv.report.generated',{at:when(svPrinted||new Date().toISOString())})}));
+}
+function svPrint(){
+ svPrinted=new Date().toISOString();svPrinting=true;render();
+ try{window.print();}finally{svPrinting=false;render();}
+}
 function renderSaved(){
  const root=$('screen-saved');
- $('page-actions').replaceChildren(...(svList?.length?[h('button',{type:'button',class:'secondary',onclick:svDownload},t('sv.export'))]:[]),link('/analyze',t('sv.new'),'primary route'));
+ const list=svList?svPeriod(svList,svPeriodKey):[];
+ $('page-actions').replaceChildren(...(list.length?[h('button',{type:'button',class:'secondary',onclick:svDownload},t('sv.export')),
+  h('button',{type:'button',class:'secondary',onclick:svPrint},saIcon('print'),h('span',{text:t('sv.report.print')}))]:[]),link('/analyze',t('sv.new'),'primary route'));
  if(!connected){root.replaceChildren(h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')));return;}
  if(!svList){
   if(!svLoading&&!svFailed)svLoad();
@@ -228,11 +294,13 @@ function renderSaved(){
   return;
  }
  if(!svList.length){root.replaceChildren(h('section',{class:'panel'},empty('sv.empty.t','sv.empty.x',link('/analyze',t('sv.new'),'primary route'))));return;}
- const oldestFirst=[...svList].reverse();
+ const oldestFirst=[...list].reverse();
  root.replaceChildren(...[
+  svPrintHead(list),
+  svSummaryPanel(list),
   svComparePanel(),
-  svTrendPanel(oldestFirst),
-  h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
+  list.length?svTrendPanel(oldestFirst):null,
+  list.length?h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
    h('div',{class:'panel-heading'},h('h2',{id:'sv-list-title',text:t('sv.list.title')}),h('small',{text:t('sv.list.keep')})),
-   h('ol',{class:'sv-list'},svList.map(svItem)))].filter(Boolean));
+   h('ol',{class:'sv-list'},list.map(svItem))):null].filter(Boolean));
 }
