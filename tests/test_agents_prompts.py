@@ -26,7 +26,7 @@ class Vocabulary(unittest.TestCase):
         self.assertTrue(set(MECHANISMS) <= VOCABULARY)
         self.assertTrue({"duplicate_rows", "volume_change", "not_null", "flatline"} <= VOCABULARY)
         self.assertEqual((PROMPT_VERSION, PROMPT_VERSIONS), ("3", ("2", "3")))
-        self.assertEqual(set(TEMPLATES), {"a02", "a22", "a23", "a29", "a30"})
+        self.assertEqual(set(TEMPLATES), {"a02", "a22", "a23", "a29", "a29_sensor", "a30"})
         self.assertIs(TEMPLATES, TEMPLATES_BY_VERSION[PROMPT_VERSION])
         # Version 3 changes A23 only; version 2 stays byte for byte, so earlier recordings still replay.
         v2, v3 = TEMPLATES_BY_VERSION["2"], TEMPLATES_BY_VERSION["3"]

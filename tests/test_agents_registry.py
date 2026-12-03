@@ -59,10 +59,10 @@ class Registry(unittest.TestCase):
                 self.assertTrue(set(spec.allowed_tools) <= TOOLS)
                 self.assertEqual(len(set(spec.allowed_tools)), len(spec.allowed_tools))
                 self.assertEqual("local_llm" in spec.allowed_tools, spec.kind in ("llm", "hybrid"))
-        # Roles whose inputs are never connected here get no tools at all.
+        # Roles whose catalog inputs are never connected here have only their sensor-file duty (sensor_team).
         for agent_id in ("A12", "A16", "A32"):
-            self.assertEqual(role(agent_id).allowed_tools, ())
-        self.assertEqual(role("A13").allowed_tools, ("query_lineage",))
+            self.assertEqual(role(agent_id).allowed_tools, ("sensor_checks",))
+        self.assertEqual(role("A13").allowed_tools, ("query_lineage", "sensor_checks"))
         self.assertEqual(role("A22").allowed_tools, ("knowledge_retrieve", "local_llm"))
 
     def test_executor_refs_are_well_formed_and_name_their_layer_module(self):
@@ -79,7 +79,8 @@ class Registry(unittest.TestCase):
     def test_trigger_summaries_are_short_and_present(self):
         for spec in ROLES:
             self.assertTrue(0 < len(spec.trigger_summary) <= 120, spec.agent_id)
-        self.assertEqual(role("A12").trigger_summary, "only if logs are provided (none are connected)")
+        self.assertEqual(role("A12").trigger_summary,
+                         "only if logs are provided (none are connected); sensor: always (logger error codes)")
 
     def test_specs_are_frozen(self):
         self.assertTrue(dataclasses.is_dataclass(RoleSpec))

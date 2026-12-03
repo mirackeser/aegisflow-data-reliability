@@ -25,6 +25,8 @@ ORDER_KEY = "order_id"
 SPECIALISTS = tuple("A%02d" % n for n in range(7, 23))
 REASONING = ("A23", "A24", "A25")
 MAX_SPECIALISTS, MAX_WAVE = 8, 4
+# A sensor analysis (team "sensor") runs every specialist whose sensor trigger is met: 16 at most (A07-A22).
+SENSOR_SPECIALISTS, MAX_GRAPH = 16, 8
 LIMITS = {"specialists": 8, "llm_calls": 12, "tokens": 40_000, "elapsed_ms": 90_000}
 MAX_NAME = 128
 NO_RETRY = frozenset({"INPUT_REJECTED", "RESULT_REJECTED", "TOOL_BUDGET_EXCEEDED", "DEADLINE_EXCEEDED",
@@ -118,20 +120,55 @@ TRIGGERS = {
 }
 
 
-def route(t):
-    """Specialists (A07-A22, at most 8: A10 first, then catalog priority, then id) and reasoning roles A23-A25."""
-    triggered = [a for a in SPECIALISTS if TRIGGERS[a][0](t)]
+# In a sensor analysis the roles whose catalog duty needs an order extract, logs or a CDC stream do their sensor-file
+# duty instead (``aegisflow_dr.sensor_team``); these are their triggers. The other roles keep the catalog triggers.
+SENSOR_TRIGGERS = {
+    "A07": (lambda t, refs: t["time_column"] is not None, "time_column_present", "no_time_column"),
+    "A09": (lambda t, refs: t["baseline"], "baseline_given", "no_baseline"),
+    "A12": (lambda t, refs: True, "sensor_values", "never"),
+    "A13": (lambda t, refs: True, "sensor_values", "never"),
+    "A14": (lambda t, refs: True, "sensor_values", "never"),
+    "A16": (lambda t, refs: t["baseline"] and t["time_column"] is not None, "baseline_and_time_column",
+            "no_baseline_or_time_column"),
+    "A17": (lambda t, refs: t["baseline"], "baseline_given", "no_baseline"),
+    "A18": (lambda t, refs: t["time_column"] is not None, "time_column_present", "no_time_column"),
+    "A19": (lambda t, refs: t["baseline"] and t["time_column"] is not None, "baseline_and_time_column",
+            "no_baseline_or_time_column"),
+    "A21": (lambda t, refs: refs, "reference_files_given", "no_reference_files"),
+}
+
+
+def route(t, team="catalog", references=False):
+    """Specialists (A07-A22: A10 first, then catalog priority, then id) and reasoning roles A23-A25.
+
+    The catalog team keeps at most 8 specialists; a sensor analysis uses the sensor triggers above and keeps every
+    triggered specialist (at most 16)."""
+    sensor = team == "sensor"
+    limit = SENSOR_SPECIALISTS if sensor else MAX_SPECIALISTS
+
+    def trigger(agent):
+        if sensor and agent in SENSOR_TRIGGERS:
+            met, yes, no = SENSOR_TRIGGERS[agent]
+            return (lambda t: met(t, references)), yes, no
+        return TRIGGERS[agent]
+
+    triggered = [a for a in SPECIALISTS if trigger(a)[0](t)]
     ordered = sorted(triggered, key=lambda a: (a != "A10", _PRIORITY[role(a).priority], a))
-    kept = set(ordered[:MAX_SPECIALISTS])
+    kept = set(ordered[:limit])
     selected, skipped = [], []
     for agent in SPECIALISTS + REASONING:
-        met, yes, no = TRIGGERS[agent]
+        met, yes, no = trigger(agent)
         if agent in kept or (agent in REASONING and met(t)):
             selected.append({"agent": agent, "reason": yes})
         else:
             skipped.append({"agent": agent, "reason": "specialist_limit" if agent in triggered else no})
     selected.sort(key=lambda item: (item["agent"] != "A10", item["agent"]))
-    return {"selected": selected, "skipped": skipped, "dropped": [a for a in ordered[MAX_SPECIALISTS:]]}
+    return {"selected": selected, "skipped": skipped, "dropped": [a for a in ordered[limit:]]}
+
+
+def routing_of(ctx):
+    """The case's routing for its team."""
+    return route(triage(ctx), ctx.team, bool(ctx.references))
 
 
 def _graph(agents, depends, case_id):
@@ -161,7 +198,12 @@ def plan_waves(selected, case_id):
     specialists = [a for a in selected if a in SPECIALISTS]
     reasoning = [a for a in selected if a in REASONING] + (["A28"] if "A24" in selected else [])
     stages = []
-    if specialists:
+    if len(specialists) > MAX_GRAPH:  # a TaskGraph holds 8 tasks: A10 first, then the rest in groups of 8
+        rest = [a for a in specialists if a != "A10"]
+        stages += [("specialists", w) for w in _graph(["A10"], lambda a: (), case_id)] if "A10" in specialists else []
+        for start in range(0, len(rest), MAX_GRAPH):
+            stages += [("specialists", w) for w in _graph(rest[start:start + MAX_GRAPH], lambda a: (), case_id)]
+    elif specialists:
         stages += [("specialists", w) for w in _graph(specialists, lambda a: () if a == "A10" else ("A10",), case_id)]
     if reasoning:
         stages += [("reasoning", w) for w in _graph(reasoning, lambda a: REASONING_DEPENDS.get(a, ()), case_id)]
@@ -256,11 +298,14 @@ def investigation_planner(run):
 
 @executor("A03")
 def dynamic_agent_router(run):
-    routing = route(triage(run.ctx))
+    routing = routing_of(run.ctx)
     ref = run.put("routing", routing)
-    run.claim("a03.selected", {"selected": [s["agent"] for s in routing["selected"]],
-                               "skipped": bounded([s["agent"] for s in routing["skipped"]]),
-                               "dropped": routing["dropped"], "limit": MAX_SPECIALISTS}, ref)
+    selected = [s["agent"] for s in routing["selected"]]
+    params = {"selected": bounded(selected), "skipped": bounded([s["agent"] for s in routing["skipped"]]),
+              "dropped": routing["dropped"], "limit": MAX_SPECIALISTS}
+    if run.ctx.team == "sensor":
+        params.update(limit=SENSOR_SPECIALISTS, count=len(selected), team="sensor")
+    run.claim("a03.selected", params, ref)
     for item in routing["selected"][:MAX_LIST]:
         run.claim("a03.reason", {"agent": item["agent"], "reason": item["reason"]}, ref)
 
@@ -269,7 +314,7 @@ def dynamic_agent_router(run):
 def dependency_planner(run):
     routing_ref, routing = run.prior_evidence("A03", "routing")
     if routing is None:
-        routing = route(triage(run.ctx))
+        routing = routing_of(run.ctx)
         routing_ref = run.put("routing", routing)
     stages = plan_waves([s["agent"] for s in routing["selected"]], run.ctx.case_id)
     ref = run.put("wave_plan", {"stages": [{"stage": stage, "agents": wave} for stage, wave in stages],
@@ -293,6 +338,13 @@ def budget_controller(run):
 def recovery_coordinator(run):
     statuses = _statuses(run.ctx.prior)
     failed = [a for a, s in statuses.items() if s == "FAILED"]
+    if not failed and run.ctx.team == "sensor":  # the closing check of a sensor analysis: nothing to recover
+        gaps = sorted(a for a, s in statuses.items() if s == "NEEDS_EVIDENCE")
+        ref = run.put("recovery_check", {"agents": len(statuses), "failed": [], "needs_evidence": gaps,
+                                         "decision": "no_recovery_needed"})
+        run.claim("a06.clear", {"agents": len(statuses), "failed": 0, "needs_evidence": len(gaps),
+                                "gaps": bounded(gaps)}, ref)
+        return
     if not failed:
         raise Skip("NO_FAILED_AGENT")
     decisions = []

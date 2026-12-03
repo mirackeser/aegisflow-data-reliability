@@ -189,6 +189,9 @@ class Usage:
     mcp_calls: int = 0  # tool calls that went through the local MCP profile
 
 
+TEAMS, MAX_REFERENCE_FILES = ("catalog", "sensor"), 5
+
+
 def _payload_ok(value, required):
     return (value is None and not required) or (type(value) is bytes and len(value) > 0)
 
@@ -217,6 +220,10 @@ class AgentContext:
     hooks: Any = field(default=None, repr=False, compare=False)
     limits: Any = None
     prompt_version: str = PROMPT_VERSION
+    # "sensor": the roles whose catalog duties assume order extracts, logs or CDC streams do their sensor-file duties
+    # (``aegisflow_dr.sensor_team``); ``references`` are the reference files' bytes for the cross-sensor check.
+    team: str = "catalog"
+    references: tuple = ()
 
     def __post_init__(self):
         if (not _payload_ok(self.payload, True) or not _payload_ok(self.second_payload, False)
@@ -233,7 +240,9 @@ class AgentContext:
                 or (self.hooks is not None and not (callable(getattr(self.hooks, "call_tool", None))
                                                     and callable(getattr(self.hooks, "event", None))))
                 or (self.limits is not None and type(self.limits) is not dict)
-                or self.prompt_version not in PROMPT_VERSIONS):
+                or self.prompt_version not in PROMPT_VERSIONS or self.team not in TEAMS
+                or type(self.references) is not tuple or len(self.references) > MAX_REFERENCE_FILES
+                or not all(_payload_ok(r, True) for r in self.references)):
             raise InputRejected("Invalid agent context")
         if self.started is None:
             object.__setattr__(self, "started", self.clock())

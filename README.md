@@ -15,8 +15,8 @@ report.
 
 ### The analysis page
 
-Start the [local workbench](apps/local/README.md) with `--open`: the signed-in page opens by itself on
-**Analysis** (`/analyze`), with no token to paste. Choose one to five reference files and the new file, or up to 20 new files at once (CSV or Excel
+Start the [local workbench](apps/local/README.md) with `--open`: the page opens by itself on
+**Analysis** (`/analyze`), with no key to type. Choose one to five reference files and the new file, or up to 20 new files at once (CSV or Excel
 `.xlsx`; semicolons, decimal commas and Windows Turkish text are read too), or click one of five synthetic examples
 (unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
 
@@ -26,8 +26,11 @@ Start the [local workbench](apps/local/README.md) with `--open`: the signed-in p
 - the checks that could not run, with the reason;
 - the local model's (`qwen3:4b`) suggestions, marked advisory and checked by the Judge; without the model the rest of
   the result stands;
-- the agent workflow in plain words: which agent took the job, which specialists it was routed to, and, for any agent
-  you click, why it ran, what it found and how the Judge treated it;
+- the agent workflow in plain words: which agent took the job, which specialists it was routed to, how many of the
+  36 agents worked on the file and, for any agent you click, why it ran, what it found and how the Judge treated it.
+  In a sensor analysis the roles whose catalog inputs (orders, logs, CDC) are never connected do sensor duties
+  instead, and a supported unit change or calibration offset is corrected on an in-memory copy and re-checked (never
+  on the file); on the unit-change example all 36 agents work;
 - "Save as PDF" with the file names, the new file's SHA-256 and the reference digest.
 
 Every finished analysis is saved on this computer. **History** (`/saved`) lists them (newest first, the latest 100),
@@ -102,7 +105,7 @@ The batch demo now executes source validation → normalized staging → SQL cus
 
 The executable baseline generates synthetic orders and checks a CSV data contract. It detects renamed columns, missing values, duplicate order IDs and invalid amounts. Every report identifies the exact input with SHA-256 and uses logical CSV record numbers as evidence locators. Invalid input and exhausted input budgets fail explicitly.
 
-**This is a deterministic diagnostic foundation with a local agent runtime, not a root-cause inference system.** All 36 catalog roles are registered, contract-bound executors (`aegisflow_dr.agents`). Most wrap the existing deterministic modules. Five roles (A02, A22, A23, A29, A30) can call an optional local model (Ollama `qwen3:4b`, loopback only), and its output is advisory and checked by the Judge (A27). A router selects at most 8 specialists per case, and A33 only records a human decision. The Command Center plant is a simulation. No third-party data connectors, automatic repair or production writes are enabled.
+**This is a deterministic diagnostic foundation with a local agent runtime, not a root-cause inference system.** All 36 catalog roles are registered, contract-bound executors (`aegisflow_dr.agents`). Most wrap the existing deterministic modules. Five roles (A02, A22, A23, A29, A30) can call an optional local model (Ollama `qwen3:4b`, loopback only), and its output is advisory and checked by the Judge (A27). A router selects at most 8 specialists per case (16 in a sensor analysis, see increment 82), and A33 only records a human decision. The Command Center plant is a simulation. No third-party data connectors, automatic repair or production writes are enabled.
 
 ## Try locally
 

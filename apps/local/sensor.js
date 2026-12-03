@@ -282,7 +282,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
   const model=saModel(comparison,record),health=saHealth(comparison,refHeader,curHeader);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
-  result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,
+  result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
    comparison,refHeader,curHeader,health,series,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
@@ -702,7 +702,7 @@ async function saAsk(seq,runId=null){
  let comment=null;
  try{
   for(let i=0;i<SA_POLL_MAX&&!runId;i++){
-   try{({run_id:runId}=await request('/api/agents/run','POST',JSON.stringify({csv_b64:r.body.csv_b64,baseline:SA_BASELINE,as_of:r.body.as_of,name:r.fileName}),JSON_HEADERS));}
+   try{({run_id:runId}=await request('/api/agents/run','POST',JSON.stringify({csv_b64:r.body.csv_b64,baseline:SA_BASELINE,as_of:r.body.as_of,name:r.fileName,team:'sensor',references_b64:r.refsB64||[]}),JSON_HEADERS));}
    catch(failure){
     if(failure.status!==409)throw failure;
     if(seq!==saSeq)return;

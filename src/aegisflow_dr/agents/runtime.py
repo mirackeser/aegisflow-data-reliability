@@ -51,7 +51,7 @@ from .contracts import validate_result, validate_run, validate_task
 from .events import EventLog
 from .executors import resolve
 from .executors.governance import USAGE_KEYS
-from .executors.orchestration import BUDGET_EXCEEDED, LIMITS, REASONING_DEPENDS, SPECIALISTS, triage
+from .executors.orchestration import BUDGET_EXCEEDED, LIMITS, REASONING_DEPENDS, SENSOR_SPECIALISTS, SPECIALISTS, triage
 from .executors._base import Run
 from .executors.reasoning import judge
 from .executors.remediation import accepted_findings
@@ -75,6 +75,8 @@ LLM_ONLY = frozenset(spec.agent_id for spec in ROLES if spec.kind == "llm")
 # A24/A25 and A28 ranks A24; the remediation chain follows the Judge. A33 reads every proposal and has none.
 DEPENDS = {**{a: ("A10",) for a in SPECIALISTS if a != "A10"}, "A24": ("A11", "A20"), "A25": ("A11", "A20"),
            **REASONING_DEPENDS, "A04": ("A03",), "A29": ("A27",), "A30": ("A29",), "A31": ("A30",), "A32": ("A30",)}
+# A sensor analysis corrects from A24's supported mechanisms, so its A30 follows A24 rather than A29's model options.
+SENSOR_DEPENDS = {"A30": ("A24",)}
 _RUN_ID = re.compile(r"[a-z0-9][a-z0-9_.:-]{0,55}")
 
 
@@ -90,6 +92,8 @@ class Case:
     retriever: Any = None
     history: Any = None
     prompt_version: str = PROMPT_VERSION  # the model prompts; an earlier version replays an earlier recording
+    team: str = "catalog"  # "sensor": the sensor-file duties of the order, log and CDC roles (see AgentContext)
+    references: tuple = ()  # the reference files' bytes, for the cross-sensor check of a sensor analysis
 
 
 @dataclass(frozen=True)
@@ -240,8 +244,9 @@ class _Run:
         self.ctx = AgentContext(case.payload, case.tenant_id, case.case_id, baseline=case.baseline, as_of=case.as_of,
                                 second_payload=case.second_payload, retriever=case.retriever, history=case.history,
                                 model=model, cache=cache, clock=clock, started=self.started, hooks=self.hooks,
-                                limits=budget.limits(), prompt_version=case.prompt_version)
-        self.limits = budget.limits()
+                                limits=self._limits(case, budget), prompt_version=case.prompt_version, team=case.team,
+                                references=case.references)
+        self.limits = self._limits(case, budget)
         self.results, self.tasks, self.attempts, self.waves_run = {}, {}, {}, []
         self.selection = {}
         self.wave_of, self.recovery, self.exceeded, self.gate = {}, [], [], []
@@ -250,6 +255,14 @@ class _Run:
         self.specialists = set()  # specialists admitted so far (counted at admission, before a wave starts)
 
     # -- helpers ----------------------------------------------------------------------------------------------------
+    @staticmethod
+    def _limits(case, budget):
+        """The run limits; a sensor analysis may run every specialist (16), the other limits are unchanged."""
+        limits = budget.limits()
+        if case.team == "sensor" and budget.specialists == LIMITS["specialists"]:
+            limits["specialists"] = SENSOR_SPECIALISTS
+        return limits
+
     def _stamp(self):
         value = self.now()
         if type(value) is not datetime or value.tzinfo is None:
@@ -278,7 +291,8 @@ class _Run:
 
     def unmet_prerequisites(self, agent):
         """Selected prerequisites of ``agent`` whose final result is not COMPLETED."""
-        return [d for d in DEPENDS.get(agent, ()) if self.selection.get(d, {}).get("selected")
+        depends = SENSOR_DEPENDS.get(agent, DEPENDS.get(agent, ())) if self.case.team == "sensor" else DEPENDS.get(agent, ())
+        return [d for d in depends if self.selection.get(d, {}).get("selected")
                 and self.results[d]["status"] != "COMPLETED"]
 
     def used(self):
@@ -557,6 +571,8 @@ class _Run:
         else:
             self.select("A29", "accepted_findings")
             self.stage("remediation", ["A29"])
+        if self.case.team == "sensor":
+            return self.remediate_sensor()
         # Selection follows the role table; whether a selected step may run is the dependency gate in admit().
         if not self.selection["A29"]["selected"]:
             self.skip("A30", "no_remediation_options")
@@ -572,6 +588,25 @@ class _Run:
         for agent in ("A31", "A32"):
             self.select(agent, "patch_proposal")
         self.stage("validation", ["A31", "A32"])
+
+    def remediate_sensor(self):
+        """A sensor analysis: A30 corrects supported unit changes and offsets, A31 tries them on an in-memory copy,
+        A32 checks that copy for new findings. Nothing is applied to the file."""
+        if not self.selection["A24"]["selected"]:
+            for agent in ("A30", "A31", "A32"):
+                self.skip(agent, "no_investigation")
+            return
+        self.select("A30", "supported_mechanisms_to_correct")
+        self.stage("remediation", ["A30"])
+        found = self.evidence_of("A30", "sensor_corrections")
+        if not (found or {}).get("corrections"):
+            for agent in ("A31", "A32"):
+                self.skip(agent, "no_correction_proposed")
+            return
+        self.select("A31", "correction_proposed")
+        self.stage("validation", ["A31"])
+        self.select("A32", "sandbox_trial")
+        self.stage("validation", ["A32"])
 
     def publish_verdicts(self, verdicts):
         for agent in sorted({v["agent"] for v in verdicts}):
@@ -593,6 +628,9 @@ class _Run:
                                                         "executed": False})
         else:
             self.skip("A33", "no_proposals")
+        if self.case.team == "sensor" and not self.selection.get("A06", {}).get("selected"):
+            self.select("A06", "closing_check")
+            self.stage("recovery", ["A06"], closing=True)
         if "A06" not in self.selection:
             self.skip("A06", "no_failed_agent")
         for agent in ("A34", "A05", "A35", "A36", "A26"):

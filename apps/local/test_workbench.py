@@ -35,6 +35,15 @@ class WorkbenchTests(unittest.TestCase):
    self.assertEqual(call('/api/state',headers=auth)[0],200)
    self.assertEqual(call('/api/state',headers={**auth,'Origin':'https://evil.invalid'})[0],403)
    self.assertEqual(call(headers={'Host':'evil.invalid'})[0],403)
+   # The local page takes its session by itself; another site or address cannot.
+   import json as _json
+   self.assertEqual(_json.loads(call('/api/session')[1]),{'token':'test-local-token'})
+   self.assertEqual(call('/api/session',headers={'Sec-Fetch-Site':'same-origin'})[0],200)
+   self.assertEqual(call('/api/session',headers={'Sec-Fetch-Site':'cross-site'})[0],403)
+   self.assertEqual(call('/api/session',headers={'Host':'evil.invalid'})[0],403)
+   local={'Host':'localhost:%d'%server.server_port}
+   self.assertEqual(call('/api/state',headers={**auth,**local})[0],200)
+   self.assertEqual(call('/api/state',headers={**auth,**local,'Origin':'http://127.0.0.1:%d'%server.server_port})[0],403)
    self.assertEqual(call('/api/run','POST',auth,b'input')[0],403)
    with patch('workbench.Thread'):
     self.assertEqual(call('/api/run','POST',auth)[0],202)

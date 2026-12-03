@@ -14,10 +14,11 @@ from ...baseline import compare, load_baseline
 from ...batch import downstream, run_batch
 from ...cardinality import join_cardinality
 from ...consistency import compare as consistency_compare
-from ...pipeline import diagnose_csv
+from ...pipeline import InputRejected, diagnose_csv
 from ...profiling import profile_csv
 from ...schema_registry import diff_columns
 from ...similar import signature, similar_runs
+from ... import sensor_team
 from ..prompts import free_text_ok, relevance_schema
 from ._base import MAX_LIST, ModelFailure, NeedsEvidence, bounded, executor
 from .orchestration import triage
@@ -29,6 +30,33 @@ _REGISTRY_TYPE = {"numeric": "decimal", "timestamp": "text", "text": "text", "em
 RETRIEVE_LIMIT, MAX_PASSAGE = 5, 400
 _CITATION_BOUNDS = {"source": 128, "revision": 64, "citation": 256, "passage": 4000}
 WATERMARK_CHECKS = ("timestamp_gap", "timestamp_duplicate", "timestamp_out_of_order", "timestamp_mixed_timezone")
+
+
+def _sensor(run):
+    """True in a sensor analysis: the roles below then do their sensor-file duty (``aegisflow_dr.sensor_team``)."""
+    return run.ctx.team == "sensor"
+
+
+def _aggregates(run):
+    """(baseline comparison or None, profile) of the case intake, computed once per case."""
+    triage(run.ctx)
+    compared, profile = run.ctx.memo["aggregates"]
+    return (compared if run.ctx.baseline is not None else None), profile
+
+
+def _check(run, fn, *args, **kwargs):
+    """One sensor duty as the ``sensor_checks`` tool; a file it cannot read is missing evidence, not a failure."""
+    try:
+        return run.ctx.tool("sensor_checks", fn, *args, **kwargs)
+    except InputRejected as error:
+        raise NeedsEvidence("SENSOR_CHECK_NOT_APPLICABLE") from error
+
+
+def _time_column(run):
+    column = triage(run.ctx)["time_column"]
+    if column is None:
+        raise NeedsEvidence("NO_TIME_COLUMN")
+    return column
 
 
 def _need_baseline(run):
@@ -69,6 +97,12 @@ def summarise_history(history):
 
 @executor("A07")
 def pipeline_run_explorer(run):
+    if _sensor(run):
+        found = _check(run, sensor_team.acquisition, run.ctx.payload, _time_column(run))
+        ref = run.put("sensor_run", found)
+        run.claim("a07.sensor_run", {k: found[k] for k in ("records", "timed", "span_seconds", "median_interval_seconds",
+                                                           "longest_interval_seconds")}, ref)
+        return
     if not run.ctx.history:
         raise NeedsEvidence("NO_HISTORY")
     summary = run.ctx.tool("run_history", summarise_history, run.ctx.history)
@@ -101,6 +135,17 @@ def schema_drift_investigator(run):
 
 @executor("A09")
 def data_contract_inspector(run):
+    if _sensor(run):
+        _need_baseline(run)
+        found = _check(run, sensor_team.contract, run.ctx.baseline, run.ctx.payload)
+        ref = run.put("sensor_contract", found)
+        run.claim("a09.sensor_contract", {"sensors": len(found["sensors"]), "breaches": found["breaches"],
+                                          "missing": bounded(found["missing"]), "unexpected": bounded(found["unexpected"]),
+                                          "rule": found["range_rule"]}, ref)
+        for item in [x for x in found["sensors"] if x["outside"]][:MAX_LIST]:
+            run.claim("a09.out_of_range", {"column": item["column"], "outside": item["outside"],
+                                           "checked": item["checked"], "low": item["low"], "high": item["high"]}, ref)
+        return
     _need_order(run)
     report = run.ctx.tool("diagnose_csv", diagnose_csv, run.ctx.payload)
     ref = run.put("contract_report", asdict(report))
@@ -149,11 +194,29 @@ def freshness_volume_analyst(run):
 
 @executor("A12")
 def log_trace_analyst(run):
-    raise NeedsEvidence("NO_LOG_SOURCE")
+    if not _sensor(run):
+        raise NeedsEvidence("NO_LOG_SOURCE")
+    found = _check(run, sensor_team.error_markers, run.ctx.payload)
+    ref = run.put("error_markers", found)
+    run.claim("a12.error_markers", {"markers": found["markers"], "columns": bounded(c["column"] for c in found["columns"])},
+              ref)
+    for item in found["columns"][:MAX_LIST]:
+        run.claim("a12.column", {"column": item["column"], "sentinels": item["sentinels"],
+                                 "error_words": item["error_words"]}, ref)
 
 
 @executor("A13")
 def lineage_impact_investigator(run):
+    if _sensor(run):
+        _, profile = _aggregates(run)
+        found = _check(run, sensor_team.impact, triage(run.ctx)["observations"], profile)
+        ref = run.put("sensor_impact", found)
+        run.claim("a13.impact", {"sensors": len(found["sensors"]), "columns": bounded(s["column"] for s in found["sensors"]),
+                                 "file_level": bounded(found["file_level"]), "records": found["records"]}, ref)
+        for item in found["sensors"][:MAX_LIST]:
+            run.claim("a13.sensor", {"column": item["column"], "checks": bounded(item["checks"]),
+                                     "flagged": item["flagged"], "share": item["share"]}, ref)
+        return
     _need_order(run)
     potential = run.ctx.tool("query_lineage", downstream, "source_orders")
     ref = run.put("lineage", {"dataset": "source_orders", "potential": list(potential),
@@ -169,6 +232,14 @@ def _batch(run):
 
 @executor("A14")
 def sql_transformation_analyst(run):
+    if _sensor(run):
+        _, profile = _aggregates(run)
+        found = _check(run, sensor_team.sql_crosscheck, run.ctx.payload, profile)
+        ref = run.put("sql_crosscheck", found)
+        run.claim("a14.sql_crosscheck", {"sensors": len(found["sensors"]),
+                                         "agree": sum(x["agrees"] for x in found["sensors"]),
+                                         "disagree": bounded(found["disagreements"]), "rows": found["rows"]}, ref)
+        return
     _need_order(run)
     report, ref = _batch(run)
     run.claim("a14.transform", {"status": report.status, "transform_sha256": report.transform_sha256,
@@ -193,7 +264,12 @@ def incremental_load_investigator(run):
 
 @executor("A16")
 def cdc_replication_investigator(run):
-    raise NeedsEvidence("NO_CDC_SOURCE")
+    if not _sensor(run):
+        raise NeedsEvidence("NO_CDC_SOURCE")
+    _need_baseline(run)
+    found = _check(run, sensor_team.replay, run.ctx.baseline, run.ctx.payload, _time_column(run))
+    ref = run.put("replay_check", found)
+    run.claim("a16.replay", {k: found[k] for k in ("replayed", "compared", "reference_windows")}, ref)
 
 
 @executor("A17")
@@ -205,7 +281,14 @@ def type_casting_investigator(run):
     if run.ctx.baseline is not None:
         comparison, comparison_ref = _comparison(run)
         changes = [f for f in comparison["findings"] if f["check"] == "role_change"]
-    if not mismatches and not changes:
+    if _sensor(run) and run.ctx.baseline is not None:  # a sensor analysis always records the type comparison
+        found = _check(run, sensor_team.types, run.ctx.baseline, profile)
+        types_ref = run.put("sensor_types", found)
+        run.claim("a17.sensor_types", {"compared": found["compared"], "role_changes": len(found["role_changes"]),
+                                       "type_mismatches": len(found["type_mismatches"]),
+                                       "columns": bounded(c["column"] for c in found["role_changes"] + found["type_mismatches"])},
+                  types_ref)
+    elif not mismatches and not changes:
         raise NeedsEvidence("NO_TYPE_SIGNAL")
     for f in mismatches[:MAX_LIST]:
         run.claim("a17.type_mismatch", {"column": f["column"], "count": f["count"], "expected": f["detail"]["expected"]},
@@ -217,6 +300,12 @@ def type_casting_investigator(run):
 
 @executor("A18")
 def join_cardinality_investigator(run):
+    if _sensor(run):
+        found = _check(run, sensor_team.time_keys, run.ctx.payload, _time_column(run))
+        ref = run.put("time_keys", found)
+        run.claim("a18.time_keys", {k: found[k] for k in ("timestamps", "shared_timestamps", "max_per_timestamp",
+                                                          "incomplete_records")}, ref)
+        return
     _need_two_orders(run)
     join = run.ctx.tool("join_cardinality", join_cardinality, run.ctx.payload, run.ctx.second_payload)
     ref = run.put("join_cardinality", join)
@@ -231,6 +320,13 @@ def join_cardinality_investigator(run):
 
 @executor("A19")
 def reconciliation_investigator(run):
+    if _sensor(run):
+        _need_baseline(run)
+        found = _check(run, sensor_team.completeness, run.ctx.baseline, run.ctx.payload, _time_column(run))
+        ref = run.put("completeness", found)
+        run.claim("a19.completeness", {k: found[k] for k in ("expected", "present", "missing", "surplus", "ratio",
+                                                             "interval_seconds")}, ref)
+        return
     _need_order(run)
     report, ref = _batch(run)
     if report.status == "BLOCKED":
@@ -257,6 +353,18 @@ def statistical_drift_investigator(run):
 
 @executor("A21")
 def cross_source_consistency_investigator(run):
+    if _sensor(run):
+        if not run.ctx.references:
+            raise NeedsEvidence("NO_REFERENCE_FILES")
+        found = _check(run, sensor_team.cross_sensor, run.ctx.references, run.ctx.payload)
+        ref = run.put("cross_sensor", found)
+        run.claim("a21.cross_sensor", {"sensors": found["sensors"], "pairs_checked": found["pairs_checked"],
+                                       "related": len(found["related_pairs"]), "broken": len(found["broken"]),
+                                       "rule": found["rule"]}, ref)
+        for pair in found["related_pairs"][:MAX_LIST]:
+            run.claim("a21.pair", {"a": pair["a"], "b": pair["b"], "reference_r": pair["reference_r"],
+                                   "current_r": pair["current_r"], "broken": pair["broken"]}, ref)
+        return
     _need_two_orders(run)
     result = run.ctx.tool("consistency_compare", consistency_compare, run.ctx.payload, run.ctx.second_payload)
     ref = run.put("consistency", result)

@@ -342,15 +342,15 @@ class Governance(unittest.TestCase):
                          ("POLICY_DENIED", "RAW_VALUE_IN_CONTEXT"))
         llm = {"provider": "ollama", "model": "qwen3:4b", "prompt_sha256": "a" * 64, "temperature": 0, "seed": 7}
         for prior in ({"A10": completed("A10", llm=llm)},
-                      {"A12": completed("A12", "NEEDS_EVIDENCE")},
+                      {"A06": completed("A06", "NEEDS_EVIDENCE")},
                       {"A33": completed("A33")}):
             ctx = context()
             ctx.prior.update(prior)
             result = run("A34", ctx)
             with self.subTest(prior=list(prior)):
-                expected = ("COMPLETED", None) if "A12" in prior else ("POLICY_DENIED", "TOOL_NOT_ALLOWED")
-                if "A12" in prior:
-                    ctx.prior["A12"]["usage"]["tool_calls"] = 1
+                expected = ("COMPLETED", None) if "A06" in prior else ("POLICY_DENIED", "TOOL_NOT_ALLOWED")
+                if "A06" in prior:
+                    ctx.prior["A06"]["usage"]["tool_calls"] = 1
                     expected = ("POLICY_DENIED", "TOOL_NOT_ALLOWED")
                     result = run("A34", ctx)
                 self.assertEqual((result["status"], result["error_code"]), expected)

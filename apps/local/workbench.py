@@ -58,7 +58,7 @@ from aegisflow_dr.coordination.judge import review
 # JSON bodies carry base64 file bytes (4/3 of the 1 MB CSV limit each, plus the JSON around them).
 BASELINE_BODY_LIMITS = {'save': 7200000, 'compare': 1400000, 'investigate': 1400000, 'remove': 2048}
 # An agent run carries up to two 1 MB files as base64 (2 x 1,333,336 bytes) plus the baseline name and as-of time.
-AGENT_RUN_BODY_LIMIT = 2900000
+AGENT_RUN_BODY_LIMIT = 9_500_000  # the file and up to five reference files of 1 MB, as base64
 # A table file to convert (up to 5 MB as base64, plus its key); saved analyses carry the page's view of the result.
 CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
 ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'review': 4096, 'remove': 256}
@@ -305,6 +305,13 @@ def start_link(port, token, page='/analyze'):
     return f'http://127.0.0.1:{port}{page}#access={token}'
 
 
+def _encoded_list(value):
+    """A JSON list of base64 strings as bytes (at most five); anything else is rejected."""
+    if type(value) is not list or len(value) > 5:
+        raise InputRejected('Reference files must be a list of at most 5 base64 strings')
+    return [from_base64(item) for item in value]
+
+
 def make_server(workbench, token, port=0, catalog=None):
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_):
@@ -321,15 +328,27 @@ def make_server(workbench, token, port=0, catalog=None):
             self.end_headers()
             self.wfile.write(body)
 
+        def local_host(self):
+            """Only this computer's own address (127.0.0.1 or localhost on this port): blocks DNS rebinding."""
+            return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',
+                                                f'localhost:{self.server.server_port}')
+
         def authorized(self):
-            return (self.headers.get('Host') == f'127.0.0.1:{self.server.server_port}'
+            own = 'http://' + str(self.headers.get('Host'))
+            return (self.local_host()
                 and hmac.compare_digest(self.headers.get('Authorization', '').encode(), ('Bearer ' + token).encode())
-                and self.headers.get('Origin', f'http://127.0.0.1:{self.server.server_port}')
-                    == f'http://127.0.0.1:{self.server.server_port}')
+                and self.headers.get('Origin', own) == own)
 
         def do_GET(self):
-            if self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}':
+            if not self.local_host():
                 self.respond(403, b'{}'); return
+            if self.path == '/api/session':
+                # The page on this computer takes its session by itself: there is no key to paste. Another site cannot
+                # read this answer (no CORS header; the Host check blocks DNS rebinding) and a cross-site request is
+                # refused. Changing requests still carry the session in a header, which a form on another site cannot.
+                if self.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
+                    self.respond(403, b'{}'); return
+                self.respond(200, json.dumps({'token': token}).encode()); return
             pages = ('/', '/analyze', '/saved', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
             assets = {**{page: ('index.html', 'text/html; charset=utf-8') for page in pages},
                       '/app.js': ('app.js', 'text/javascript'), '/i18n.js': ('i18n.js', 'text/javascript'),
@@ -751,7 +770,8 @@ def make_server(workbench, token, port=0, catalog=None):
                     run_id = workbench.agents.start(
                         payload, baseline=request.get('baseline'),
                         as_of=request.get('as_of'), second=None if second is None else from_base64(second),
-                        name=request.get('name'))
+                        name=request.get('name'), team=request.get('team', 'catalog'),
+                        references=_encoded_list(request.get('references_b64', [])))
                     self.respond(202, json.dumps({'run_id': run_id}).encode())
                 except Busy:
                     self.respond(409, b'{"error": "BUSY"}')
@@ -837,12 +857,11 @@ if __name__ == '__main__':
     token = secrets.token_urlsafe(32)
     write_private(Path(args.state_dir) / 'access-token', token)
     server = make_server(workbench, token, args.port, SourceCatalog(args.source_dir) if args.source_dir else None)
-    print(f'Local workbench: http://127.0.0.1:{server.server_port}; access token is in the private state directory.', flush=True)
-    if args.open:  # the link is handed to the browser only, never printed, so it does not end up in terminal logs
+    address = f'http://127.0.0.1:{server.server_port}/analyze'
+    print(f'Local workbench: {address} (no key needed on this computer)', flush=True)
+    if args.open:
         import webbrowser
-        webbrowser.open(start_link(server.server_port, token))
-        print('Opened the signed-in page in your browser.', flush=True)
-    else:
-        print('Tip: start with --open to sign in with one click.', flush=True)
+        webbrowser.open(address)
+        print('Opened the analysis page in your browser.', flush=True)
     Thread(target=quality_report, daemon=True).start()  # warm the quality summary before the page asks for it
     server.serve_forever()
