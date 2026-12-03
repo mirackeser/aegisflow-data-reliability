@@ -33,7 +33,8 @@ Start the [local workbench](apps/local/README.md) with `--open`: the signed-in p
 Every finished analysis is saved on this computer. **History** (`/saved`) lists them (newest first, the latest 100),
 reopens any of them without the original files, shows one sensor's mean and state across analyses, and downloads
 the list as a CSV. Reference files you use often can be kept in a small **reference library** under a name and picked
-next time instead of the files. Choose a **period** for a plain summary and a printable report.
+next time instead of the files. Give cryptic columns (`TT101_PV`) a plain **name and unit** once; every page then uses them.
+Choose a **period** for a plain summary and a printable report.
 Pick any two analyses to **compare** them: which findings are new, gone or still there, and how each sensor moved.
 **Folder watching** analyses each new file that lands in a folder against a saved
 reference, while the page is open, and can raise a desktop notification when one is inconsistent.

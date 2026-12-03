@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Thread
+import unittest
+
+from aegisflow_dr.pipeline import InputRejected
+from label_store import FILE, MAX_LABELS, REJECTED, LabelStore
+from workbench import Workbench, make_server
+
+
+class LabelStoreTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+
+    def test_save_merge_remove_and_restart(self):
+        store = LabelStore(self.tmp.name)
+        store.save({"labels": {"TT101_PV": {"label": " Hat 1 sıcaklık ", "unit": "°C"}, "FT2": {"label": "Debi"}}})
+        store.save({"labels": {"FT2": {"label": "", "unit": ""}, "PT3": {"unit": "<b>bar</b>"}}})
+        expected = {"PT3": {"label": "", "unit": "bbar/b"}, "TT101_PV": {"label": "Hat 1 sıcaklık", "unit": "°C"}}
+        self.assertEqual(store.overview()["labels"], expected)
+        self.assertEqual(LabelStore(self.tmp.name).overview()["labels"], expected)
+        self.assertEqual(oct(os.stat(Path(self.tmp.name) / FILE).st_mode & 0o777), "0o600")
+
+    def test_refusals(self):
+        store = LabelStore(self.tmp.name)
+        for request in ("x", {}, {"labels": {}}, {"labels": []}, {"labels": {"a": "x"}}, {"labels": {"a": {"other": 1}}},
+                        {"labels": {"a": {"label": 5}}}, {"labels": {" ": {"label": "x"}}}, {"labels": {"a": {"label": "x" * 81}}},
+                        {"labels": {"a": {"unit": "x" * 21}}}, {"labels": {"x" * 121: {"label": "a"}}},
+                        {"labels": {str(i): {"label": "a"} for i in range(MAX_LABELS + 1)}}):
+            with self.assertRaises(InputRejected, msg=str(request)[:60]):
+                store.save(request)
+        store.save({"labels": {str(i): {"label": "a"} for i in range(MAX_LABELS)}})
+        with self.assertRaises(InputRejected):
+            store.save({"labels": {"one more": {"label": "a"}}})
+
+    def test_unreadable_file_is_moved_aside(self):
+        path = Path(self.tmp.name) / FILE
+        for content in ("{", json.dumps({"format_version": "1", "labels": {"a": {"label": 1}}})):
+            path.write_text(content)
+            self.assertTrue(LabelStore(self.tmp.name).overview()["rejected_on_load"])
+            self.assertTrue((Path(self.tmp.name) / REJECTED).exists())
+
+
+class LabelHttpTests(unittest.TestCase):
+    def test_labels_over_http(self):
+        with TemporaryDirectory() as directory:
+            server = make_server(Workbench(directory, "/missing"), "label-token")
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                def call(path, body=None):
+                    connection = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+                    headers = {"Authorization": "Bearer label-token"}
+                    if body is not None:
+                        headers["Content-Type"] = "application/json"
+                    connection.request("POST" if body is not None else "GET", path,
+                                       body=None if body is None else json.dumps(body).encode(), headers=headers)
+                    response = connection.getresponse()
+                    status, payload = response.status, response.read()
+                    connection.close()
+                    return status, json.loads(payload)
+                self.assertEqual(call("/api/labels")[1]["labels"], {})
+                saved = call("/api/labels/save", {"labels": {"t": {"label": "Sıcaklık", "unit": "°C"}}})
+                self.assertEqual(saved, (200, {"labels": {"t": {"label": "Sıcaklık", "unit": "°C"}}, "limit": MAX_LABELS, "rejected_on_load": False}))
+                self.assertEqual(call("/api/labels/save", {"labels": {}})[0], 422)
+                self.assertEqual(call("/api/labels/save", [1])[0], 422)
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join()

@@ -1704,7 +1704,16 @@ const STRINGS={
 'sa.alert.on':['Notifications are on in this browser.','Bu tarayıcıda bildirimler açık.'],
 'sa.alert.denied':['The browser did not allow notifications; you can allow them in its site settings.','Tarayıcı bildirime izin vermedi; izni tarayıcının site ayarlarından verebilirsiniz.'],
 'sa.alert.unsupported':['This browser cannot show notifications.','Bu tarayıcı bildirim gösteremiyor.'],
-'sa.alert.title':['{file}: {n} inconsistencies','{file}: {n} tutarsızlık'],'sa.alert.title.one':['{file}: {n} inconsistency','{file}: {n} tutarsızlık']
+'sa.alert.title':['{file}: {n} inconsistencies','{file}: {n} tutarsızlık'],
+'sn.title':['Sensor names and units','Sensör adları ve birimleri'],
+'sn.none':['Give the columns plain names, once','Sütunlara bir kez anlaşılır ad verin'],
+'sn.count':['{n} of {total} columns named','{total} sütundan {n} tanesinin adı var'],
+'sn.x':['The names are used wherever a column appears: findings, charts, history, comparison and reports. They change only what is shown; the files, checks, saved analyses and CSV keep the column names.','Adlar, sütunun göründüğü her yerde kullanılır: bulgular, grafikler, geçmiş, karşılaştırma ve raporlar. Yalnızca görünümü değiştirir; dosyalar, kontroller, kayıtlı analizler ve CSV sütun adlarını korur.'],
+'sn.column':['Column in the file','Dosyadaki sütun'],'sn.label':['Plain name','Anlaşılır ad'],'sn.unit':['Unit','Birim'],
+'sn.label.ph':['e.g. Line 1 temperature','ör. Hat 1 sıcaklığı'],'sn.unit.ph':['e.g. °C','ör. °C'],
+'sn.label.for':['Plain name for {column}','{column} için anlaşılır ad'],'sn.unit.for':['Unit for {column}','{column} için birim'],
+'sn.save':['Save names','Adları kaydet'],
+'sn.saved':['Saved. The names are now used on every page.','Kaydedildi. Adlar artık her sayfada kullanılıyor.'],'sa.alert.title.one':['{file}: {n} inconsistency','{file}: {n} tutarsızlık']
 };
 function tt(key,fallback){return STRINGS[key]?t(key):fallback;}
 function t(key,params){
