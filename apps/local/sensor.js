@@ -199,8 +199,16 @@ function saSteps({busy=false,result=null,ai=null}={}){
  return SA_STEPS.map((key,i)=>({key,state:i<at?'done':i===at?'active':'todo'}));
 }
 
+// What to tell the person about a file the folder watcher analysed: nothing for a consistent file, otherwise the file,
+// the number of findings and the first finding's headline (a key and parameters; the page words it).
+function saAlert(r){
+ if(!r||r.summary?.state!=='inconsistent')return null;
+ const first=r.model.findings[0];
+ return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
+}
+
 if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
- saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns};
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
@@ -355,11 +363,43 @@ async function saWatchTick(){
   saWatchRecent=[entry,...saWatchRecent].slice(0,SA_WATCH_RECENT);
   await saAnalyse(refs,file,'');
   entry.result=saResult;entry.error=saResult?'':saError||'sa.watch.failed';
+  saWatchAlert(saResult);
  }catch(error){
   if(error.status!==404){entry.error=error.message;saWatchRecent=[entry,...saWatchRecent.filter(e=>e!==entry)].slice(0,SA_WATCH_RECENT);}
  }
  saWatchTaking=false;saWatchPaint();
 }
+// ---------- alerts for watched files ----------
+// Opt-in desktop notifications (a preference kept in this browser, like the language) and, while the tab is in the
+// background, a count in its title. Only files the watcher analysed raise them; nothing leaves this computer.
+const SA_NOTIFY_KEY='aegis-watch-notify';
+let saNotifyMessage='';
+function saNotifyOn(){
+ try{return localStorage.getItem(SA_NOTIFY_KEY)==='1'&&'Notification' in window&&Notification.permission==='granted';}catch{return false;}
+}
+async function saNotifyToggle(on){
+ saNotifyMessage='';
+ if(!on)localStorage.removeItem(SA_NOTIFY_KEY);
+ else if(!('Notification' in window))saNotifyMessage=t('sa.alert.unsupported');
+ else{
+  const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+  if(permission==='granted'){localStorage.setItem(SA_NOTIFY_KEY,'1');saNotifyMessage=t('sa.alert.on');}
+  else saNotifyMessage=t('sa.alert.denied');
+ }
+ saWatchPaint(true);
+ document.getElementById('sa-notify')?.focus();
+}
+const saTitleBase=()=>document.title.replace(/^\([^)]*\) /,'');
+function saWatchAlert(r){
+ const alert=saAlert(r);
+ if(!alert)return;
+ if(document.hidden){pageBadge++;document.title=`(${N(pageBadge)}) ${saTitleBase()}`;}
+ if(!saNotifyOn())return;
+ const first=r.model.findings[0];
+ const note=new Notification(t('sa.alert.title',{file:alert.file,n:N(alert.n)}),{body:first?saHeadlineText(first.finding,first.observation):'',tag:'aegisflow-watch'});
+ note.onclick=()=>{window.focus();if(saResult===r)navigate('/analyze');else if(r.savedId)saOpenSaved(r.savedId);note.close();};
+}
+if(typeof document!=='undefined')document.addEventListener('visibilitychange',()=>{if(!document.hidden&&pageBadge){pageBadge=0;document.title=saTitleBase();}});
 function saWatchStartTimer(){if(!saWatchTimer){saWatchTimer=setInterval(saWatchTick,SA_WATCH_MS);saWatchTick();}}
 async function saWatchStart(folder,set){
  saWatchBusy=true;saWatchMessage='';saWatchPaint(true);
@@ -408,6 +448,10 @@ function saWatchPanel(){
   body.push(h('p',{class:'hint',text:w.problem?t('sa.watch.problem.'+w.problem):
    w.pending.length?t('sa.watch.queue',{n:N(w.pending.length)}):w.settling?t('sa.watch.settling'):t('sa.watch.waiting')}));
   body.push(saWatchRecentList());
+  body.push(h('label',{class:'sa-watch-notify',for:'sa-notify'},
+   h('input',{type:'checkbox',id:'sa-notify',checked:saNotifyOn()||null,onchange:e=>saNotifyToggle(e.target.checked)}),
+   h('span',{},h('span',{text:t('sa.alert.toggle')}),h('small',{text:t('sa.alert.x')}))));
+  if(saNotifyMessage)body.push(h('p',{class:'hint',role:'status',text:saNotifyMessage}));
   body.push(h('div',{class:'sa-watch-actions'},h('button',{type:'button',class:'secondary',disabled:saWatchBusy,onclick:saWatchStop},t('sa.watch.stop'))));
  }else if(!sets.length){
   body.push(h('p',{class:'hint',text:t('sa.watch.x')}),h('p',{class:'hint',text:t('sa.watch.needref')}));

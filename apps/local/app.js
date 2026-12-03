@@ -355,12 +355,14 @@ function renderAgents(){
 }
 
 // ---------- router / lifecycle ----------
+// Results that arrived while this tab was in the background (folder watching), shown as a count in the tab title.
+let pageBadge=0;
 function render(){
  const screen=PAGES[route]||'overview',run=currentRun();
  document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.dataset.screen!==screen;});
  document.body.dataset.screen=screen;
  $('page-eyebrow').textContent=t(`page.${screen}.eyebrow`);$('page-title').textContent=t(`page.${screen}.title`);
- document.title=`${t(`page.${screen}.title`)} · AegisFlow`;
+ document.title=`${pageBadge?`(${N(pageBadge)}) `:''}${t(`page.${screen}.title`)} · AegisFlow`;
  if(screen!=='overview')ccStop();
  if(screen!=='incident')incStop();
  if(screen!=='report')repLeave();

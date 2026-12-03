@@ -1698,7 +1698,13 @@ const STRINGS={
 'sa.watch.problem.folder_unreadable':['The folder cannot be read right now (moved, renamed or disconnected).','Klasör şu anda okunamıyor (taşınmış, adı değişmiş ya da bağlantısı kopmuş olabilir).'],
 'sa.watch.working':['Analysing…','Analiz ediliyor…'],
 'sa.watch.open':['Open','Aç'],
-'sa.watch.failed':['Could not be analysed','Analiz edilemedi']
+'sa.watch.failed':['Could not be analysed','Analiz edilemedi'],
+'sa.alert.toggle':['Show a desktop notification when a watched file is inconsistent','İzlenen bir dosyada tutarsızlık bulununca masaüstü bildirimi göster'],
+'sa.alert.x':['While this tab is in the background, its title also counts the inconsistent files that arrived.','Bu sekme arka plandayken, gelen tutarsız dosyaların sayısı sekme başlığında da görünür.'],
+'sa.alert.on':['Notifications are on in this browser.','Bu tarayıcıda bildirimler açık.'],
+'sa.alert.denied':['The browser did not allow notifications; you can allow them in its site settings.','Tarayıcı bildirime izin vermedi; izni tarayıcının site ayarlarından verebilirsiniz.'],
+'sa.alert.unsupported':['This browser cannot show notifications.','Bu tarayıcı bildirim gösteremiyor.'],
+'sa.alert.title':['{file}: {n} inconsistencies','{file}: {n} tutarsızlık'],'sa.alert.title.one':['{file}: {n} inconsistency','{file}: {n} tutarsızlık']
 };
 function tt(key,fallback){return STRINGS[key]?t(key):fallback;}
 function t(key,params){
