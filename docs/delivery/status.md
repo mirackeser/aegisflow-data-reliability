@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 76, comparing two saved analyses, after increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 75 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 77, a period summary and a printable history report, after increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 76 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -607,3 +607,27 @@ Tests: `svCompare` in `test_saved.cjs` covers the order, new/gone/kept findings,
 zero mean, the sentences and the reference warning. Checked in the browser: inconsistent → consistent with the same
 reference, a comparison across different references, replacing a pick, focus moving to the panel, and the 375 px
 layout.
+
+## Increment 77 — a period summary and a printable history report
+
+The history can now be read, and handed on, for a period. As in increment 76, everything is computed in the page from
+what was already saved.
+
+- **Period.** "Today", "Last 7 days", "Last 30 days" or "All" at the top of `/saved`. The choice applies to the
+  list, the sensor trend, the CSV download (its file name names the period) and the report. Comparing two analyses
+  keeps working across periods.
+- **Summary of the period,** in three plain sentences: how many analyses of how many different files, and how many
+  found an inconsistency; the sensors marked changed most often (at most five); and how the latest one ended. A thin
+  bar shows the share of inconsistent analyses. It is hidden from screen readers, because the first sentence says the
+  same.
+- **Report.** "Save report as PDF" prints the history with a report header: title, the period with its first and
+  last analysis, the time it was generated and the reminder that findings are fixed-rule differences, not causes.
+  The summary, an open comparison, the trend and the list follow, in a light print theme. Buttons, period choices and
+  the comparison toggles are left out, and the folded sensor list of a comparison is printed open.
+- English texts with a count of one now use the singular, for these and the earlier comparison and folder-watching
+  sentences.
+
+Tests: `svPeriod` and `svSummary` in `test_saved.cjs` (the calendar day, 7 and 30 days, all; the counts, the sensors,
+the latest one and the empty period). Checked in the browser: the four periods with keyboard focus kept on the chosen
+one, an empty period (the actions disappear), and the print layout with a comparison open. The print rules were
+applied on screen for this check; a real print dialog was not opened.
