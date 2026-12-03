@@ -192,4 +192,8 @@ assert.equal(S.saSensorName({TT1:{label:'',unit:'bar'}},'TT1'),'TT1 (bar)');
 assert.equal(S.saSensorName({TT1:{label:'Debi',unit:''}},'TT1'),'Debi');
 assert.equal(S.saSensorName({},'x'),'x');assert.equal(S.saSensorName(null,'x'),'x');
 assert.equal(S.saSensorName({},'constructor'),'constructor');
+// How far a batch of new files is.
+assert.deepEqual(S.saBatchCount([{state:'done',result:{summary:{state:'inconsistent'}}},{state:'done',result:null},{state:'done',result:{summary:{state:'consistent'}}},{state:'running'},{state:'waiting'}]),
+ {total:5,done:3,bad:1,failed:1});
+assert.equal(S.SA_MAX_BATCH,20);
 console.log('sensor analysis core verified.');

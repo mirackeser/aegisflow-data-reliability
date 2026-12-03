@@ -1082,6 +1082,8 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 .sa-watch-notify{display:flex;align-items:flex-start;gap:10px;margin-top:12px;cursor:pointer;min-height:44px}
 .sa-watch-notify input{width:20px;height:20px;margin-top:2px;accent-color:var(--teal);flex:none}
 .sa-watch-notify>span{display:grid;gap:2px}.sa-watch-notify small{color:var(--muted)}
+.sa-batch .panel-heading{flex-wrap:wrap}
+.sa-batch-list li.running{border-left-color:var(--teal)}.sa-batch-shown{color:var(--teal);font-size:.86rem}
 .sn-cell{display:grid;gap:1px}.sn-cell code{font-size:.74rem;color:var(--muted);background:none;padding:0}
 .sn-panel>summary{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;cursor:pointer;min-height:44px;list-style:none}
 .sn-panel>summary::-webkit-details-marker{display:none}
