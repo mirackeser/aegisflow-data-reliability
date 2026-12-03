@@ -41,10 +41,35 @@ function svCsv(analyses){
  return [head,...rows].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
 }
 
-if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv};
+// Two analyses side by side, older first. ``itemsA``/``itemsB`` are their findings as {key,...} (key: where the finding
+// came from, which check and which column), so a finding is "new", "gone" or "kept" by that key. Sensors: every column
+// with a mean in either analysis; the ones whose state changed come first, then the largest relative move.
+const SV_SIGNIFICANT=0.05;
+function svCompare(a,b,itemsA=[],itemsB=[]){
+ const [older,newer,before,after]=a.saved_at<=b.saved_at?[a,b,itemsA,itemsB]:[b,a,itemsB,itemsA];
+ const keysBefore=new Set(before.map(i=>i.key)),keysAfter=new Set(after.map(i=>i.key));
+ const added=after.filter(i=>!keysBefore.has(i.key)),removed=before.filter(i=>!keysAfter.has(i.key)),kept=after.filter(i=>keysBefore.has(i.key));
+ const col=(x,name)=>x.summary.columns.find(c=>c.name===name&&c.mean!==null)||null;
+ const names=[...new Set([...older.summary.columns,...newer.summary.columns].filter(c=>c.mean!==null).map(c=>c.name))];
+ const sensors=names.map(name=>{
+  const p=col(older,name),q=col(newer,name);
+  const delta=p&&q?q.mean-p.mean:null,ratio=p&&q&&p.mean!==0?delta/Math.abs(p.mean):null;
+  const stateChanged=!p||!q||p.status!==q.status;
+  return {name,before:p,after:q,delta,ratio,stateChanged,notable:stateChanged||(ratio!==null&&Math.abs(ratio)>=SV_SIGNIFICANT)||(ratio===null&&delta!==null&&delta!==0)};
+ }).sort((x,y)=>(y.stateChanged-x.stateChanged)||(Math.abs(y.ratio??0)-Math.abs(x.ratio??0))||x.name.localeCompare(y.name));
+ const sentences=[];
+ if(added.length)sentences.push({key:'sv.cmp.added',n:added.length});
+ if(removed.length)sentences.push({key:'sv.cmp.removed',n:removed.length});
+ if(kept.length)sentences.push({key:'sv.cmp.kept',n:kept.length});
+ if(!sentences.length)sentences.push({key:'sv.cmp.clean',n:0});
+ const sameRefs=older.references.length===newer.references.length&&older.references.every((r,i)=>r===newer.references[i]);
+ return {older,newer,added,removed,kept,sensors,sentences,sameRefs};
+}
+
+if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare};
 
 // ---------- browser ----------
-let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null;
+let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={};
 async function svLoad(){
  if(svLoading||!connected)return;
  svLoading=true;svFailed=false;
@@ -66,7 +91,80 @@ function svItem(a){
     changed.length>6?h('span',{text:t('sv.more',{n:N(changed.length-6)})}):null):null),
   h('div',{class:'sv-actions'},
    h('button',{type:'button',class:'primary',onclick:()=>saOpenSaved(a.id)},t('sv.open')),
-   h('button',{type:'button',class:'secondary',disabled:svRemoving===a.id,onclick:()=>svRemove(a)},t('sv.remove'))));
+   h('button',{type:'button',class:'secondary sv-pick-button'+(svPicked.includes(a.id)?' on':''),'aria-pressed':svPicked.includes(a.id)?'true':'false',
+    onclick:()=>svTogglePick(a.id)},t('sv.compare')),
+   h('button',{type:'button',class:'text-button',disabled:svRemoving===a.id,onclick:()=>svRemove(a)},t('sv.remove'))));
+}
+// ---------- comparing two analyses ----------
+// Picking a third analysis replaces the first one picked. The two saved views are fetched once, for their findings.
+function svTogglePick(id){
+ svPicked=svPicked.includes(id)?svPicked.filter(x=>x!==id):[...svPicked,id].slice(-2);
+ if(svPicked.length===2)svFetchDetails(true);  // starts before the paint, so the panel does not start its own
+ render();
+ if(svPicked.length===2)document.getElementById('sv-compare-title')?.focus();
+}
+let svFetching=false;
+async function svFetchDetails(focus=false){
+ const missing=svPicked.filter(id=>!svDetails[id]);
+ if(!missing.length||svFetching)return;
+ svFetching=true;
+ await Promise.all(missing.map(async id=>{try{svDetails[id]=await request('/api/analyses/'+encodeURIComponent(id));}catch{svDetails[id]={failed:true};}}));
+ svFetching=false;
+ if(document.body.dataset.screen!=='saved')return;
+ render();
+ if(focus)document.getElementById('sv-compare-title')?.focus();
+}
+// The findings of a saved analysis as {key, text}: the same plain sentence the analysis page shows.
+function svFindingItems(detail){
+ if(!detail?.view)return [];
+ return saModel(detail.view.comparison,detail.view.record).findings.map(f=>({key:[f.observation.source,f.observation.check,f.observation.column??''].join('|'),
+  text:saHeadlineText(f.finding,f.observation)}));
+}
+function svSide(a,label){
+ const tone=SV_TONE[a.summary.state];
+ return h('div',{class:'sv-side '+a.summary.state},
+  h('p',{class:'sv-side-label',text:label}),
+  h('p',{class:'sv-when',text:when(a.saved_at)}),
+  h('p',{class:'sv-side-state'},h('span',{class:'sa-mark small '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),h('strong',{text:t('sv.state.'+a.summary.state,{n:N(a.summary.findings)})})),
+  h('p',{class:'sv-files',text:t('sa.chosen',{ref:a.references.join(', '),file:a.file})}));
+}
+function svMove(s){
+ if(!s.before)return t('sv.cmp.only_after',{v:blNum(s.after.mean)});
+ if(!s.after)return t('sv.cmp.only_before',{v:blNum(s.before.mean)});
+ const pct=s.ratio===null?'':' ('+(s.ratio>0?'+':'')+Math.round(s.ratio*100).toLocaleString(locale())+'%)';
+ return blNum(s.before.mean)+' → '+blNum(s.after.mean)+pct;
+}
+function svSensorRow(s){
+ const status=s.stateChanged&&s.before&&s.after?t('sv.cmp.state',{a:t('sv.status.'+s.before.status),b:t('sv.status.'+s.after.status)}):null;
+ return h('li',{class:'sv-cmp-sensor'+(s.after?.status==='changed'?' changed':'')},
+  h('code',{text:s.name}),h('span',{class:'sv-cmp-move',text:svMove(s)}),status?h('span',{class:'sv-cmp-status',text:status}):null);
+}
+function svFindingGroup(cls,key,items){
+ if(!items.length)return null;
+ return h('div',{class:'sv-cmp-group '+cls},h('h3',{text:t(key,{n:N(items.length)})}),h('ul',{},items.map(i=>h('li',{text:i.text}))));
+}
+function svComparePanel(){
+ if(svPicked.length<2)return svPicked.length?h('p',{class:'sv-pick-hint',role:'status',text:t('sv.cmp.pick_one_more')}):null;
+ const [a,b]=svPicked.map(id=>svList.find(x=>x.id===id));
+ if(!a||!b){svPicked=svPicked.filter(id=>svList.some(x=>x.id===id));return null;}
+ const loaded=svPicked.every(id=>svDetails[id]),failed=svPicked.some(id=>svDetails[id]?.failed);
+ if(!loaded)svFetchDetails();
+ const c=svCompare(a,b,svFindingItems(svDetails[a.id]),svFindingItems(svDetails[b.id]));
+ const notable=c.sensors.filter(s=>s.notable),quiet=c.sensors.filter(s=>!s.notable);
+ return h('section',{class:'panel sv-compare','aria-labelledby':'sv-compare-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sv-compare-title',tabindex:'-1',text:t('sv.cmp.title')}),
+   h('button',{type:'button',class:'text-button',onclick:()=>{svPicked=[];render();}},t('sv.cmp.close'))),
+  h('div',{class:'sv-sides'},svSide(c.older,t('sv.cmp.before')),h('span',{class:'sv-cmp-arrow','aria-hidden':'true',text:'→'}),svSide(c.newer,t('sv.cmp.after'))),
+  !loaded?h('p',{class:'hint',text:t('evidence.loading.t')}):failed?h('p',{class:'hint bad',text:t('sv.cmp.failed')}):
+   h('p',{class:'sv-sentence',text:c.sentences.map(s=>t(s.key,{n:N(s.n)})).join(' ')}),
+  c.sameRefs?null:h('p',{class:'hint warn-text'},saIcon('warn'),h('span',{text:t('sv.cmp.refs')})),
+  loaded&&!failed?h('div',{class:'sv-cmp-groups'},svFindingGroup('added','sv.cmp.g.added',c.added),svFindingGroup('removed','sv.cmp.g.removed',c.removed),
+   svFindingGroup('kept','sv.cmp.g.kept',c.kept)):null,
+  c.sensors.length?h('div',{class:'sv-cmp-sensors'},
+   h('h3',{text:t('sv.cmp.sensors')}),
+   notable.length?h('ul',{},notable.map(svSensorRow)):h('p',{class:'hint',text:t('sv.cmp.sensors.same')}),
+   quiet.length?h('details',{},h('summary',{text:t('sv.cmp.sensors.quiet',{n:N(quiet.length)})}),h('ul',{},quiet.map(svSensorRow))):null,
+   h('p',{class:'hint',text:t('sv.cmp.sensors.x')})):null);
 }
 // A file download built in the page: nothing is sent anywhere.
 function svDownload(){
@@ -132,6 +230,7 @@ function renderSaved(){
  if(!svList.length){root.replaceChildren(h('section',{class:'panel'},empty('sv.empty.t','sv.empty.x',link('/analyze',t('sv.new'),'primary route'))));return;}
  const oldestFirst=[...svList].reverse();
  root.replaceChildren(...[
+  svComparePanel(),
   svTrendPanel(oldestFirst),
   h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
    h('div',{class:'panel-heading'},h('h2',{id:'sv-list-title',text:t('sv.list.title')}),h('small',{text:t('sv.list.keep')})),
