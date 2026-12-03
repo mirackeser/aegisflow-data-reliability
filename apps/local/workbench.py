@@ -328,15 +328,27 @@ def make_server(workbench, token, port=0, catalog=None):
             self.end_headers()
             self.wfile.write(body)
 
+        def local_host(self):
+            """Only this computer's own address (127.0.0.1 or localhost on this port): blocks DNS rebinding."""
+            return self.headers.get('Host') in (f'127.0.0.1:{self.server.server_port}',
+                                                f'localhost:{self.server.server_port}')
+
         def authorized(self):
-            return (self.headers.get('Host') == f'127.0.0.1:{self.server.server_port}'
+            own = 'http://' + str(self.headers.get('Host'))
+            return (self.local_host()
                 and hmac.compare_digest(self.headers.get('Authorization', '').encode(), ('Bearer ' + token).encode())
-                and self.headers.get('Origin', f'http://127.0.0.1:{self.server.server_port}')
-                    == f'http://127.0.0.1:{self.server.server_port}')
+                and self.headers.get('Origin', own) == own)
 
         def do_GET(self):
-            if self.headers.get('Host') != f'127.0.0.1:{self.server.server_port}':
+            if not self.local_host():
                 self.respond(403, b'{}'); return
+            if self.path == '/api/session':
+                # The page on this computer takes its session by itself: there is no key to paste. Another site cannot
+                # read this answer (no CORS header; the Host check blocks DNS rebinding) and a cross-site request is
+                # refused. Changing requests still carry the session in a header, which a form on another site cannot.
+                if self.headers.get('Sec-Fetch-Site', 'same-origin') not in ('same-origin', 'none'):
+                    self.respond(403, b'{}'); return
+                self.respond(200, json.dumps({'token': token}).encode()); return
             pages = ('/', '/analyze', '/saved', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
             assets = {**{page: ('index.html', 'text/html; charset=utf-8') for page in pages},
                       '/app.js': ('app.js', 'text/javascript'), '/i18n.js': ('i18n.js', 'text/javascript'),
@@ -845,12 +857,11 @@ if __name__ == '__main__':
     token = secrets.token_urlsafe(32)
     write_private(Path(args.state_dir) / 'access-token', token)
     server = make_server(workbench, token, args.port, SourceCatalog(args.source_dir) if args.source_dir else None)
-    print(f'Local workbench: http://127.0.0.1:{server.server_port}; access token is in the private state directory.', flush=True)
-    if args.open:  # the link is handed to the browser only, never printed, so it does not end up in terminal logs
+    address = f'http://127.0.0.1:{server.server_port}/analyze'
+    print(f'Local workbench: {address} (no key needed on this computer)', flush=True)
+    if args.open:
         import webbrowser
-        webbrowser.open(start_link(server.server_port, token))
-        print('Opened the signed-in page in your browser.', flush=True)
-    else:
-        print('Tip: start with --open to sign in with one click.', flush=True)
+        webbrowser.open(address)
+        print('Opened the analysis page in your browser.', flush=True)
     Thread(target=quality_report, daemon=True).start()  # warm the quality summary before the page asks for it
     server.serve_forever()

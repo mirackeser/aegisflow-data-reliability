@@ -741,3 +741,8 @@ so A21 reports no related pairs there.
 
 Tests: every duty, end-to-end sensor runs, missing inputs, a failed duty recovered before the closing check, routing
 and planning in `test_sensor_team.py`; team and reference files in `test_agent_runs.py`. Branch coverage stays 100%.
+
+**No access key.** The page on this computer now takes its session by itself (`GET /api/session`), so nobody types or
+pastes a key; `localhost` works as well as `127.0.0.1`. Another site cannot read the session (no CORS header,
+`Sec-Fetch-Site` refused when cross-site, Host check against DNS rebinding), and state and changes still need the
+session header. Tests in `test_workbench.py`; checked in the browser on a plain `http://localhost:8765` address.

@@ -401,8 +401,18 @@ addEventListener('DOMContentLoaded',()=>{
  $('connect').addEventListener('click',connect);
  $('token').addEventListener('keydown',e=>{if(e.key==='Enter')connect();});
  setNotice('');navigate(location.pathname,false);
- startLink();
+ if(location.hash.startsWith('#access='))startLink();else autoConnect();
 });
+// The page on this computer takes its session by itself (GET /api/session): there is no key to type. Only when that
+// fails (an older workbench) does the manual box open.
+async function autoConnect(){
+ try{
+  const response=await fetch('/api/session',{cache:'no-store'});
+  const body=response.ok?await response.json():null;
+  if(!body||typeof body.token!=='string')throw new Error('no session');
+  $('token').value=body.token;await connect();
+ }catch{$('access').hidden=false;$('session-toggle').setAttribute('aria-expanded','true');}
+}
 // One-click start (workbench.py --open): the token arrives in the URL fragment, which is never sent to the server. It is
 // read once, kept only in this page's memory, and removed from the address bar and the history entry straight away.
 function startLink(){

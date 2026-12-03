@@ -15,8 +15,8 @@ report.
 
 ### The analysis page
 
-Start the [local workbench](apps/local/README.md) with `--open`: the signed-in page opens by itself on
-**Analysis** (`/analyze`), with no token to paste. Choose one to five reference files and the new file, or up to 20 new files at once (CSV or Excel
+Start the [local workbench](apps/local/README.md) with `--open`: the page opens by itself on
+**Analysis** (`/analyze`), with no key to type. Choose one to five reference files and the new file, or up to 20 new files at once (CSV or Excel
 `.xlsx`; semicolons, decimal commas and Windows Turkish text are read too), or click one of five synthetic examples
 (unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
 
