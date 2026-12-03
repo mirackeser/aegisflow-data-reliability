@@ -1135,3 +1135,63 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
  body[data-screen=saved] .sa-axis{fill:#333}body[data-screen=saved] .sa-grid{stroke:#ddd}
 }
 .af-count{margin:-6px 0 14px;font-size:.9rem;color:var(--muted)}.af-count strong{color:var(--teal)}
+/* simple screens: no side panel and no page guide on the main pages */
+body[data-screen=analyze] .sidebar,body[data-screen=office] .sidebar,body[data-screen=saved] .sidebar{display:none}
+body[data-screen=analyze] main,body[data-screen=office] main,body[data-screen=saved] main{margin:0 auto}
+body[data-screen=analyze] .page-brief,body[data-screen=office] .page-brief,body[data-screen=saved] .page-brief{display:none}
+/* agent office */
+.of-view{display:grid;gap:14px}
+.of-stats{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:.88rem;color:var(--muted)}
+.of-status{color:var(--text);font-weight:600;margin-right:auto}
+.of-status.running::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--teal);margin-right:8px;animation:of-pulse 1.2s ease-in-out infinite}
+.of-count{display:inline-flex;align-items:center;gap:6px}.of-count b{color:var(--text)}
+.of-count i{width:9px;height:9px;border-radius:50%;background:#5b6b82}
+.of-count.working i{background:var(--teal)}.of-count.done i{background:var(--ok)}.of-count.waiting i{background:#8a97ab}.of-count.failed i{background:var(--bad)}
+.of-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px;align-items:start}
+.of-stage{display:grid;gap:12px;min-width:0}
+.of-scene{width:100%;height:auto;display:block;background:radial-gradient(70% 60% at 50% 45%,#16263d 0,#0b1524 70%);border:1px solid var(--line);border-radius:var(--radius)}
+.of-floor{fill:#d8bd93}.of-slab{fill:#9c8060}.of-slab.side{fill:#866b4f}
+.of-outer{fill:#e9eef4}.of-outer.left{fill:#d6dde6}.of-window{fill:#a9c7e2;opacity:.85}
+.of-room{fill:#e3c9a0;transition:fill .4s}.of-room.active{fill:#eed6ae}
+.of-glass{fill:rgba(200,225,245,.28);stroke:rgba(255,255,255,.75);stroke-width:.8}.of-glass.back{fill:rgba(200,225,245,.18)}
+.of-room-label rect{fill:#18273d}.of-room-label text{fill:#e8eef8;font:700 8.4px system-ui,sans-serif;letter-spacing:.06em}
+.of-plant{fill:#4f9a6a}
+.of-desk{cursor:pointer;outline:none}
+.of-head{fill:#f2d2b3}
+.of-screen{fill:#2a3a52}.of-desk.working .of-screen{fill:#35f0d8;animation:of-blink 1.1s ease-in-out infinite}.of-desk.done .of-screen{fill:#7fe9bf}
+.of-glow{fill:transparent}.of-desk.working .of-glow{fill:rgba(53,240,216,.28);animation:of-pulse 1.4s ease-in-out infinite}
+.of-desk.selected .of-glow,.of-desk:focus-visible .of-glow{fill:rgba(255,255,255,.35);stroke:#fff;stroke-width:1}
+.of-desk.working .of-body{animation:of-bob .9s ease-in-out infinite}
+.of-tag rect{fill:rgba(255,255,255,.95);stroke:rgba(10,20,35,.18)}.of-tag text{fill:#13202f;font:600 7.6px system-ui,sans-serif}
+.of-desk.idle .of-tag,.of-desk.waiting .of-tag{opacity:.72}.of-desk:hover .of-tag,.of-desk.selected .of-tag{opacity:1}
+@keyframes of-pulse{0%,100%{opacity:.45}50%{opacity:1}}@keyframes of-blink{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes of-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
+.of-tip{color:var(--muted);font-size:.88rem}
+.of-detail{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;display:grid;gap:8px}
+.of-detail-head{display:flex;align-items:center;gap:10px}.of-detail-head h3{margin:0;font-size:1rem}.of-detail-head button{margin-left:auto}
+.of-does{color:var(--muted);font-size:.88rem}.of-claims{margin:0;padding-left:18px;display:grid;gap:4px}
+.of-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px}
+.of-bar label{font-weight:600}.of-bar select{flex:1;min-width:180px;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:inherit}
+.of-error{flex-basis:100%;color:var(--bad);font-size:.88rem}
+.of-team{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:12px;max-height:calc(100vh - var(--head) - 120px);overflow-y:auto;position:sticky;top:calc(var(--head) + 12px)}
+.of-team-head{display:flex;align-items:baseline;justify-content:space-between;margin:2px 4px 8px}.of-team-n{color:var(--muted);font-size:.8rem}
+.of-group h3{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:12px 4px 4px}
+.of-group ul{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.of-member{width:100%;display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:center;gap:9px;background:transparent;border:0;border-radius:9px;color:var(--text);padding:6px;text-align:left;font:inherit;font-size:.84rem;cursor:pointer}
+.of-member:hover,.of-member.selected{background:var(--panel2)}
+.of-avatar{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:.72rem;font-weight:700;background:#24344c;color:#c9d6e8}
+.of-member.working .of-avatar{background:rgba(53,240,216,.2);color:var(--teal)}.of-member.done .of-avatar{background:rgba(62,230,160,.16);color:var(--ok)}.of-member.failed .of-avatar{background:rgba(255,111,127,.16);color:var(--bad)}
+.of-member-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.of-pill{font-size:.7rem;padding:2px 8px;border-radius:99px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.of-pill.working{color:var(--teal);border-color:rgba(53,240,216,.45)}.of-pill.done{color:var(--ok);border-color:rgba(62,230,160,.4)}.of-pill.failed{color:var(--bad);border-color:rgba(255,111,127,.45)}
+@media (max-width:1100px){.of-layout{grid-template-columns:1fr}.of-team{position:static;max-height:none}}
+@media (prefers-reduced-motion:reduce){.of-desk *{animation:none!important}}
+/* the analysis page, simplified: the files, the run button and the examples; explanations stay in the report */
+@media screen{
+ .sa-hero,.sa-zone-hint,.sa-files>.panel-heading small,.sa-asof small,.sa-examples>.hint,.sa-limits,#sa-watch>.hint,#sa-watch .panel-heading+.hint{display:none}
+}
+@media screen{
+ body[data-screen=analyze] .panel>.panel-heading+p.hint,body[data-screen=analyze] .panel>.panel-heading+.hint{display:none}
+ body[data-screen=analyze] .af-panel .af-flow,body[data-screen=analyze] .af-panel .af-more,body[data-screen=analyze] .af-panel .af-tip,body[data-screen=analyze] .af-panel .af-notrun,body[data-screen=analyze] .af-panel .af-count span{display:none}
+}
+.af-office{display:inline-flex;margin-top:4px}

@@ -24,6 +24,7 @@
 <script src="/agentflow.js" defer></script>
 <script src="/saved.js" defer></script>
 <script src="/sensor.js" defer></script>
+<script src="/office.js" defer></script>
 <script src="/app.js" defer></script>
 </head>
 <body>
@@ -35,11 +36,12 @@
  </a>
  <nav id="main-nav" aria-label="Main navigation">
   <a class="route nav-primary" href="/analyze" data-i18n="nav.analyze">Analysis</a>
+  <a class="route" href="/office" data-i18n="nav.office">Agent office</a>
   <a class="route" href="/saved" data-i18n="nav.saved">History</a>
-  <a class="route" href="/quality" data-i18n="nav.quality">Measured quality</a>
   <details class="nav-more">
    <summary data-i18n="nav.more">Advanced</summary>
    <div class="nav-more-list">
+    <a class="route" href="/quality"><span data-i18n="nav.quality">Measured quality</span><small data-i18n="nav.d.quality"></small></a>
     <p class="nav-group" data-i18n="nav.g.agents">Agents</p>
     <a class="route" href="/flow"><span data-i18n="nav.flow">Agent flow</span><small data-i18n="nav.d.flow"></small></a>
     <a class="route" href="/agents"><span data-i18n="nav.agents">Capability map</span><small data-i18n="nav.d.agents"></small></a>
@@ -91,6 +93,7 @@
  <div id="page-brief" class="page-brief" aria-label="Page guide"></div>
 
  <section class="screen" data-screen="analyze" aria-labelledby="page-title"><div id="screen-analyze"></div></section>
+ <section class="screen" data-screen="office" aria-labelledby="page-title"><div id="screen-office"></div></section>
  <section class="screen" data-screen="saved" aria-labelledby="page-title"><div id="screen-saved"></div></section>
  <section class="screen" data-screen="overview" aria-labelledby="page-title"><div id="screen-overview"></div></section>
  <section class="screen" data-screen="investigations" aria-labelledby="page-title"><div id="screen-investigations"></div></section>
