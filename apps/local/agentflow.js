@@ -188,6 +188,7 @@ function afPanel(run=afRun){
   selectedHere?afDetail(record,afSelected):visible.length?h('p',{class:'hint af-tip',text:t('af.tip')}):null,
   flow.notRun.length?h('details',{class:'af-notrun'},h('summary',{text:t('af.notrun',{n:N(flow.notRun.length)})}),
    h('ul',{},flow.notRun.map(n=>h('li',{},h('strong',{text:afName(n.id)}),h('span',{text:' — '+tt('af.skip.'+n.reason,t('af.skip.other'))}))))):null,
+  run?.runId?h('p',{class:'sa-noprint'},h('a',{href:'/office',class:'route primary af-office',text:t('af.office')})):null,
   run?.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(run.runId),class:'text-link',onclick:e=>ccOpenRun(e,run.runId)},t('af.open'))):null);
 }
 // Only the panel is repainted, so focus stays on the agent the person clicked.

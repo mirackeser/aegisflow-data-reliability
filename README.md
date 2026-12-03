@@ -33,6 +33,8 @@ Start the [local workbench](apps/local/README.md) with `--open`: the page opens 
   on the file); on the unit-change example all 36 agents work;
 - "Save as PDF" with the file names, the new file's SHA-256 and the reference digest.
 
+The **Agent office** (`/office`) shows the 36 agents at their desks in seven rooms, lit while they work, with the team list beside it; give the team a file from its task bar and click any agent to see what it did.
+
 Every finished analysis is saved on this computer. **History** (`/saved`) lists them (newest first, the latest 100),
 reopens any of them without the original files, shows one sensor's mean and state across analyses, and downloads
 the list as a CSV. Reference files you use often can be kept in a small **reference library** under a name and picked

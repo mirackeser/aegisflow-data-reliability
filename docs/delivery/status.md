@@ -746,3 +746,21 @@ and planning in `test_sensor_team.py`; team and reference files in `test_agent_r
 pastes a key; `localhost` works as well as `127.0.0.1`. Another site cannot read the session (no CORS header,
 `Sec-Fetch-Site` refused when cross-site, Host check against DNS rebinding), and state and changes still need the
 session header. Tests in `test_workbench.py`; checked in the browser on a plain `http://localhost:8765` address.
+
+## Increment 83 — the agent office and simpler screens
+
+- **Agent office** (`/office`, `apps/local/office.js`). An isometric office drawn in SVG: the 36 agents at their desks
+  in seven rooms (management, data intake, rules and schema, values and consistency, explanation and Judge,
+  correction, approval and audit), each coloured by its state in the latest agent run: idle, working (lit and
+  moving), done, no input or failed. A team list beside it shows the same states room by room; clicking an agent on
+  either shows what it did in plain sentences (the analysis page's claim text). A task bar gives the whole sensor
+  team a synthetic example or the last analysed file; the office follows the run live. States come only from the
+  run's activity and sealed record.
+- **Simpler screens.** The menu is Analysis, Agent office, History, with the rest under Advanced. The analysis,
+  office and history pages drop the side panel and the four-cell page guide; the analysis page drops the hero text,
+  the step list, hint lines and the limits box on screen (the printed report keeps the limits). The agent panel there
+  shows the count and a link to the office instead of the long chip list. The "connected" notice and the session
+  button disappear once connected.
+
+Tests: rooms, desks, states and counts in `test_office.cjs` (added to CI). Checked in the browser at 800 and 1440
+pixels wide: the unit-change task ran live in the office to 36 of 36; the analysis page links to the same run.
