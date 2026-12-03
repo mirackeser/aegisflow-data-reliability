@@ -199,6 +199,13 @@ function saSteps({busy=false,result=null,ai=null}={}){
  return SA_STEPS.map((key,i)=>({key,state:i<at?'done':i===at?'active':'todo'}));
 }
 
+// Several new files are checked one after another; this counts how far a batch is and how it went.
+const SA_MAX_BATCH=20;
+function saBatchCount(items){
+ const done=items.filter(i=>i.state==='done');
+ return {total:items.length,done:done.length,bad:done.filter(i=>i.result?.summary?.state==='inconsistent').length,
+  failed:done.filter(i=>!i.result).length};
+}
 // The sensor dictionary's display name: the plain label (or the column name) with the unit in brackets.
 function saSensorName(labels,name){
  const entry=labels&&Object.prototype.hasOwnProperty.call(labels,name)?labels[name]:null;
@@ -215,26 +222,26 @@ function saAlert(r){
 }
 
 if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
- saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName};
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
 // saError is a string key (or a server message shown as sent), so a language switch re-translates it.
 const SA_ACCEPT='.csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-let saRefs=[],saFile=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null,saPrinting=false;
+let saRefs=[],saFile=null,saBatch=[],saBatchRun=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null,saPrinting=false;
 
 function saFields(){
  if(saInputs)return saInputs;
  const refs=h('input',{type:'file',id:'sa-refs',class:'sa-file-input',accept:SA_ACCEPT,multiple:true});
- const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:SA_ACCEPT});
+ const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:SA_ACCEPT,multiple:true});
  const asOf=h('input',{type:'datetime-local',id:'sa-asof',step:'1'});
  refs.onchange=()=>{saRefs=[...refs.files];saRefSet=null;saChanged();};
- file.onchange=()=>{saFile=file.files[0]||null;saChanged();};
+ file.onchange=()=>{const all=[...file.files];saFile=all[0]||null;saBatch=all.slice(1,SA_MAX_BATCH);saChanged();};
  asOf.onchange=()=>{saAsOf=asOf.value;saChanged();};
  saInputs={refs,file,asOf};return saInputs;
 }
 // New inputs make any shown result (and any pending answer) stale.
-function saChanged(){saSeq++;saBusy=false;saError='';saResult=null;saAi=null;afRun=null;afSelected=null;render();}
+function saChanged(){saBatchRun=null;saSeq++;saBusy=false;saError='';saResult=null;saAi=null;afRun=null;afSelected=null;render();}
 // Any table file becomes the engine's CSV on the server (Excel's first sheet, semicolons, decimal commas, Windows
 // Turkish text); the converted file keeps the original name for display. ``note`` says what was converted.
 async function saNormalize(file){
@@ -342,6 +349,54 @@ function saLibraryRow(){
    h('button',{type:'button',class:'secondary',onclick:()=>{saLibNaming=false;render();}},t('sa.lib.cancel'))):null,
   saLibMessage?h('p',{class:'hint',role:'status',text:saLibMessage}):null);
 }
+// ---------- several files ----------
+// Each new file is analysed against the same references, one after another, and saved like any other analysis. The
+// next file waits until the agents and the model comment of the previous one have answered. Changing the inputs ends
+// the batch.
+const saBatchActive=()=>!!saBatchRun&&saBatchRun.items.some(i=>i.state!=='done');
+async function saRunAll(){
+ if(!saBatch.length)return saAnalyse(saRefs,saFile,saAsOf);
+ if(saBusy||saBatchActive()||!requireSession())return;
+ const files=[saFile,...saBatch],refs=saRefs,asOf=saAsOf;
+ const problem=files.map(f=>saProblem(refs,f)).find(Boolean);
+ if(problem){saError=problem;render();document.getElementById('sa-error')?.focus();return;}
+ const run={items:files.map(f=>({name:f.name,state:'waiting',result:null,error:''}))};
+ saBatchRun=run;render();
+ document.getElementById('sa-batch-title')?.focus();
+ for(let i=0;i<files.length;i++){
+  while(saBusy||saAsking)await saSleep(400);
+  if(saBatchRun!==run)return;
+  const item=run.items[i];
+  item.state='running';
+  await saAnalyse(refs,files[i],asOf);
+  if(saBatchRun!==run)return;
+  item.state='done';item.result=saResult;item.error=saResult?'':saError||'sa.watch.failed';
+  saBatchPaint();
+ }
+ while(saAsking)await saSleep(400);
+ if(saBatchRun===run)saBatchPaint();
+}
+function saBatchPaint(){
+ const old=document.getElementById('sa-batch');
+ if(old)old.replaceWith(saBatchPanel());
+}
+function saBatchPanel(){
+ const run=saBatchRun;
+ if(!run)return null;
+ const c=saBatchCount(run.items),finished=c.done===c.total;
+ return h('section',{class:'panel sa-batch sa-noprint',id:'sa-batch','aria-labelledby':'sa-batch-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-batch-title',tabindex:'-1',text:t('sa.batch.title')}),
+   h('span',{class:'hint',role:'status',text:finished?t(c.bad?'sa.batch.done':'sa.batch.done_clean',{total:N(c.total),bad:N(c.bad)}):t('sa.batch.progress',{done:N(c.done),total:N(c.total)})})),
+  h('ol',{class:'sa-watch-recent sa-batch-list'},run.items.map(i=>{
+   const state=i.result?.summary?.state;
+   return h('li',{class:state==='inconsistent'||i.error?'bad':state?'ok':i.state==='running'?'running':''},
+    h('span',{class:'sa-watch-file',text:i.name}),
+    h('span',{class:'sa-watch-state',text:i.error?tt(i.error,i.error):state?t('sv.state.'+state,{n:N(i.result.summary.findings)}):t(i.state==='running'?'sa.watch.working':'sa.batch.waiting')}),
+    i.result&&(i.result===saResult||(i.result.savedId&&i.result.savedId===saResult?.savedId))?h('span',{class:'sa-batch-shown',text:t('sa.batch.shown')}):
+     i.result?.savedId?h('button',{type:'button',class:'text-button',onclick:()=>saOpenSaved(i.result.savedId)},t('sa.watch.open')):null);
+  })),
+  h('p',{class:'hint',text:t('sa.batch.x')}));
+}
 // ---------- sensor dictionary ----------
 // A plain name and unit per column, kept by the workbench (labels.json) and shown wherever the column appears. It
 // changes only the display: the files, the checks, the saved analyses and the CSV keep the column names.
@@ -393,7 +448,7 @@ let saWatch=null,saWatchOpen=false,saWatchBusy=false,saWatchMessage='',saWatchRe
 const saB64File=(b64,name)=>new File([Uint8Array.from(atob(b64),c=>c.charCodeAt(0))],name,{type:'text/csv'});
 function saWatchIdle(){
  const choosing=!saResult&&!saError&&(saFile||(saRefs.length&&!saRefSet));
- return !saBusy&&!saAsking&&!saWatchTaking&&!choosing;
+ return !saBusy&&!saAsking&&!saWatchTaking&&!choosing&&!saBatchActive();
 }
 async function saWatchTick(){
  if(!connected||saWatchTaking)return;
@@ -408,7 +463,7 @@ async function saWatchTick(){
   const taken=await request('/api/watch/take','POST',JSON.stringify({name:next.name}),JSON_HEADERS);
   const refs=set.files.map(f=>saB64File(f.csv_b64,f.name)),file=saB64File(taken.data_b64,taken.name);
   saWatch={...saWatch,pending:saWatch.pending.filter(p=>p.name!==next.name)};
-  saChanged();saRefs=refs;saFile=file;saRefSet=saWatch.reference_set;
+  saChanged();saRefs=refs;saFile=file;saBatch=[];saRefSet=saWatch.reference_set;
   saWatchRecent=[entry,...saWatchRecent].slice(0,SA_WATCH_RECENT);
   await saAnalyse(refs,file,'');
   entry.result=saResult;entry.error=saResult?'':saError||'sa.watch.failed';
@@ -550,7 +605,9 @@ function saSavedNote(r){
 // Reopen a saved analysis: the verdict, findings and charts come from the saved view; the files are not needed.
 async function saOpenSaved(id){
  if(!requireSession())return;
+ const batch=saBatchActive()?null:saBatchRun;  // a finished batch list stays, so its other files can be opened too
  saChanged();
+ saBatchRun=batch;
  try{
   const item=await request('/api/analyses/'+encodeURIComponent(id));
   const v=item.view;
@@ -627,7 +684,7 @@ async function saExample(example){
   const load=async name=>{const response=await fetch('/examples/'+name,{cache:'no-store'});if(!response.ok)throw new Error();
    return new File([await response.blob()],name,{type:'text/csv'});};
   const [reference,file]=await Promise.all([load('reference.csv'),load(example.file)]);
-  saRefs=[reference];saFile=file;saRefSet=null;
+  saRefs=[reference];saFile=file;saBatch=[];saRefSet=null;
   await saAnalyse([reference],file,SA_AS_OF,example.key);
  }catch{saError='sa.err.example';render();}
 }
@@ -681,7 +738,7 @@ function saHero(){
 }
 // A drop zone is the visible label of a real file input: a click, Enter or Space opens the picker, a drop sets the files.
 function saZone(kind){
- const f=saFields(),input=kind==='refs'?f.refs:f.file,files=kind==='refs'?saRefs:saFile?[saFile]:[];
+ const f=saFields(),input=kind==='refs'?f.refs:f.file,files=kind==='refs'?saRefs:saFile?[saFile,...saBatch]:[];
  const zone=h('div',{class:'sa-zone'+(files.length?' filled':''),'data-zone':kind},input,
   h('label',{for:input.id,class:'sa-zone-label'},
    h('span',{class:'sa-zone-icon'},saIcon(kind==='refs'?'ref':'file')),
@@ -696,7 +753,7 @@ function saZone(kind){
   e.preventDefault();zone.classList.remove('over');
   const dropped=[...(e.dataTransfer?.files||[])];
   if(!dropped.length||saBusy)return;
-  if(kind==='refs'){saRefs=dropped;saRefSet=null;}else saFile=dropped[0];
+  if(kind==='refs'){saRefs=dropped;saRefSet=null;}else{saFile=dropped[0];saBatch=dropped.slice(1,SA_MAX_BATCH);}
   saChanged();
  };
  return zone;
@@ -709,8 +766,9 @@ function saFilesPanel(){
   saLibraryRow(),
   h('div',{class:'sa-run-row'},
    h('div',{class:'bl-field sa-asof'},h('label',{for:f.asOf.id,text:t('sa.asof.label')}),f.asOf,h('small',{text:t('sa.asof.x')})),
-   h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy,'aria-busy':saBusy?'true':null,onclick:()=>saAnalyse(saRefs,saFile,saAsOf)},
-    saBusy?h('span',{class:'sa-spinner','aria-hidden':'true'}):saIcon('play'),h('span',{text:t(saBusy?'sa.busy':'sa.run')}))),
+   h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy||saBatchActive(),'aria-busy':saBusy?'true':null,onclick:saRunAll},
+    saBusy?h('span',{class:'sa-spinner','aria-hidden':'true'}):saIcon('play'),
+    h('span',{text:saBusy?t('sa.busy'):saBatch.length?t('sa.run.batch',{n:N(saBatch.length+1)}):t('sa.run')}))),
   saError?h('p',{class:'hint bad sa-error',id:'sa-error',role:'alert',tabindex:'-1'},saIcon('warn'),h('span',{text:tt(saError,saError)})):null,
   h('div',{class:'sa-examples'},
    h('div',{class:'sa-examples-head'},h('h3',{text:t('sa.examples.title')}),chip(t('sa.example.synthetic'),'muted')),
@@ -985,6 +1043,7 @@ function renderSensor(){
   saPrintHead(r),
   saHero(),
   saFilesPanel(),
+  saBatchPanel(),
   saWatchPanel(),
   r?saVerdict(r):null,
   r&&(!r.reopened||afRun)?afPanel():null,

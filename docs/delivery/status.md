@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 79, a sensor dictionary, after increment 78's alerts for watched files, increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 78 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 80, several new files at once, after increment 79's sensor dictionary, increment 78's alerts for watched files, increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 79 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -670,3 +670,20 @@ Tests: `apps/local/test_label_store.py` (merge, removal, restart, limits, refusa
 `test_sensor.cjs`. Checked in the browser: naming `pressure_kpa` on the unit-error example. The finding sentence
 became "Hat 1 basıncı (kPa), referansın yaklaşık 10 katı değer gösteriyor". The matrix, the history chips, the trend
 list and the period summary used the name at once.
+
+## Increment 80 — several new files at once
+
+Files often arrive together, for example one per shift. The "new file" zone now takes up to 20 files.
+
+- **How.** Choose or drop several files. The button reads "Analyse 3 files". Every file is checked first (size,
+  references), then each is analysed against the same references, one after another, exactly as a single file:
+  agents, model comment and saving to the history included. The next file waits until the previous one's agents and
+  comment have answered.
+- **Progress.** A "Several files" panel lists the files in order: waiting, analysing, or the verdict. At the end it
+  says how many had an inconsistency. The latest result stays on the page; any other opens with "Open", and the list
+  stays so the rest can be opened too, with "Shown below" moving to the file on screen.
+- Changing the inputs ends a batch. Folder watching waits while a batch runs.
+
+Tests: `saBatchCount` in `test_sensor.cjs`. Checked in the browser: three files (consistent, shifted, more shifted)
+gave three saved analyses and "2 with an inconsistency". A two-file batch showed that opening an earlier file keeps
+the list and moves the marker.
