@@ -764,3 +764,21 @@ session header. Tests in `test_workbench.py`; checked in the browser on a plain 
 
 Tests: rooms, desks, states and counts in `test_office.cjs` (added to CI). Checked in the browser at 800 and 1440
 pixels wide: the unit-change task ran live in the office to 36 of 36; the analysis page links to the same run.
+
+## Increment 84 — one main flow and a result that cannot be over-read
+
+From an outside review: one main flow (choose files → findings → evidence → report), a short menu, the most
+important findings first, and wording that cannot be read as "the data is right".
+
+- **Menu.** Analysis, Agent office, History, Quality; Advanced holds the agent flow and the capability map. The earlier
+  order-data demo is no longer in the menu (its pages still open by address).
+- **Result order.** Verdict with its coverage, then the first three findings (the rest behind "Show N more"), the
+  model comment, the person's verdict and the compact agent panel. The check-by-column matrix, the data profile and
+  the sensor names are folded sections; printing opens them.
+- **Coverage.** Under the tiles: "Whole file checked: N records (no sampling)" (the engine reads the whole file and
+  rejects one over its limit rather than sampling it), how many checks ran, and each check that could not run with
+  the engine's reason.
+- **Wording.** A clean result reads "No inconsistency in the checks that ran", explained as "does not prove the data
+  is right". Explanations are "possible explanations … not a proven cause". History uses the same words.
+
+Tests: the coverage helper in `test_sensor.cjs`. Checked in the browser on the missing-rows and healthy examples.

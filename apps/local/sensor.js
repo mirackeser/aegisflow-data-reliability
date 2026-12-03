@@ -159,6 +159,13 @@ function saHealth(comparison,refHeader,curHeader){
  for(const c of columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(file)))if(c.state in counts)counts[c.state]++;
  return {columns,file,counts};
 }
+// What the result covers: every record of the file (the engine reads the whole file; nothing is sampled), how many
+// checks ran and which could not, with the engine's reason.
+const SA_TOP=3;
+function saCoverage(model,health){
+ const c=health.counts;
+ return {records:model.records,ran:c.ok+c.changed,skipped:model.skipped.map(n=>({check:n.check,column:n.column||null,reason:n.reason}))};
+}
 // The history summary: per current column its mean (numeric cells only) and whether any check marked it changed.
 function saSummary(model,health,curTable,curHeader){
  const columns=curHeader.slice(0,40).map(name=>{
@@ -221,7 +228,7 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -857,12 +864,21 @@ function saVerdict(r){
    saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):t('sa.tile.checks.all')),
    saTile(t('sa.tile.records'),`${saRange(vol.baseline_min,vol.baseline_max)} → ${N(m.records)}`,'',t('sa.tile.records.x')),
    saTile(t('sa.tile.columns'),`${N(r.refHeader.length)} → ${N(r.curHeader.length)}`,'',t('sa.tile.columns.x'))),
+  saCoverageBox(r),
   h('details',{class:'sa-tech',open:saPrinting||null},h('summary',{text:t('sa.tech.title')}),
    h('p',{class:'hint',text:t('sa.summary',{file:r.fileName,n:N(m.records),asof:m.asOf||t('sa.asof.none')})}),
    h('dl',{class:'sa-ids'},h('dt',{text:t('sa.report.sha')}),h('dd',{},h('code',{text:m.sha})),
     h('dt',{text:t('sa.report.baseline')}),h('dd',{},h('code',{text:m.baselineDigest})))));
 }
 
+function saCoverageBox(r){
+ const cov=saCoverage(r.model,r.health);
+ return h('div',{class:'sa-coverage'},
+  h('p',{},saIcon('check'),h('span',{text:t('sa.cov.records',{n:N(cov.records)})})),
+  h('p',{},saIcon(cov.skipped.length?'skip':'check'),h('span',{text:t(cov.skipped.length?'sa.cov.some':'sa.cov.all',{ran:N(cov.ran),n:N(cov.skipped.length)})})),
+  cov.skipped.length?h('ul',{class:'sa-cov-skipped'},cov.skipped.map(n=>h('li',{},
+   h('strong',{text:t('bl.check.'+n.check)+(n.column?' · '+snName(n.column):'')}),h('span',{text:' — '+blReason(n)})))):null);
+}
 // What the file reader converted, in one sentence per file.
 function saNoteText(n){
  const parts=[n.format==='xlsx'?t('sa.note.xlsx',{sheet:n.sheet||'1'}):n.delimiter===';'?t('sa.note.semicolon'):n.delimiter==='\t'?t('sa.note.tab'):null,
@@ -1039,7 +1055,9 @@ function saFindings(r){
  return h('section',{class:'panel sa-findings','aria-labelledby':'sa-findings-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.title')}),chip(N(r.model.count),'warn')),
   h('p',{class:'hint',text:t('sa.findings.x')}),
-  h('ol',{class:'sa-finding-list'},r.model.findings.map((item,i)=>saFinding(item,i,r,byId,obsById))));
+  h('ol',{class:'sa-finding-list'},r.model.findings.slice(0,SA_TOP).map((item,i)=>saFinding(item,i,r,byId,obsById))),
+  r.model.count>SA_TOP?h('details',{class:'sa-fold sa-more-findings',open:saPrinting||null},h('summary',{text:t('sa.findings.more',{n:N(r.model.count-SA_TOP)})}),
+   h('ol',{class:'sa-finding-list',start:String(SA_TOP+1)},r.model.findings.slice(SA_TOP).map((item,i)=>saFinding(item,i+SA_TOP,r,byId,obsById)))):null);
 }
 
 // ---------- advisory comment ----------
@@ -1064,6 +1082,11 @@ function saSkipped(r){
  if(!r.model.skipped.length)return null;
  return h('section',{class:'panel','aria-labelledby':'sa-skipped-title'},h('div',{class:'panel-heading'},h('h2',{id:'sa-skipped-title',text:t('sa.skipped.title')}),chip(N(r.model.skipped.length),'muted')),
   h('ul',{class:'bl-list'},r.model.skipped.map(n=>h('li',{},blIcon('skipped'),h('div',{},h('strong',{text:t('bl.check.'+n.check)}),n.column?h('code',{text:snName(n.column)}):null,h('p',{class:'hint',text:blReason(n)}))))));
+}
+// A technical section folded away behind its title; printing opens it.
+function saFold(key,panel){
+ if(!panel)return null;
+ return h('details',{class:'sa-fold-panel',open:saPrinting||null},h('summary',{},h('span',{text:t(key)})),panel);
 }
 function saLimits(){
  return h('section',{class:'panel sa-limits','aria-labelledby':'sa-limits-title'},h('h2',{id:'sa-limits-title',text:t('sa.limits.title')}),h('p',{class:'hint',text:t('sa.limits.x')}));
@@ -1100,13 +1123,12 @@ function renderSensor(){
   saBatchPanel(),
   saWatchPanel(),
   r?saVerdict(r):null,
-  r&&(!r.reopened||afRun)?afPanel():null,
-  r?saMatrix(r):null,
   r&&r.model.count?saFindings(r):null,
   r?saComments():null,
   r?saReviewPanel(r):null,
-  r?saSkipped(r):null,
-  r?profilePanel(r.profile):null,
-  r?snPanel(r):null,
+  r&&(!r.reopened||afRun)?afPanel():null,
+  r?saFold('sa.fold.matrix',saMatrix(r)):null,
+  r?saFold('sa.fold.profile',profilePanel(r.profile)):null,
+  r?saFold('sa.fold.names',snPanel(r)):null,
   saLimits()].filter(Boolean));
 }

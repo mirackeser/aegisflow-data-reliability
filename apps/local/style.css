@@ -1195,3 +1195,14 @@ body[data-screen=analyze] .page-brief,body[data-screen=office] .page-brief,body[
  body[data-screen=analyze] .af-panel .af-flow,body[data-screen=analyze] .af-panel .af-more,body[data-screen=analyze] .af-panel .af-tip,body[data-screen=analyze] .af-panel .af-notrun,body[data-screen=analyze] .af-panel .af-count span{display:none}
 }
 .af-office{display:inline-flex;margin-top:4px}
+/* result: coverage under the tiles, technical sections folded */
+.sa-coverage{display:grid;gap:6px;margin-top:14px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg2);font-size:.9rem}
+.sa-coverage p{display:flex;align-items:center;gap:8px}.sa-coverage .sa-ico{width:16px;height:16px;flex:none}
+.sa-cov-skipped{margin:0 0 0 24px;padding:0;list-style:disc;color:var(--muted);font-size:.85rem}.sa-cov-skipped strong{color:var(--text);font-weight:600}
+.sa-fold-panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--panel)}
+.sa-fold-panel>summary{cursor:pointer;padding:14px 18px;font-weight:600;list-style:none;display:flex;align-items:center;gap:10px}
+.sa-fold-panel>summary::-webkit-details-marker{display:none}
+.sa-fold-panel>summary::before{content:"›";color:var(--teal);font-size:1.2rem;line-height:1;transition:transform .2s}
+.sa-fold-panel[open]>summary::before{transform:rotate(90deg)}
+.sa-fold-panel>.panel{border:0;border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);margin:0}
+.sa-more-findings>summary{cursor:pointer;color:var(--teal);font-weight:600;margin-top:10px}

@@ -196,4 +196,10 @@ assert.equal(S.saSensorName({},'constructor'),'constructor');
 assert.deepEqual(S.saBatchCount([{state:'done',result:{summary:{state:'inconsistent'}}},{state:'done',result:null},{state:'done',result:{summary:{state:'consistent'}}},{state:'running'},{state:'waiting'}]),
  {total:5,done:3,bad:1,failed:1});
 assert.equal(S.SA_MAX_BATCH,20);
+// The coverage line: the whole file, the checks that ran and each check that could not, with its reason.
+assert.deepEqual(S.saCoverage({records:400,skipped:[{check:'freshness',reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}]},
+ {counts:{ok:11,changed:2,skipped:2}}),
+ {records:400,ran:13,skipped:[{check:'freshness',column:null,reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}]});
+assert.deepEqual(S.saCoverage({records:5,skipped:[]},{counts:{ok:14,changed:0,skipped:0}}),{records:5,ran:14,skipped:[]});
+assert.equal(S.SA_TOP,3);
 console.log('sensor analysis core verified.');
