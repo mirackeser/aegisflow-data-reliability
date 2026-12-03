@@ -6,10 +6,12 @@ advisory and is recorded as ``llm_suggestion`` evidence and proposals with ``exe
 validate a proposal without a sandbox writer or a backfill target, which this deployment does not have, so they
 return NEEDS_EVIDENCE with that reason instead of pretending to validate.
 """
+from ... import sensor_team
+from ...pipeline import InputRejected
 from ...profiling import profile_csv
 from ...pipeline import diagnose_csv
 from ..prompts import VOCABULARY, patch_schema, remediation_schema
-from ._base import MAX_LIST, NeedsEvidence, executor
+from ._base import MAX_LIST, NeedsEvidence, bounded, executor
 from .orchestration import SPECIALISTS, triage
 
 FINDING_PARAMS = ("check", "column", "count", "status", "direction", "findings", "records", "changed", "stale",
@@ -43,7 +45,8 @@ def remediation_strategy_planner(run):
     if not findings:
         raise NeedsEvidence("NO_ACCEPTED_FINDINGS")
     ids = [f["id"] for f in findings]
-    data, suggestion = run.ask("a29", {"findings": findings}, remediation_schema(ids), findings=findings)
+    template = "a29_sensor" if run.ctx.team == "sensor" else "a29"
+    data, suggestion = run.ask(template, {"findings": findings}, remediation_schema(ids), findings=findings)
     options = data["options"]
     run.claim("a29.options", {"options": len(options), "risks": [o["risk"] for o in options],
                               "addresses": sorted({i for o in options for i in o["addresses"]}, key=ids.index)},
@@ -53,8 +56,35 @@ def remediation_strategy_planner(run):
     run.advise(" ".join("opt%d (%s risk): %s" % (n, o["risk"], o["title"]) for n, o in enumerate(options, 1)))
 
 
+def _sensor_check(run, fn, *args, **kwargs):
+    try:
+        return run.ctx.tool("sensor_checks", fn, *args, **kwargs)
+    except InputRejected as error:
+        raise NeedsEvidence("SENSOR_CHECK_NOT_APPLICABLE") from error
+
+
+def _sensor_corrections(run):
+    """A30 in a sensor analysis: a correction for each supported unit change or calibration offset (not applied)."""
+    investigation_ref, investigation = run.prior_evidence("A24", "investigation")
+    if investigation is None or run.ctx.baseline is None:
+        raise NeedsEvidence("NO_INVESTIGATION")
+    triage(run.ctx)
+    found = _sensor_check(run, sensor_team.corrections, investigation, run.ctx.baseline, run.ctx.memo["aggregates"][1])
+    ref = run.put("sensor_corrections", found)
+    run.claim("a30.sensor_summary", {"corrections": len(found["corrections"]), "manual": len(found["manual"]),
+                                     "manual_mechanisms": [m["mechanism"] for m in found["manual"]][:MAX_LIST],
+                                     "executed": False}, ref, investigation_ref)
+    for item in found["corrections"][:MAX_LIST]:
+        params = {"column": item["column"], "mechanism": item["mechanism"], "operation": item["operation"],
+                  "value": item["value"], "executed": False}
+        run.claim("a30.correction", params, ref)
+        run.propose("a30.correction", params)
+
+
 @executor("A30")
 def patch_proposal(run):
+    if run.ctx.team == "sensor":
+        return _sensor_corrections(run)
     options_ref, suggestion = run.prior_evidence("A29", "llm_suggestion")
     if suggestion is None:
         raise NeedsEvidence("NO_REMEDIATION_OPTIONS")
@@ -74,6 +104,17 @@ def patch_proposal(run):
 
 @executor("A31")
 def sandbox_validation(run):
+    if run.ctx.team == "sensor":
+        ref, found = run.prior_evidence("A30", "sensor_corrections")
+        if not (found or {}).get("corrections"):
+            raise NeedsEvidence("NO_PROPOSAL")
+        trial = _sensor_check(run, sensor_team.sandbox, run.ctx.baseline, run.ctx.payload, found["corrections"],
+                              as_of=run.ctx.as_of)
+        trial_ref = run.put("sandbox_trial", {**trial, "applied_to": "in_memory_copy", "original_changed": False})
+        run.claim("a31.sandbox", {"corrections": trial["corrections"], "cleared": bounded(trial["cleared"]),
+                                  "still_flagged": bounded(trial["still_flagged"]), "findings_before": len(trial["before"]),
+                                  "findings_after": len(trial["after"]), "original_changed": False}, trial_ref, ref)
+        return
     if run.prior("A30") is None:
         raise NeedsEvidence("NO_PROPOSAL")
     profile = run.ctx.tool("profile_csv", profile_csv, run.ctx.payload)
@@ -86,5 +127,15 @@ def sandbox_validation(run):
 
 @executor("A32")
 def regression_backfill_validator(run):
+    if run.ctx.team == "sensor":
+        ref, trial = run.prior_evidence("A31", "sandbox_trial")
+        if trial is None:
+            raise NeedsEvidence("NO_SANDBOX_TRIAL")
+        triage(run.ctx)
+        found = _sensor_check(run, sensor_team.regression, trial, run.ctx.memo["aggregates"][1])
+        own = run.put("regression_check", found)
+        run.claim("a32.regression", {"passed": found["passed"], "new_findings": len(found["new_findings"]),
+                                     "backfill_records": found["backfill_records"]}, own, ref)
+        return
     raise NeedsEvidence("NO_BACKFILL_TARGET" if run.prior("A30") is not None else "NO_PROPOSAL")
 

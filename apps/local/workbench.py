@@ -58,7 +58,7 @@ from aegisflow_dr.coordination.judge import review
 # JSON bodies carry base64 file bytes (4/3 of the 1 MB CSV limit each, plus the JSON around them).
 BASELINE_BODY_LIMITS = {'save': 7200000, 'compare': 1400000, 'investigate': 1400000, 'remove': 2048}
 # An agent run carries up to two 1 MB files as base64 (2 x 1,333,336 bytes) plus the baseline name and as-of time.
-AGENT_RUN_BODY_LIMIT = 2900000
+AGENT_RUN_BODY_LIMIT = 9_500_000  # the file and up to five reference files of 1 MB, as base64
 # A table file to convert (up to 5 MB as base64, plus its key); saved analyses carry the page's view of the result.
 CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
 ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'review': 4096, 'remove': 256}
@@ -303,6 +303,13 @@ def start_link(port, token, page='/analyze'):
     """The one-click start address: the token rides in the URL fragment, which browsers never send to a server or in a
     Referer; the page reads it once, keeps it in memory and removes it from the address bar and history entry."""
     return f'http://127.0.0.1:{port}{page}#access={token}'
+
+
+def _encoded_list(value):
+    """A JSON list of base64 strings as bytes (at most five); anything else is rejected."""
+    if type(value) is not list or len(value) > 5:
+        raise InputRejected('Reference files must be a list of at most 5 base64 strings')
+    return [from_base64(item) for item in value]
 
 
 def make_server(workbench, token, port=0, catalog=None):
@@ -751,7 +758,8 @@ def make_server(workbench, token, port=0, catalog=None):
                     run_id = workbench.agents.start(
                         payload, baseline=request.get('baseline'),
                         as_of=request.get('as_of'), second=None if second is None else from_base64(second),
-                        name=request.get('name'))
+                        name=request.get('name'), team=request.get('team', 'catalog'),
+                        references=_encoded_list(request.get('references_b64', [])))
                     self.respond(202, json.dumps({'run_id': run_id}).encode())
                 except Busy:
                     self.respond(409, b'{"error": "BUSY"}')

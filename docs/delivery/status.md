@@ -711,3 +711,33 @@ the waiting filter and the CSV columns in `test_saved.cjs`. Checked in the brows
 analyses, loaded without change): saving with no choice asks for one; "False alarm" with a note was saved, shown in
 the verdict note, the history list, the summary ("false alarm 1 … without a verdict: 14"), the filter and the CSV;
 the printed view shows it as text; removing it restored "No verdict yet".
+
+## Increment 82 — the whole agent team on a sensor file
+
+Before this increment an analysis used 22 of the 36 agents: fourteen roles waited for inputs that a sensor file never
+has (order extracts, logs, CDC streams). A sensor analysis now runs the agent team in a sensor mode
+(`AgentContext.team == "sensor"`); the catalog mode and its evaluations are unchanged.
+
+- **Sensor duties** (`aegisflow_dr.sensor_team`, pure and deterministic, run through each role's `sensor_checks`
+  tool): A07 acquisition summary, A09 range contract (reference mean ± 6 sd), A12 logger error codes and error words,
+  A13 per-sensor impact, A14 the statistics recomputed in an in-memory SQLite table and compared with the profiler,
+  A16 records inside a reference file's own time window (re-delivered data), A17 type and role changes, A18 duplicate
+  timestamps and empty values, A19 expected against received records from the reference sampling interval, A21
+  correlated sensor pairs across the reference files and whether the relation held.
+- **Correction on a copy.** A30 turns a supported unit change (divide by a power of ten) or calibration offset
+  (subtract the shift) into a proposal; A31 applies it to an in-memory copy and re-runs the comparison; A32 checks that
+  the corrected copy introduces no new inconsistency. Nothing is written to the file and nothing is executed: the
+  person still decides (A33). Other mechanisms stay manual.
+- **Routing.** The router selects up to 16 specialists in a sensor analysis (A10 first, then waves of 8); A06 always
+  closes the run with a recovery check. A sensor analysis's A29 uses its own 512-token template (`a29_sensor`): on the
+  unit-change example the evaluated 384-token answer was cut off and rejected as invalid output.
+- **Shown.** The agent panel says "N of 36 agents worked on this file" and each new claim in plain words (TR/EN).
+
+Measured in the browser with the local model: the unit-change example ran 36 of 36 agents, no claim was rejected by
+the Judge, and the sandbox cleared `pressure_kpa` (÷10); the calibration-offset example clears `temp_c` by subtracting
+the shift. The healthy example ran 29 of 36: with nothing inconsistent there is nothing to explain or correct.
+Without a model, A22, A23 and A29 report that they need it. The synthetic examples have no strongly correlated sensors,
+so A21 reports no related pairs there.
+
+Tests: every duty, end-to-end sensor runs, missing inputs, a failed duty recovered before the closing check, routing
+and planning in `test_sensor_team.py`; team and reference files in `test_agent_runs.py`. Branch coverage stays 100%.

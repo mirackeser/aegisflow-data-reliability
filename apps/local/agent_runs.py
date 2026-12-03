@@ -37,6 +37,7 @@ STORE_FILE, STORE_REJECTED, STORE_FORMAT = "agent-runs.json", "agent-runs.reject
 MAX_STORE_BYTES = 64_000_000
 HEARTBEAT_S = 15.0
 MAX_FILE_BYTES = 1_000_000
+MAX_REFERENCE_FILES = 5  # a sensor analysis may pass its reference files for the cross-sensor check (A21)
 MAX_AS_OF_CHARS = 64
 MAX_NAME_CHARS = 80
 RUN_ID = re.compile(r"run-[0-9a-f]{24}")
@@ -185,7 +186,8 @@ class RunManager:
             self._runs[run.run_id] = run
 
     # -- starting a run -------------------------------------------------------------------------------------------
-    def start(self, payload, *, baseline=None, as_of=None, second=None, name=None, baseline_record=None, baseline_label=None):
+    def start(self, payload, *, baseline=None, as_of=None, second=None, name=None, baseline_record=None, baseline_label=None,
+              team="catalog", references=()):
         """Start a run of ``payload`` and return its id; Busy while another runs, KeyError for an unknown baseline.
 
         A caller that holds a baseline record itself (the simulated plant) passes it as ``baseline_record`` with a
@@ -193,6 +195,9 @@ class RunManager:
         """
         payload = _file(payload, "file", True)
         second = _file(second, "second file", False)
+        if team not in ("catalog", "sensor") or type(references) not in (list, tuple) or len(references) > MAX_REFERENCE_FILES:
+            raise InputRejected("A run is a catalog or a sensor analysis with at most %d reference files" % MAX_REFERENCE_FILES)
+        references = tuple(_file(r, "reference file", True) for r in references)
         if as_of is not None and (type(as_of) is not str or not 1 <= len(as_of) <= MAX_AS_OF_CHARS
                                   or not as_of.isprintable()):
             raise InputRejected("The as-of time must be 1 to %d printable characters" % MAX_AS_OF_CHARS)
@@ -205,7 +210,8 @@ class RunManager:
             record, baseline = load_baseline(baseline_record), _name(baseline_label)
         meta = {"name": _name(name), "sha256": sha256(payload).hexdigest(), "bytes": len(payload),
                 "baseline": baseline, "baseline_digest": record["digest"] if record is not None else None, "as_of": as_of,
-                "second_sha256": sha256(second).hexdigest() if second is not None else None}
+                "second_sha256": sha256(second).hexdigest() if second is not None else None, "team": team,
+                "references": len(references)}
         with self._cond:
             if self._active is not None:
                 raise Busy()
@@ -216,7 +222,7 @@ class RunManager:
             for key in finished[:max(0, len(self._runs) - self._history)]:
                 del self._runs[key]
         case = Case(payload, "case-" + run.run_id[4:16], baseline=record, as_of=as_of, second_payload=second,
-                    retriever=self._retriever)
+                    retriever=self._retriever, team=team, references=references)
         Thread(target=self._execute, args=(run, case), name="agent-run", daemon=True).start()
         return run.run_id
 

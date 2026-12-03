@@ -1134,3 +1134,4 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
  body[data-screen=saved] .sv-changed code{background:#fff!important;border:1px solid #999;color:#000}
  body[data-screen=saved] .sa-axis{fill:#333}body[data-screen=saved] .sa-grid{stroke:#ddd}
 }
+.af-count{margin:-6px 0 14px;font-size:.9rem;color:var(--muted)}.af-count strong{color:var(--teal)}

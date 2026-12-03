@@ -129,6 +129,9 @@ class RunManagerTests(unittest.TestCase):
                 manager.start(ORDERS, as_of=as_of)
         with self.assertRaises(InputRejected):
             manager.start(ORDERS, baseline='missing')  # no baseline store
+        for team, references in (('other', ()), ('sensor', 'x'), ('sensor', [ORDERS] * 6), ('sensor', [b''])):
+            with self.assertRaises(InputRejected):
+                manager.start(ORDERS, team=team, references=references)
         self.assertEqual(runner.calls, [])
         with TemporaryDirectory() as directory:
             store = BaselineStore(directory)
@@ -148,6 +151,17 @@ class RunManagerTests(unittest.TestCase):
         self.assertEqual(detail['input']['baseline'], 'reference')
         self.assertEqual(detail['input']['baseline_digest'], store.get('reference')['digest'])
         self.assertIsNotNone(detail['input']['second_sha256'])
+        self.assertEqual((case.team, case.references, detail['input']['team'], detail['input']['references']),
+                         ('catalog', (), 'catalog', 0))
+
+    def test_a_sensor_run_carries_its_team_and_reference_files(self):
+        manager, runner = self.manager()
+        run_id = manager.start(ORDERS, team='sensor', references=[ORDERS])
+        runner.release.set()
+        detail = finish(manager, run_id)
+        case = runner.calls[0]['case']
+        self.assertEqual((case.team, case.references), ('sensor', (ORDERS,)))
+        self.assertEqual((detail['input']['team'], detail['input']['references']), ('sensor', 1))
 
     def test_a_decision_is_recorded_beside_the_record_and_executes_nothing(self):
         items = [{'agent': 'A29', 'text_key': 'a29.option', 'params': {}}]
@@ -329,6 +343,10 @@ class AgentHttpTests(unittest.TestCase):
         status, body, _ = self.post('/api/agents/run', {'csv_b64': encoded, 'baseline': 'missing'})
         self.assertEqual((status, json.loads(body)), (404, {'error': 'NOT_FOUND'}))
         self.assertEqual(self.post('/api/agents/run', {'csv_b64': encoded, 'as_of': 'x' * 65})[0], 422)
+        for references in ('x', [encoded] * 6, ['%%']):
+            self.assertEqual(self.post('/api/agents/run', {'csv_b64': encoded, 'team': 'sensor',
+                                                           'references_b64': references})[0], 422)
+        self.assertEqual(self.post('/api/agents/run', {'csv_b64': encoded, 'team': 'other'})[0], 422)
         status = self.call('/api/agents/run', 'POST', {**self.auth, 'Content-Type': 'application/json',
                                                         'Content-Length': str(AGENT_RUN_BODY_LIMIT + 1)}, b'{}')[0]
         self.assertEqual(status, 413)

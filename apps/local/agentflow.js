@@ -8,9 +8,9 @@
 // Stages in the order a person reads the job; "background" holds the bookkeeping agents, folded away by default.
 const AF_STAGES=[
  ['take',['A02']],['route',['A03']],
- ['check',['A10','A08','A09','A11','A12','A13','A14','A15','A16','A17','A18','A19','A20','A21','A22']],
+ ['check',['A10','A07','A08','A09','A11','A12','A13','A14','A15','A16','A17','A18','A19','A20','A21','A22']],
  ['explain',['A24','A25','A23','A28']],['judge',['A27']],['act',['A29','A30','A31','A32','A33']],
- ['background',['A04','A05','A06','A07','A26','A34','A35','A36','A01']]];
+ ['background',['A04','A05','A06','A26','A34','A35','A36','A01']]];
 const AF_STAGE_OF=Object.fromEntries(AF_STAGES.flatMap(([stage,ids])=>ids.map(id=>[id,stage])));
 
 const afResult=(record,id)=>(record?.agents||[]).find(a=>a.agent_id===id)?.result||null;
@@ -32,9 +32,10 @@ function afWorkflow(record,activity=[]){
  const other=Object.keys(states).filter(id=>!(id in AF_STAGE_OF)).map(id=>({id,state:states[id]}));
  if(other.length)stages.push({key:'other',agents:other});
  const notRun=record?(record.selection||[]).filter(s=>!s.selected).map(s=>({id:s.agent_id,reason:s.reason})):[];
- const routed=afResult(record,'A03')?.claims?.find(c=>c.text_key==='a03.selected')?.params?.selected||[];
- const running=!record;
- return {stages,notRun,routed,running,taker:'A02' in states?'A02':null,router:'A03' in states?'A03':null};
+ const routedClaim=afResult(record,'A03')?.claims?.find(c=>c.text_key==='a03.selected')?.params||{};
+ const routed=routedClaim.selected||[],routedCount=typeof routedClaim.count==='number'?routedClaim.count:routed.length;
+ const running=!record,worked=Object.values(states).filter(s=>s==='done').length;
+ return {stages,notRun,routed,routedCount,worked,total:(record?.agents||[]).length||36,running,taker:'A02' in states?'A02':null,router:'A03' in states?'A03':null};
 }
 // Hypothesis id -> mechanism, from the counter-hypothesis agent's claims.
 function afMechanisms(record){
@@ -78,6 +79,26 @@ function afClaim(claim,mechanisms={}){
   case 'a34.reviewed':return {key:p.denied?'af.c.a34.denied':'af.c.a34.ok',params:{n:p.denied}};
   case 'a35.usage':return {key:'af.c.a35',params:{n:p.llm_calls}};
   case 'a36.recorded':return {key:'af.c.a36',params:{}};
+  // A sensor analysis: the duties of the order, log and CDC roles on a sensor file (aegisflow_dr.sensor_team).
+  case 'a06.clear':return {key:'af.c.a06.clear',params:{n:p.agents,gaps:p.needs_evidence}};
+  case 'a07.sensor_run':return {key:'af.c.a07.run',params:{n:p.records,span:p.span_seconds,step:p.median_interval_seconds,gap:p.longest_interval_seconds}};
+  case 'a09.sensor_contract':return p.breaches?{key:'af.c.a09.breach',params:{n:p.breaches,of:p.sensors}}:{key:'af.c.a09.ok',params:{of:p.sensors}};
+  case 'a09.out_of_range':return {key:'af.c.a09.column',params:{column:p.column,n:p.outside,of:p.checked,lo:p.low,hi:p.high}};
+  case 'a12.error_markers':return p.markers?{key:'af.c.a12.found',params:{n:p.markers,columns:list(p.columns)}}:{key:'af.c.a12.none',params:{}};
+  case 'a12.column':return {key:'af.c.a12.column',params:{column:p.column,sentinels:p.sentinels,words:p.error_words}};
+  case 'a13.impact':return p.sensors?{key:'af.c.a13.sensors',params:{n:p.sensors,columns:list(p.columns)}}:list(p.file_level).length?{key:'af.c.a13.file',params:{checks:list(p.file_level)}}:{key:'af.c.a13.none',params:{}};
+  case 'a13.sensor':return null;
+  case 'a14.sql_crosscheck':return list(p.disagree).length?{key:'af.c.a14.differ',params:{columns:list(p.disagree)}}:{key:'af.c.a14.ok',params:{n:p.agree}};
+  case 'a16.replay':return p.replayed?{key:'af.c.a16.replayed',params:{n:p.replayed}}:{key:'af.c.a16.ok',params:{}};
+  case 'a17.sensor_types':return p.role_changes||p.type_mismatches?{key:'af.c.a17.changed',params:{columns:list(p.columns)}}:{key:'af.c.a17.ok',params:{n:p.compared}};
+  case 'a18.time_keys':return {key:p.shared_timestamps||p.incomplete_records?'af.c.a18.issues':'af.c.a18.ok',params:{n:p.timestamps,dup:p.shared_timestamps,gaps:p.incomplete_records}};
+  case 'a19.completeness':return p.missing||p.surplus?{key:'af.c.a19.gap',params:{n:p.present,of:p.expected,missing:p.missing,surplus:p.surplus}}:{key:'af.c.a19.ok',params:{n:p.present}};
+  case 'a21.cross_sensor':return p.related?{key:p.broken?'af.c.a21.broken':'af.c.a21.ok',params:{n:p.related,broken:p.broken}}:{key:'af.c.a21.none',params:{of:p.sensors}};
+  case 'a21.pair':return p.broken?{key:'af.c.a21.pair',params:{a:p.a,b:p.b,before:p.reference_r,after:p.current_r}}:null;
+  case 'a30.sensor_summary':return p.corrections?{key:'af.c.a30.some',params:{n:p.corrections}}:{key:'af.c.a30.none',params:{}};
+  case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract'),params:{column:p.column,value:p.value}};
+  case 'a31.sandbox':return list(p.still_flagged).length?{key:'af.c.a31.partial',params:{columns:list(p.still_flagged)}}:{key:'af.c.a31.cleared',params:{columns:list(p.cleared)}};
+  case 'a32.regression':return {key:p.passed?'af.c.a32.ok':'af.c.a32.new',params:{n:p.new_findings,rows:p.backfill_records}};
   case 'a03.reason':case 'a04.wave':case 'a35.agent':return null;
   default:return {key:'af.c.other',params:{}};
  }
@@ -110,8 +131,11 @@ function afParams(params){
  if(params.probe)out.probe=tt('hy.probe.'+params.probe,params.probe);
  if(params.check)out.check=tt('pf.check.'+params.check,tt('bl.check.'+params.check,params.check));
  for(const k of ['lag','sla'])if(params[k]!==undefined)out[k]=blDur(params[k]);
- for(const k of ['n','of','done','skipped','rows','columns','used','limit','accepted','advisory','rejected','added','removed','gaps','dup','back','lo','hi'])
+ for(const k of ['n','of','done','skipped','rows','columns','used','limit','accepted','advisory','rejected','added','removed','gaps','dup','back','lo','hi','missing','surplus','broken','sentinels','words','value','before','after'])
   if(typeof params[k]==='number')out[k]=N(params[k]);
+ for(const k of ['span','step','gap'])if(typeof params[k]==='number')out[k]=blDur(params[k]);
+ for(const k of ['column','a','b'])if(typeof params[k]==='string'&&typeof snName==='function')out[k]=snName(params[k]);
+ if(Array.isArray(params.columns))out.columns=params.columns.map(c=>typeof snName==='function'?snName(c):c).join(', ')||t('af.nothing');
  return out;
 }
 const AF_ICON={done:'check',running:'spark',unavailable:'skip',failed:'warn',waiting:'skip'};
@@ -147,7 +171,7 @@ function afPanel(run=afRun){
  const record=run?.record||null,flow=afWorkflow(record,run?.activity||[]);
  const visible=flow.stages.filter(s=>s.key!=='background'),background=flow.stages.find(s=>s.key==='background');
  const status=!run||run.gone?'waiting':flow.running?'running':'done';
- const lead=run?.gone?t('af.lead.gone'):!run?t('af.lead.waiting'):flow.taker?t(flow.routed.length?'af.lead.routed':'af.lead.took',{taker:afName(flow.taker),router:afName(flow.router||'A03'),n:N(flow.routed.length)}):t('af.lead.starting');
+ const lead=run?.gone?t('af.lead.gone'):!run?t('af.lead.waiting'):flow.taker?t(flow.routedCount?'af.lead.routed':'af.lead.took',{taker:afName(flow.taker),router:afName(flow.router||'A03'),n:N(flow.routedCount)}):t('af.lead.starting');
  const stage=s=>h('li',{class:'af-stage '+s.key},
   h('p',{class:'af-stage-name',text:t('af.stage.'+s.key)}),
   h('div',{class:'af-stage-agents'},s.agents.map(afChip)));
@@ -155,6 +179,7 @@ function afPanel(run=afRun){
  return h('section',{class:'panel af-panel '+status,id:'af-panel','aria-labelledby':'af-title','aria-busy':status==='running'?'true':null},
   h('div',{class:'panel-heading'},h('h2',{id:'af-title'},saIcon('spark'),h('span',{text:t('af.title')})),chip(t('af.status.'+status),status==='done'?'ok':status==='running'?'info':'muted')),
   h('p',{class:'af-lead',role:'status',text:lead}),
+  record?h('p',{class:'af-count'},h('strong',{text:t('af.count',{n:N(flow.worked),of:N(flow.total)})}),flow.worked<flow.total?h('span',{text:' '+t('af.count.x')}):null):null,
   visible.length?h('ol',{class:'af-flow'},visible.map(stage)):null,
   background?h('div',{class:'af-more'},
    h('button',{type:'button',class:'text-button','aria-expanded':String(afShowBackground),onclick:()=>{afShowBackground=!afShowBackground;afRepaint();}},

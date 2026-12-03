@@ -31,7 +31,9 @@ CLAIM_WORDS = VOCABULARY | frozenset(DATASETS) | frozenset({
     "declared_dataset_dag", "specialists", "reasoning", "first", "second", "one_to_one", "one_to_many", "many_to_one",
     "many_to_many", "resolved", "no_informative_probe", "probe_budget_exhausted", "completed", "completed_with_gaps",
     "failed_agents", "pending", "safe_stop", "retry_once_same_input", "policy_denied", "llm_calls", "tokens",
-    "elapsed_ms"})
+    "elapsed_ms", "sensor", "divide", "subtract", "mean_plus_minus_6_sd", "abs_r_0.5_moved_0.3", "time_column_present",
+    "sensor_values", "baseline_and_time_column", "reference_files_given", "observations_exist", "baseline_given",
+    "first_specialist", "baseline_and_observations"})
 _AGENT_IDS = frozenset(spec.agent_id for spec in ROLES)
 CITATION_KINDS = ("retrieval", "similar_runs")
 

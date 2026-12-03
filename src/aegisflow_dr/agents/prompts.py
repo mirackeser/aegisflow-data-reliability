@@ -188,7 +188,10 @@ A23_V3 = Template("a23", (
     "signature above (for example mean sign_reversed, or spread narrower without a flatline).\n"
     "List only mechanisms whose signature the observations show, each at most once. Candidates are hypotheses for "
     "fixed probes to test, never a determined cause."), 256)
-TEMPLATES_BY_VERSION = {"2": _V2, "3": {**_V2, "a23": A23_V3}}
+# A sensor analysis has more accepted findings than an order extract, so its A29 answer needs more room than the evaluated
+# 384 tokens (a cut-off answer is invalid JSON). A separate key keeps the evaluated catalog template and its recordings.
+A29_SENSOR = Template("a29_sensor", _V2["a29"].system + " Keep each title and rollback note to one short phrase.", 512)
+TEMPLATES_BY_VERSION = {"2": _V2, "3": {**_V2, "a23": A23_V3, "a29_sensor": A29_SENSOR}}
 TEMPLATES = TEMPLATES_BY_VERSION[PROMPT_VERSION]
 
 

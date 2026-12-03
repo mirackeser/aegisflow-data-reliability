@@ -157,3 +157,10 @@ New opt-in v4 scopes accept separately authorized operator settlement approvals 
 ## Increment 44 — signed gateway and independent usage inquiry
 
 Pinned mTLS now carries exact bound model requests and signed result metadata; a separate metadata-only query fetches signed usage evidence and revalidates current recovery state after I/O. Existing Judge, conservative accounting and operator authority remain enforced. 784 distinct tests and thirteen installed checks apply; see [increment 44](increment-44.md). Next: concrete provider-specific adapter/activation conditions and independent upstream usage qualification before real calls.
+
+
+## Update after increment 82
+
+Increments 45–82 are recorded in [status](status.md). The sensor analysis now runs the whole agent team. Open, in
+order: per-sensor tolerance settings; files above the 20,000-row limit; a report comparing two analyses; real sensor
+data and a real model only with the owner's separate approval and the company's permission.
