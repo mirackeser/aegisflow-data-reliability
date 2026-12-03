@@ -1136,9 +1136,8 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 }
 .af-count{margin:-6px 0 14px;font-size:.9rem;color:var(--muted)}.af-count strong{color:var(--teal)}
 /* simple screens: no side panel and no page guide on the main pages */
-body[data-screen=analyze] .sidebar,body[data-screen=office] .sidebar,body[data-screen=saved] .sidebar{display:none}
-body[data-screen=analyze] main,body[data-screen=office] main,body[data-screen=saved] main{margin:0 auto}
-body[data-screen=analyze] .page-brief,body[data-screen=office] .page-brief,body[data-screen=saved] .page-brief{display:none}
+.sidebar,.page-brief{display:none!important}
+main{margin:0 auto}
 /* agent office */
 .of-view{display:grid;gap:14px}
 .of-stats{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:.88rem;color:var(--muted)}
@@ -1162,7 +1161,7 @@ body[data-screen=analyze] .page-brief,body[data-screen=office] .page-brief,body[
 .of-glow{fill:transparent}.of-desk.working .of-glow{fill:rgba(53,240,216,.28);animation:of-pulse 1.4s ease-in-out infinite}
 .of-desk.selected .of-glow,.of-desk:focus-visible .of-glow{fill:rgba(255,255,255,.35);stroke:#fff;stroke-width:1}
 .of-desk.working .of-body{animation:of-bob .9s ease-in-out infinite}
-.of-tag rect{fill:rgba(255,255,255,.95);stroke:rgba(10,20,35,.18)}.of-tag text{fill:#13202f;font:600 7.6px system-ui,sans-serif}
+.of-tag rect{fill:rgba(255,255,255,.95);stroke:rgba(10,20,35,.18)}.of-tag text{fill:#13202f;font:600 9.2px system-ui,sans-serif}
 .of-desk.idle .of-tag,.of-desk.waiting .of-tag{opacity:.72}.of-desk:hover .of-tag,.of-desk.selected .of-tag{opacity:1}
 @keyframes of-pulse{0%,100%{opacity:.45}50%{opacity:1}}@keyframes of-blink{0%,100%{opacity:1}50%{opacity:.55}}
 @keyframes of-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.5px)}}
@@ -1206,3 +1205,9 @@ body[data-screen=analyze] .page-brief,body[data-screen=office] .page-brief,body[
 .sa-fold-panel[open]>summary::before{transform:rotate(90deg)}
 .sa-fold-panel>.panel{border:0;border-top:1px solid var(--line);border-radius:0 0 var(--radius) var(--radius);margin:0}
 .sa-more-findings>summary{cursor:pointer;color:var(--teal);font-weight:600;margin-top:10px}
+/* in-file problems and the next action */
+.sa-split{margin-top:6px;color:var(--muted);font-size:.9rem}
+.sa-do{margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(46,196,182,.08);border:1px solid rgba(46,196,182,.3);font-size:.95rem;line-height:1.45}
+.sa-do strong{color:var(--teal);margin-right:2px}
+.sa-infile{border-left:3px solid var(--warn)}
+.sa-records{margin-top:6px;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}

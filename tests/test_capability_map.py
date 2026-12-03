@@ -15,7 +15,7 @@ class CapabilityMapTests(unittest.TestCase):
         ids = [r["agent_id"] for r in self.report["roles"]]
         self.assertEqual((len(ids), len(set(ids)), self.report["total"]), (36, 36, 36))
         self.assertEqual(sum(self.report["counts"].values()), 36)
-        self.assertEqual(self.report["counts"], {"implemented": 9, "partial": 10, "unavailable": 1, "disabled": 1, "planned": 15})
+        self.assertEqual(self.report["counts"], {"implemented": 17, "partial": 17, "unavailable": 1, "disabled": 1, "planned": 0})
 
     def test_only_catalog_roles_are_mapped_and_statuses_are_known(self):
         ids = {r["agent_id"] for r in self.report["roles"]}
@@ -55,7 +55,7 @@ class CapabilityMapTests(unittest.TestCase):
 
     def test_names_and_priorities_come_from_the_catalog(self):
         first = self.report["roles"][0]
-        self.assertEqual((first["agent_id"], first["name"], first["priority"], first["status"]), ("A01", "Global Supervisor", "P0", "planned"))
+        self.assertEqual((first["agent_id"], first["name"], first["priority"], first["status"]), ("A01", "Global Supervisor", "P0", "implemented"))
 
 
 if __name__ == "__main__":

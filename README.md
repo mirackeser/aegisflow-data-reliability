@@ -13,6 +13,18 @@ report.
 3. Show candidate explanations for each finding, with the measurements behind them.
 4. Produce a PDF report of the result.
 
+## Start here
+
+1. Install: `python3 -m pip install ".[test,a2a,mcp,curation]"` (Python 3.11+). No database, cloud account or paid
+   service is needed for the sensor analysis.
+2. Run: `python3 apps/local/workbench.py --state-dir /tmp/aegis-local-private --open`. The page opens at
+   `http://127.0.0.1:8765/analyze`.
+3. Click one of the synthetic examples, or give it a reference CSV and a new CSV. Example files are in
+   [`apps/local/examples/`](apps/local/examples/).
+
+Where to read next: [docs/README.md](docs/README.md) is a short map of the documents; everything else in `docs/` is
+history and evidence.
+
 ### The analysis page
 
 Start the [local workbench](apps/local/README.md) with `--open`: the page opens by itself on
@@ -20,7 +32,8 @@ Start the [local workbench](apps/local/README.md) with `--open`: the page opens 
 `.xlsx`; semicolons, decimal commas and Windows Turkish text are read too), or click one of five synthetic examples
 (unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
 
-- a verdict: the number of inconsistencies, or "no inconsistency in the checks that ran" (never "the data is right"), with its coverage: the whole file (no sampling), how many checks ran and each one that could not, with the reason;
+- a verdict: the number of problems, or "no inconsistency in the checks that ran" (never "the data is right"), with its coverage: the whole file (no sampling), how many checks ran and each one that could not, with the reason. Problems inside the new file itself (value spikes, error codes such as `ERR` in a number column, rows out of time order, values outside a sensor's physical limits) count in the verdict as well as differences from the reference;
+- one sentence on what to do next;
 - the first three findings, the rest one click away, each with a possible explanation (never stated as a cause);
 - each inconsistency in plain words with its numbers, and the candidate explanations the fixed probes support (or the
   statement that none is supported);
@@ -39,7 +52,8 @@ The **Agent office** (`/office`) shows the 36 agents at their desks in seven roo
 Every finished analysis is saved on this computer. **History** (`/saved`) lists them (newest first, the latest 100),
 reopens any of them without the original files, shows one sensor's mean and state across analyses, and downloads
 the list as a CSV. Reference files you use often can be kept in a small **reference library** under a name and picked
-next time instead of the files. Give cryptic columns (`TT101_PV`) a plain **name and unit** once; every page then uses them.
+next time instead of the files. Give cryptic columns (`TT101_PV`) a plain **name and unit** once, and optionally a **physical minimum and maximum**
+(a flow cannot be negative); every page then uses them and values outside the limits are counted as problems.
 Choose a **period** for a plain summary and a printable report.
 Pick any two analyses to **compare** them: which findings are new, gone or still there, and how each sensor moved.
 **Folder watching** analyses each new file that lands in a folder against a saved
@@ -112,7 +126,9 @@ The executable baseline generates synthetic orders and checks a CSV data contrac
 
 ## Try locally
 
-Python 3.11+; install the validator, test tooling and optional official protocol SDKs to run the complete suite:
+Python 3.11+; install the validator, test tooling and optional official protocol SDKs to run the complete suite.
+Install all four extras: with only `.[test]` about ten protocol and curation tests fail on the missing SDKs, which is
+expected and not a defect.
 
 ```sh
 python3 -m pip install ".[test,a2a,mcp,curation]"

@@ -224,6 +224,8 @@ class Workbench:
         try:
             csv_mode = payload is not None
             self.event('A09 / Contract check', 'RUNNING', 'Reading local CSV evidence' if csv_mode else 'Opening isolated PostgreSQL source')
+            if not csv_mode and not self.bindir:
+                raise ValueError('PostgreSQL scenario needs --postgres-bindir')
             result = self.inspect_csv(payload) if csv_mode else qualify(self.bindir, self.state['scenario'])
             self.event('A09 / Contract check', 'COMPLETED', 'Source checks completed; findings are recorded per scenario')
             if csv_mode:
@@ -848,7 +850,7 @@ def make_server(workbench, token, port=0, catalog=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--state-dir', required=True)
-    parser.add_argument('--postgres-bindir', required=True)
+    parser.add_argument('--postgres-bindir', help='PostgreSQL bin folder; only the legacy order-database scenario needs it')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--source-dir', help='directory whose CSV and SQLite files are exposed read-only')
     parser.add_argument('--open', action='store_true', help='open the signed-in page in the default browser (no token to paste)')

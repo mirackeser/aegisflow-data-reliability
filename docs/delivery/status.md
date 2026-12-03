@@ -782,3 +782,31 @@ important findings first, and wording that cannot be read as "the data is right"
   is right". Explanations are "possible explanations … not a proven cause". History uses the same words.
 
 Tests: the coverage helper in `test_sensor.cjs`. Checked in the browser on the missing-rows and healthy examples.
+
+## Increment 85 — an honest verdict
+
+From a second outside review: files with value spikes, `ERR` codes in a number column or shuffled rows matched the
+reference in every comparison check, so the top of the page said "no inconsistency in the checks that ran" while the
+data profile below listed the problems.
+
+- **In-file problems count.** The verdict now counts the data profile's findings in the new file (outliers, values of
+  the wrong type, out-of-order or duplicate timestamps, gaps, level shifts and the rest) next to the differences from
+  the reference: "N problems found · 0 differences from the reference · N in the file". Profile findings the
+  investigation already turns into findings are not counted twice. Each one gets a card with its first records.
+- **Physical limits.** A sensor's name entry takes an optional minimum and maximum; values outside them count as
+  problems with their record numbers.
+- **What to do.** Every verdict and every card ends with one sentence on what to check next.
+- **Agent counts agree.** The capability map now names the code each of the 36 roles runs (agent-runtime executors and
+  sensor-team duties included): 17 implemented, 17 partial, 1 needs a model (A23), 1 disabled (A29 outside the sensor
+  team), none "planned only".
+- **Less on screen.** The side panel and the four-cell page guide are gone from every page; office name tags are larger.
+- **Setup.** `--postgres-bindir` is optional (only the legacy order-database scenario needs it). The README starts with
+  three steps and says that about ten tests need the protocol extras; [docs/README.md](../README.md) maps the documents.
+
+Tests: the verdict model, de-duplication, next action and limits in `test_sensor.cjs`; limits in
+`test_label_store.py`; the optional database in `test_workbench.py`. Checked in the browser with a spike file (1
+problem: outliers in `flow_lpm`), an `ERR` file (20 wrong-type values in `temp_c`) and a shuffled file (392 records out
+of time order).
+
+Not done: a run on a public real sensor dataset (needs a download, which needs the owner's approval) and a sensitivity
+setting.

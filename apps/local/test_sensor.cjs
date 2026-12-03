@@ -202,4 +202,35 @@ assert.deepEqual(S.saCoverage({records:400,skipped:[{check:'freshness',reason:'N
  {records:400,ran:13,skipped:[{check:'freshness',column:null,reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}]});
 assert.deepEqual(S.saCoverage({records:5,skipped:[]},{counts:{ok:14,changed:0,skipped:0}}),{records:5,ran:14,skipped:[]});
 assert.equal(S.SA_TOP,3);
+// Problems inside the file count in the verdict: a clean comparison with a broken file is not "consistent".
+{
+ const comparison={findings:[],not_evaluated:[],records:400,as_of:null,source_sha256:'a',baseline_digest:'b'};
+ const record={observations:[],hypotheses:[]};
+ const profile={findings:[
+  {check:'type_mismatch',column:'temp_c',count:20,records:[11,21],detail:{}},
+  {check:'flatline',column:'p',count:9,records:[1],detail:{}},  // already an observation of the investigation
+  {check:'timestamp_out_of_order',column:'ts',count:393,records:Array.from({length:30},(_,i)=>i+2),detail:{}}]};
+ const clean=S.saModel(comparison,record);
+ assert.equal(clean.state,'consistent');assert.equal(clean.count,0);assert.equal(S.saNextAction(clean),'sa.do.clean');
+ const m=S.saModel(comparison,record,profile);
+ assert.equal(m.state,'inconsistent');assert.equal(m.count,2);assert.equal(m.differences,0);
+ assert.deepEqual(m.inFile.map(p=>p.check),['type_mismatch','timestamp_out_of_order']);
+ assert.equal(m.inFile[1].records.length,20);
+ assert.equal(S.saNextAction(m),'sa.do.type_mismatch');
+ // an empty-value finding the comparison already flagged on the same column is not counted twice
+ const flagged={observations:[{id:'obs-1',source:'baseline',check:'empty_rate_change',column:'flow'}],hypotheses:[]};
+ assert.deepEqual(S.saInFile(flagged,{findings:[{check:'empty_rate',column:'flow',count:100,records:[]},{check:'empty_rate',column:'q',count:3}]}).map(p=>p.column),['q']);
+ assert.equal(S.saNextAction(S.saModel({...comparison,not_evaluated:[{check:'freshness'}]},record)),'sa.do.clean_partial');
+ assert.equal(S.saNextAction({findings:[{observation:{check:'volume_change'}}],inFile:[]}),'sa.do.volume_change');
+ assert.equal(S.saNextAction({findings:[{observation:{check:'novel'}}],inFile:[]}),'sa.do.other');
+ // physical limits from the sensor dictionary
+ const table={header:['ts','flow ','temp'],rows:[['1','-2','20'],['2','5',''],['3','x','90'],['4','70','21'],['5','','']]};
+ const hits=S.saLimitHits(table,{flow:{min:0,max:60},temp:{max:80},none:{min:0},blank:{label:'B'}});
+ assert.deepEqual(hits,[{check:'physical_limit',column:'flow',count:2,records:[1,4],detail:{min:0,max:60,low:-2,high:70}},
+  {check:'physical_limit',column:'temp',count:1,records:[3],detail:{min:null,max:80,low:90,high:90}}]);
+ assert.deepEqual(S.saLimitHits(table,null),[]);
+ const withHits=S.saModel(comparison,record,null,hits);
+ assert.equal(withHits.count,2);assert.equal(S.saNextAction(withHits),'sa.do.physical_limit');
+ for(const check of S.SA_DO)assert.ok(STRINGS['sa.do.'+check],check);
+}
 console.log('sensor analysis core verified.');

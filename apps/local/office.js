@@ -78,10 +78,10 @@ function ofDesk(desk,state){
  const screen=ofP(x-0.2,y-0.2,5.4);
  g.append(svgEl('rect',{class:'of-screen',x:screen[0]-OF_K*1.5,y:screen[1]-OF_K*0.2,width:OF_K*2.6,height:OF_K*1.6,rx:1.5}));
  // the name tag above the head
- const [tx,ty]=ofP(x-1.8,y-1.8,11.2),label=afName(id),w=Math.max(34,label.length*4.6+16);
+ const [tx,ty]=ofP(x-1.8,y-1.8,11.2),label=afName(id),w=Math.max(40,label.length*5.5+18);
  const tag=svgEl('g',{class:'of-tag'});
- tag.append(svgEl('rect',{x:tx-w/2,y:ty-8,width:w,height:13,rx:6.5}),svgEl('circle',{cx:tx-w/2+7,cy:ty-1.5,r:2.6,fill:OF_COLOR[state]}),
-  svgEl('text',{x:tx-w/2+13,y:ty+1.5},document.createTextNode(label)));
+ tag.append(svgEl('rect',{x:tx-w/2,y:ty-9.5,width:w,height:16,rx:8}),svgEl('circle',{cx:tx-w/2+8,cy:ty-1.5,r:3.2,fill:OF_COLOR[state]}),
+  svgEl('text',{x:tx-w/2+15,y:ty+2},document.createTextNode(label)));
  g.append(tag);
  g.addEventListener('click',()=>ofSelect(id));
  g.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();ofSelect(id);}});
