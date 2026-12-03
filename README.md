@@ -36,7 +36,7 @@ the list as a CSV. Reference files you use often can be kept in a small **refere
 next time instead of the files. Choose a **period** for a plain summary and a printable report.
 Pick any two analyses to **compare** them: which findings are new, gone or still there, and how each sensor moved.
 **Folder watching** analyses each new file that lands in a folder against a saved
-reference, while the page is open.
+reference, while the page is open, and can raise a desktop notification when one is inconsistent.
 
 The examples are generated data (`tools/build_sensor_examples.py`), not plant data. Findings are fixed-rule differences,
 not causes. The other pages below stay available under **Advanced**.

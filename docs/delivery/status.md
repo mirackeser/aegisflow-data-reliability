@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 77, a period summary and a printable history report, after increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 76 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 78, alerts for watched files, after increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 77 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -631,3 +631,23 @@ Tests: `svPeriod` and `svSummary` in `test_saved.cjs` (the calendar day, 7 and 3
 the latest one and the empty period). Checked in the browser: the four periods with keyboard focus kept on the chosen
 one, an empty period (the actions disappear), and the print layout with a comparison open. The print rules were
 applied on screen for this check; a real print dialog was not opened.
+
+## Increment 78 — alerts for watched files
+
+Folder watching only helps if the person notices the result, so the watcher can now raise an alert.
+
+- **Desktop notification** (opt-in). While watching, "Show a desktop notification when a watched file is
+  inconsistent" asks the browser for permission once. The choice is a preference kept in this browser, like the
+  language. When a watched file turns out inconsistent, the notification names the file and the number of
+  inconsistencies, with the first finding's sentence. Clicking it brings the page forward on that analysis. Consistent
+  files and analyses started by hand raise nothing. If the browser refuses or cannot show notifications, the panel
+  says so.
+- **Tab title.** While the tab is in the background, its title counts the inconsistent files that arrived, for
+  example "(2) Sensor data consistency analysis · AegisFlow". The count clears when the tab is shown again and
+  survives repaints in between.
+- Nothing leaves the computer: notifications are shown by the browser on this machine.
+
+Tests: `saAlert` in `test_sensor.cjs`. Checked in the browser with `Notification` and `document.hidden` stubbed in the
+page (no real permission was granted): turning the option on, a faulty file landing in the watched folder (one
+notification with the file and the finding's sentence, "(1)" in the title, kept through a repaint), and the count
+clearing when the tab was shown again.

@@ -1079,6 +1079,9 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 .sv-cmp-status{color:var(--muted);font-size:.86rem}.sv-cmp-sensor.changed .sv-cmp-status{color:var(--warn)}
 .sv-cmp-sensors details summary{cursor:pointer;color:var(--teal);padding:8px 0;min-height:44px}
 @media (max-width:640px){.sv-sides{grid-template-columns:1fr}.sv-cmp-arrow{transform:rotate(90deg);justify-self:center}}
+.sa-watch-notify{display:flex;align-items:flex-start;gap:10px;margin-top:12px;cursor:pointer;min-height:44px}
+.sa-watch-notify input{width:20px;height:20px;margin-top:2px;accent-color:var(--teal);flex:none}
+.sa-watch-notify>span{display:grid;gap:2px}.sa-watch-notify small{color:var(--muted)}
 .sv-summary .panel-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .sv-periods{display:flex;flex-wrap:wrap;gap:6px}
 .sv-period{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:inherit;font-size:.86rem;cursor:pointer}

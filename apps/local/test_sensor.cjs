@@ -177,4 +177,13 @@ for(const x of texts)assert.ok(STRINGS[x.happened.key]&&STRINGS[x.next.key],`${x
   if(c.findings.length)assert.deepEqual(S.saHeadline(c.findings[0]),headline[name],name);
  }
 }
+// The folder watcher's alert: only for an inconsistent result, with the first finding's headline.
+{
+ const finding={check:'distribution_shift',column:'temp',detail:{baseline_mean:20,current_mean:24,baseline_sd:1,current_sd:1}};
+ const r={fileName:'a.csv',summary:{state:'inconsistent',findings:2},model:{findings:[{finding,observation:{check:'distribution_shift',column:'temp',source:'baseline'}}]}};
+ assert.deepEqual(S.saAlert(r),{file:'a.csv',n:2,headline:{key:'sa.h.shift_up',params:{column:'temp',k:'4.0'}}});
+ assert.equal(S.saAlert({...r,summary:{state:'consistent',findings:0}}),null);
+ assert.equal(S.saAlert(null),null);
+ assert.deepEqual(S.saAlert({...r,model:{findings:[]}}).headline,null);
+}
 console.log('sensor analysis core verified.');
