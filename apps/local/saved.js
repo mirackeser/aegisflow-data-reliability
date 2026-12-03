@@ -111,7 +111,7 @@ function svItem(a){
    h('p',{class:'sv-when',text:when(a.saved_at)}),
    h('h3',{class:'sv-title',text:t('sv.state.'+a.summary.state,{n:N(a.summary.findings)})}),
    h('p',{class:'sv-files',text:t('sa.chosen',{ref:a.references.join(', '),file:a.file})}),
-   changed.length?h('p',{class:'sv-changed'},h('span',{text:t('sv.changed')}),...changed.slice(0,6).map(n=>h('code',{text:n})),
+   changed.length?h('p',{class:'sv-changed'},h('span',{text:t('sv.changed')}),...changed.slice(0,6).map(n=>h('code',{text:snName(n)})),
     changed.length>6?h('span',{text:t('sv.more',{n:N(changed.length-6)})}):null):null),
   h('div',{class:'sv-actions'},
    h('button',{type:'button',class:'primary',onclick:()=>saOpenSaved(a.id)},t('sv.open')),
@@ -161,7 +161,7 @@ function svMove(s){
 function svSensorRow(s){
  const status=s.stateChanged&&s.before&&s.after?t('sv.cmp.state',{a:t('sv.status.'+s.before.status),b:t('sv.status.'+s.after.status)}):null;
  return h('li',{class:'sv-cmp-sensor'+(s.after?.status==='changed'?' changed':'')},
-  h('code',{text:s.name}),h('span',{class:'sv-cmp-move',text:svMove(s)}),status?h('span',{class:'sv-cmp-status',text:status}):null);
+  h('code',{text:snName(s.name)}),h('span',{class:'sv-cmp-move',text:svMove(s)}),status?h('span',{class:'sv-cmp-status',text:status}):null);
 }
 function svFindingGroup(cls,key,items){
  if(!items.length)return null;
@@ -214,7 +214,7 @@ function svChart(name,points){
  const x=i=>l+(points.length>1?i/(points.length-1):0.5)*(W-l-r),y=v=>top+(hi-v)/(hi-lo)*(bottom-top);
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart sv-chart'+(narrow?' narrow':''),role:'img','aria-labelledby':'sv-chart-t sv-chart-d'});
  const title=svgEl('title',{id:'sv-chart-t'}),desc=svgEl('desc',{id:'sv-chart-d'});
- title.textContent=t('sv.chart.label',{name});
+ title.textContent=t('sv.chart.label',{name:snName(name)});
  desc.textContent=points.map(p=>t('sv.chart.point',{at:when(p.at),mean:blNum(p.mean),state:t('sv.status.'+p.status)})).join(' ');
  svg.append(title,desc);
  for(const v of saTicks(lo,hi))svg.append(svgEl('line',{x1:l,x2:W-r,y1:y(v),y2:y(v),class:'sa-grid'}),svgText(blNum(v),{x:l-8,y:y(v)+4,class:'sa-axis','text-anchor':'end'}));
@@ -234,11 +234,11 @@ function svTrendPanel(list){
  if(!sensors.some(s=>s.name===svSensor))svSensor=sensors[0].name;
  const points=svTrend(list,svSensor),sentence=svTrendText(points);
  const select=h('select',{id:'sv-sensor',onchange:e=>{svSensor=e.target.value;render();document.getElementById('sv-sensor')?.focus();}},
-  sensors.map(s=>h('option',{value:s.name,selected:s.name===svSensor?true:null,text:s.name})));
+  sensors.map(s=>h('option',{value:s.name,selected:s.name===svSensor?true:null,text:snName(s.name)})));
  return h('section',{class:'panel sv-trend','aria-labelledby':'sv-trend-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sv-trend-title',text:t('sv.trend.title')}),
    h('div',{class:'sv-pick'},h('label',{for:'sv-sensor',text:t('sv.trend.pick')}),select)),
-  h('p',{class:'sv-sentence',text:t(sentence.key,{name:svSensor,...Object.fromEntries(Object.entries(sentence.params).map(([k,v])=>[k,N(v)]))})}),
+  h('p',{class:'sv-sentence',text:t(sentence.key,{name:snName(svSensor),...Object.fromEntries(Object.entries(sentence.params).map(([k,v])=>[k,N(v)]))})}),
   points.length>=2?svChart(svSensor,points):null,
   h('p',{class:'hint',text:t('sv.trend.x')}));
 }
@@ -248,7 +248,7 @@ function svSentence(s){
  if(p.n!==undefined)p.n=N(p.n);
  for(const k of ['bad','ok','files'])if(p[k]!==undefined)p[k]=N(p[k]);
  if(p.at)p.at=when(p.at);
- if(p.list)p.list=p.list.map(([name,n])=>t('sv.sum.sensor',{name,n:N(n)})).join(', ');
+ if(p.list)p.list=p.list.map(([name,n])=>t('sv.sum.sensor',{name:snName(name),n:N(n)})).join(', ');
  return t(s.key,p);
 }
 function svPeriodChips(){
@@ -283,6 +283,7 @@ function svPrint(){
 }
 function renderSaved(){
  const root=$('screen-saved');
+ snLoad();
  const list=svList?svPeriod(svList,svPeriodKey):[];
  $('page-actions').replaceChildren(...(list.length?[h('button',{type:'button',class:'secondary',onclick:svDownload},t('sv.export')),
   h('button',{type:'button',class:'secondary',onclick:svPrint},saIcon('print'),h('span',{text:t('sv.report.print')}))]:[]),link('/analyze',t('sv.new'),'primary route'));

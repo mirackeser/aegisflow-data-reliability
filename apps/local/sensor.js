@@ -199,6 +199,13 @@ function saSteps({busy=false,result=null,ai=null}={}){
  return SA_STEPS.map((key,i)=>({key,state:i<at?'done':i===at?'active':'todo'}));
 }
 
+// The sensor dictionary's display name: the plain label (or the column name) with the unit in brackets.
+function saSensorName(labels,name){
+ const entry=labels&&Object.prototype.hasOwnProperty.call(labels,name)?labels[name]:null;
+ if(!entry)return name;
+ const base=entry.label||name;
+ return entry.unit?`${base} (${entry.unit})`:base;
+}
 // What to tell the person about a file the folder watcher analysed: nothing for a consistent file, otherwise the file,
 // the number of findings and the first finding's headline (a key and parameters; the page words it).
 function saAlert(r){
@@ -208,7 +215,7 @@ function saAlert(r){
 }
 
 if(typeof module!=='undefined')module.exports={SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
- saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert};
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
@@ -334,6 +341,48 @@ function saLibraryRow(){
    h('button',{type:'submit',class:'primary',disabled:saLibBusy},t('sa.lib.save')),
    h('button',{type:'button',class:'secondary',onclick:()=>{saLibNaming=false;render();}},t('sa.lib.cancel'))):null,
   saLibMessage?h('p',{class:'hint',role:'status',text:saLibMessage}):null);
+}
+// ---------- sensor dictionary ----------
+// A plain name and unit per column, kept by the workbench (labels.json) and shown wherever the column appears. It
+// changes only the display: the files, the checks, the saved analyses and the CSV keep the column names.
+let saLabels={},saLabelsState='',saLabelOpen=false,saLabelBusy=false,saLabelMessage='';
+function snName(name){return saSensorName(saLabels,name);}
+function snCell(name){
+ const shown=snName(name);
+ return shown===name?h('code',{text:name}):h('span',{class:'sn-cell'},h('span',{text:shown}),h('code',{text:name}));
+}
+async function snLoad(){
+ if(saLabelsState||!connected)return;
+ saLabelsState='loading';
+ try{saLabels=(await request('/api/labels')).labels;}catch{saLabels={};}
+ saLabelsState='loaded';
+ if(['analyze','saved'].includes(document.body.dataset.screen))render();
+}
+async function snSave(form,columns){
+ const labels=Object.fromEntries(columns.map((c,i)=>[c,{label:form.elements['sn-label-'+i].value,unit:form.elements['sn-unit-'+i].value}]));
+ saLabelBusy=true;saLabelMessage='';
+ try{saLabels=(await request('/api/labels/save','POST',JSON.stringify({labels}),JSON_HEADERS)).labels;saLabelMessage=t('sn.saved');}
+ catch(error){saLabelMessage=error.message;}
+ saLabelBusy=false;render();
+ document.getElementById('sn-summary')?.focus();
+}
+function snPanel(r){
+ const columns=[...new Set(r.curHeader||[])];
+ if(!columns.length)return null;
+ const named=columns.filter(c=>snName(c)!==c).length;
+ return h('details',{class:'panel sn-panel sa-noprint',open:saLabelOpen||null,ontoggle:e=>{saLabelOpen=e.target.open;}},
+  h('summary',{id:'sn-summary'},h('span',{class:'sn-summary-title',text:t('sn.title')}),
+   h('span',{class:'hint',text:named?t('sn.count',{n:N(named),total:N(columns.length)}):t('sn.none')})),
+  h('p',{class:'hint',text:t('sn.x')}),
+  h('form',{class:'sn-form',onsubmit:e=>{e.preventDefault();snSave(e.target,columns);}},
+   h('div',{class:'sn-table-wrap'},h('table',{class:'sn-table'},
+    h('thead',{},h('tr',{},h('th',{scope:'col',text:t('sn.column')}),h('th',{scope:'col',text:t('sn.label')}),h('th',{scope:'col',text:t('sn.unit')}))),
+    h('tbody',{},columns.map((c,i)=>h('tr',{},
+     h('th',{scope:'row'},h('code',{text:c})),
+     h('td',{},h('input',{type:'text',name:'sn-label-'+i,maxlength:'80','aria-label':t('sn.label.for',{column:c}),placeholder:t('sn.label.ph'),value:saLabels[c]?.label||''})),
+     h('td',{},h('input',{type:'text',name:'sn-unit-'+i,maxlength:'20',class:'sn-unit','aria-label':t('sn.unit.for',{column:c}),placeholder:t('sn.unit.ph'),value:saLabels[c]?.unit||''}))))))),
+   h('div',{class:'button-row'},h('button',{type:'submit',class:'primary',disabled:saLabelBusy},t('sn.save'))),
+   saLabelMessage?h('p',{class:'hint',role:'status',text:saLabelMessage}):null));
 }
 // ---------- folder watching ----------
 // The workbench watches one folder; while a page is open, each new file there is analysed against a saved reference
@@ -730,7 +779,7 @@ function saMatrix(r){
    h('table',{class:'sa-table'},
     h('thead',{},h('tr',{},['sa.matrix.column','sa.matrix.schema','sa.matrix.empty','sa.matrix.dist'].map(k=>h('th',{scope:'col',text:t(k)})))),
     h('tbody',{},hm.columns.map(c=>h('tr',{class:[c.schema,c.empty,c.distribution].some(x=>x.state==='changed')?'hot':null},
-     h('th',{scope:'row'},h('code',{text:c.name})),cell(c.schema,'schema'),cell(c.empty,'empty_rate_change'),cell(c.distribution,'distribution_shift')))))));
+     h('th',{scope:'row'},snCell(c.name)),cell(c.schema,'schema'),cell(c.empty,'empty_rate_change'),cell(c.distribution,'distribution_shift')))))));
 }
 
 // ---------- charts (SVG, presentation attributes and classes only) ----------
@@ -763,7 +812,7 @@ function saLineChart(name,r){
  const id='sa-ch-'+(++saChartId),summary=saChartSummary(sr);
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart'+(narrow?' narrow':''),role:'img','aria-labelledby':`${id}-t ${id}-d`});
  const title=svgEl('title',{id:id+'-t'}),desc=svgEl('desc',{id:id+'-d'});
- title.textContent=t('sa.chart.label',{column:name});desc.textContent=summary;
+ title.textContent=t('sa.chart.label',{column:snName(name)});desc.textContent=summary;
  svg.append(title,desc);
  for(const v of saTicks(lo,hi)){
   svg.append(svgEl('line',{x1:l,x2:W-rr,y1:y(v),y2:y(v),class:'sa-grid'}),svgText(blNum(v),{x:l-8,y:y(v)+4,class:'sa-axis','text-anchor':'end'}));
@@ -816,6 +865,7 @@ function saChart(item,r){
 // ---------- findings ----------
 function saHeadlineText(f,o){
  const {key,params}=saHeadline(f,o),p={...params};
+ if(p.column)p.column=snName(p.column);
  if(key==='sa.h.empty'){p.a=blShare(p.a);p.b=blShare(p.b);}
  if(key==='sa.h.rows_drop'||key==='sa.h.rows_increase'){p.range=saRange(p.lo,p.hi);p.n=N(p.n);}
  if(key==='sa.h.interval'){p.a=blDur(p.a);p.b=blDur(p.b);}
@@ -847,7 +897,7 @@ function saBest(item,rec){
  const probe=rec.probes.find(p=>p.outcomes[best.id]==='supports');
  return h('div',{class:'sa-best'},
   h('p',{class:'sa-best-label',text:t('sa.best.title')}),
-  h('p',{class:'sa-best-name'},hyIcon('supported'),h('strong',{text:t('hy.mech.'+best.mechanism)}),best.column?h('code',{text:best.column}):null),
+  h('p',{class:'sa-best-name'},hyIcon('supported'),h('strong',{text:t('hy.mech.'+best.mechanism)}),best.column?h('code',{text:snName(best.column)}):null),
   h('p',{class:'hint',text:t('hy.mech.'+best.mechanism+'.x')}),
   probe?h('p',{class:'sa-because',text:t('sa.best.because',{probe:hyProbeName(probe),values:hyValues(probe.measured)})}):null,
   item.supported.length>1?h('p',{class:'hy-meta',text:t('sa.best.more',{n:N(item.supported.length-1)})}):null,
@@ -860,14 +910,14 @@ function saFinding(item,i,r,byId,obsById){
  const bins=f?.check==='distribution_shift'?r.comparison.measurements.bin_shares?.[o.column]:null;
  return h('li',{class:'sa-finding'},
   h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
-   h('span',{class:'sa-check'},h('span',{text:name}),o.column?h('code',{text:o.column}):null)),
+   h('span',{class:'sa-check'},h('span',{text:name}),o.column?h('code',{text:snName(o.column)}):null)),
   h('h3',{class:'sa-headline',text:saHeadlineText(f,o)}),
   saMetrics(f),
   saChart(item,r),
   saBest(item,rec),
   h('details',{class:'sa-details',open:saPrinting||null},h('summary',{text:t('sa.details')}),
    detail?h('p',{class:'hint',text:detail}):null,
-   bins?h('div',{},h('h4',{text:t('bl.bins.title')}),blBinChart(o.column,bins)):null,
+   bins?h('div',{},h('h4',{text:t('bl.bins.title')}),blBinChart(snName(o.column),bins)):null,
    h('h4',{text:t('sa.cand.title')}),
    item.supported.length?h('ol',{class:'hy-cards'},item.supported.map(hp=>hyCard(hp,rec,byId,obsById))):h('p',{class:'sa-none',text:t('sa.cand.none')}),
    item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null));
@@ -901,7 +951,7 @@ function saComments(){
 function saSkipped(r){
  if(!r.model.skipped.length)return null;
  return h('section',{class:'panel','aria-labelledby':'sa-skipped-title'},h('div',{class:'panel-heading'},h('h2',{id:'sa-skipped-title',text:t('sa.skipped.title')}),chip(N(r.model.skipped.length),'muted')),
-  h('ul',{class:'bl-list'},r.model.skipped.map(n=>h('li',{},blIcon('skipped'),h('div',{},h('strong',{text:t('bl.check.'+n.check)}),n.column?h('code',{text:n.column}):null,h('p',{class:'hint',text:blReason(n)}))))));
+  h('ul',{class:'bl-list'},r.model.skipped.map(n=>h('li',{},blIcon('skipped'),h('div',{},h('strong',{text:t('bl.check.'+n.check)}),n.column?h('code',{text:snName(n.column)}):null,h('p',{class:'hint',text:blReason(n)}))))));
 }
 function saLimits(){
  return h('section',{class:'panel sa-limits','aria-labelledby':'sa-limits-title'},h('h2',{id:'sa-limits-title',text:t('sa.limits.title')}),h('p',{class:'hint',text:t('sa.limits.x')}));
@@ -922,6 +972,7 @@ function saPrintHead(r){
 let saDropGuard=false;
 function renderSensor(){
  const root=$('screen-analyze'),r=saResult;
+ snLoad();
  if(!saDropGuard){
   saDropGuard=true;
   for(const type of ['dragover','drop'])addEventListener(type,e=>{if(document.body.dataset.screen==='analyze'&&!e.defaultPrevented)e.preventDefault();});
@@ -942,5 +993,6 @@ function renderSensor(){
   r?saComments():null,
   r?saSkipped(r):null,
   r?profilePanel(r.profile):null,
+  r?snPanel(r):null,
   saLimits()].filter(Boolean));
 }

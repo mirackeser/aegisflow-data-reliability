@@ -186,4 +186,10 @@ for(const x of texts)assert.ok(STRINGS[x.happened.key]&&STRINGS[x.next.key],`${x
  assert.equal(S.saAlert(null),null);
  assert.deepEqual(S.saAlert({...r,model:{findings:[]}}).headline,null);
 }
+// The sensor dictionary's display name.
+assert.equal(S.saSensorName({TT1:{label:'Hat 1 sıcaklık',unit:'°C'}},'TT1'),'Hat 1 sıcaklık (°C)');
+assert.equal(S.saSensorName({TT1:{label:'',unit:'bar'}},'TT1'),'TT1 (bar)');
+assert.equal(S.saSensorName({TT1:{label:'Debi',unit:''}},'TT1'),'Debi');
+assert.equal(S.saSensorName({},'x'),'x');assert.equal(S.saSensorName(null,'x'),'x');
+assert.equal(S.saSensorName({},'constructor'),'constructor');
 console.log('sensor analysis core verified.');

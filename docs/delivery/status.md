@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 78, alerts for watched files, after increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 77 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 79, a sensor dictionary, after increment 78's alerts for watched files, increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 78 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -651,3 +651,22 @@ Tests: `saAlert` in `test_sensor.cjs`. Checked in the browser with `Notification
 page (no real permission was granted): turning the option on, a faulty file landing in the watched folder (one
 notification with the file and the finding's sentence, "(1)" in the title, kept through a repaint), and the count
 clearing when the tab was shown again.
+
+## Increment 79 — a sensor dictionary
+
+Plant columns are often codes such as `TT101_PV`. A person can now give each column a plain name and a unit once.
+
+- **Where.** Under an analysis result, "Sensor names and units" (folded) lists the columns of that file with a name
+  and a unit field each. It says how many are named.
+- **What it changes.** Only the display. The names, such as "Line 1 pressure (kPa)", are used in the finding
+  sentences, the health matrix (with the column name underneath), chart labels, the history's changed sensors, the
+  sensor trend, the period summary, the comparison and the reports. The files, the engine's checks, the saved
+  analyses and the CSV export keep the column names, so nothing already saved changes meaning.
+- **Store** (`label_store.py`, `GET /api/labels`, `POST /api/labels/save`). `labels.json` in the state directory:
+  owner-only, atomic writes, moved aside if unreadable. At most 500 sensors; a name has at most 80 characters and a
+  unit at most 20. Saving merges the given columns; an entry left empty is removed.
+
+Tests: `apps/local/test_label_store.py` (merge, removal, restart, limits, refusals, HTTP) and `saSensorName` in
+`test_sensor.cjs`. Checked in the browser: naming `pressure_kpa` on the unit-error example. The finding sentence
+became "Hat 1 basıncı (kPa), referansın yaklaşık 10 katı değer gösteriyor". The matrix, the history chips, the trend
+list and the period summary used the name at once.

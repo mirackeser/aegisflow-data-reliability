@@ -24,6 +24,7 @@ from baseline_store import BaselineStore, from_base64
 from analysis_store import AnalysisStore
 from reference_store import ReferenceStore
 from watch_store import FolderWatch
+from label_store import LabelStore
 from knowledge_base import MAX_TEXT_BYTES, MAX_USER_DOCUMENTS, KnowledgeBase
 from reference_documents import REFERENCE_DOCUMENTS
 from passage_eval import evaluate as evaluate_passages
@@ -64,6 +65,8 @@ ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'remove': 256}
 REFERENCE_BODY_LIMITS = {'save': 6800000, 'get': 512, 'remove': 512}
 # Folder watching: a folder path and a set name to start, one file name to take.
 WATCH_BODY_LIMITS = {'start': 2048, 'stop': 64, 'take': 1024}
+# The sensor dictionary: at most 500 entries of a column name, a label and a unit.
+LABEL_BODY_LIMIT = 160000
 # Simulated plant controls are small JSON objects.
 PLANT_BODY_LIMIT = 256
 # Committed synthetic files for the analysis page (tools/build_sensor_examples.py); served by exact name only.
@@ -103,6 +106,7 @@ class Workbench:
         self.analyses = AnalysisStore(self.root)
         self.references = ReferenceStore(self.root)
         self.watch = FolderWatch(self.root, self.references)
+        self.labels = LabelStore(self.root)
         self.agents = RunManager(baselines=self.baselines, retriever=knowledge_retriever(self.kb), store=RunStore(self.root))
         self.model_status = model_status
         self.decisions = DecisionStore(self.root)
@@ -349,6 +353,8 @@ def make_server(workbench, token, port=0, catalog=None):
                 self.respond(200, json.dumps(workbench.schemas.overview()).encode())
             elif self.path == '/api/references' and self.authorized():
                 self.respond(200, json.dumps(workbench.references.overview()).encode())
+            elif self.path == '/api/labels' and self.authorized():
+                self.respond(200, json.dumps(workbench.labels.overview()).encode())
             elif self.path == '/api/watch' and self.authorized():
                 self.respond(200, json.dumps(workbench.watch.status()).encode())
             elif self.path == '/api/analyses' and self.authorized():
@@ -576,6 +582,17 @@ def make_server(workbench, token, port=0, catalog=None):
                     table = normalize_table(from_base64(request['data_b64']))
                     table['csv_b64'] = base64.b64encode(table.pop('csv')).decode()
                     self.respond(200, json.dumps(table).encode())
+                except InputRejected as error:
+                    self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
+                except (ValueError, TypeError):
+                    self.respond(400, b'{}')
+                return
+            if self.path == '/api/labels/save':
+                body = self.read_body('application/json', LABEL_BODY_LIMIT)
+                if body is None:
+                    return
+                try:
+                    self.respond(200, json.dumps(workbench.labels.save(json.loads(body))).encode())
                 except InputRejected as error:
                     self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
                 except (ValueError, TypeError):
