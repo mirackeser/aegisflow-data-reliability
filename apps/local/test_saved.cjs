@@ -58,8 +58,11 @@ assert.deepEqual(S.saChartColumns({findings:[item('distribution_shift','a'),item
 // The CSV export: one mean column per sensor, quoting, and no formula injection.
 const exported=V.svCsv([{saved_at:'2026-12-02T10:00:00Z',file:'=cmd.csv',references:['a, b.csv','c.csv'],
  summary:{state:'inconsistent',findings:2,records:10,columns:[col('temp',21,'changed'),col('flow',5),col('ts',null)]}}]).split('\r\n');
-assert.equal(exported[0],'saved_at,file,references,state,findings,records,changed_sensors,mean:flow,mean:temp');
-assert.equal(exported[1],"2026-12-02T10:00:00Z,'=cmd.csv,\"a, b.csv; c.csv\",inconsistent,2,10,temp,5,21");
+assert.equal(exported[0],'saved_at,file,references,state,findings,records,changed_sensors,review,review_note,mean:flow,mean:temp');
+assert.equal(exported[1],"2026-12-02T10:00:00Z,'=cmd.csv,\"a, b.csv; c.csv\",inconsistent,2,10,temp,,,5,21");
+const reviewed=V.svCsv([{saved_at:'2026-12-02T10:00:00Z',file:'f.csv',references:['r.csv'],review:{verdict:'false_alarm',note:'=Sensor, swapped',at:'x'},
+ summary:{state:'inconsistent',findings:1,records:3,columns:[]}}]).split('\r\n');
+assert.equal(reviewed[1],"2026-12-02T10:00:00Z,f.csv,r.csv,inconsistent,1,3,,false_alarm,\"'=Sensor, swapped\"");
 assert.equal(exported[2],'');
 // Comparing two analyses: older first whatever the order given; findings by key; sensors by state, then by move.
 const A=analysis('a','2026-12-01T10:00:00Z',[col('temp',20),col('flow',5),col('level',10),col('old',1)]);
@@ -90,10 +93,20 @@ assert.equal(V.svPeriod(timeline,'all',now).length,4);
 // The summary of a period.
 const sum=V.svSummary(timeline);
 assert.deepEqual([sum.count,sum.bad,sum.ok,sum.from,sum.to,sum.latest.id],[4,2,2,'2026-10-01T08:00:00Z','2026-12-10T08:00:00Z','p1']);
-assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.latest.consistent']);
+assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.reviews_none','sv.sum.latest.consistent']);
 assert.deepEqual(sum.sentences[1].params.list,[['temp',2],['flow',1]]);
 assert.deepEqual(V.svSummary(timeline.filter(a=>a.summary.state!=='inconsistent')).sentences.map(s=>s.key),['sv.sum.count_clean','sv.sum.sensors_none','sv.sum.latest.consistent']);
 assert.deepEqual(V.svSummary([]).sentences,[{key:'sv.sum.none',params:{}}]);
+// The person's verdicts: counted in the summary; an inconsistent result without one is waiting for one.
+assert.deepEqual(sum.reviews,{confirmed:0,false_alarm:0,checking:0,open:2});
+const judged=timeline.map(a=>a.id==='p2'?{...a,review:{verdict:'false_alarm',note:'',at:'2026-12-07T08:00:00Z'}}:a);
+assert.deepEqual(judged.filter(V.svAwaiting).map(a=>a.id),['p3']);
+const jsum=V.svSummary(judged);
+assert.deepEqual(jsum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.reviews','sv.sum.latest.consistent']);
+assert.deepEqual(jsum.sentences[2].params,{confirmed:0,false_alarm:1,checking:0,open:1});
+assert.deepEqual(V.svSummary(judged.filter(a=>a.id==='p2')).sentences[2],{key:'sv.sum.reviews',params:{confirmed:0,false_alarm:1,checking:0,open:0}});
+for(const key of ['sv.sum.reviews','sv.sum.reviews_none','rv.title','rv.x','rv.your','rv.awaiting','rv.none','rv.print',
+ ...V.SV_REVIEWS.flatMap(v=>['rv.'+v,'rv.'+v+'.x'])])assert.ok(STRINGS[key],key);
 for(const key of ['sv.sum.count','sv.sum.count_clean','sv.sum.sensors','sv.sum.sensors_none','sv.sum.none','sv.sum.latest.inconsistent',
  'sv.sum.latest.consistent','sv.sum.latest.consistent_partial',...V.SV_PERIODS.map(p=>'sv.period.'+p)])assert.ok(STRINGS[key],key);
 console.log('history and saved-analysis core verified.');

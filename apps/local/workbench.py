@@ -61,7 +61,7 @@ BASELINE_BODY_LIMITS = {'save': 7200000, 'compare': 1400000, 'investigate': 1400
 AGENT_RUN_BODY_LIMIT = 2900000
 # A table file to convert (up to 5 MB as base64, plus its key); saved analyses carry the page's view of the result.
 CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
-ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'remove': 256}
+ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'review': 4096, 'remove': 256}
 REFERENCE_BODY_LIMITS = {'save': 6800000, 'get': 512, 'remove': 512}
 # Folder watching: a folder path and a set name to start, one file name to take.
 WATCH_BODY_LIMITS = {'start': 2048, 'stop': 64, 'take': 1024}
@@ -643,7 +643,7 @@ def make_server(workbench, token, port=0, catalog=None):
                 except (ValueError, TypeError):
                     self.respond(400, b'{}')
                 return
-            if self.path in ('/api/analyses/save', '/api/analyses/annotate', '/api/analyses/remove'):
+            if self.path in ('/api/analyses/save', '/api/analyses/annotate', '/api/analyses/review', '/api/analyses/remove'):
                 body = self.read_body('application/json', ANALYSIS_BODY_LIMITS[self.path.rsplit('/', 1)[1]])
                 if body is None:
                     return
@@ -655,6 +655,8 @@ def make_server(workbench, token, port=0, catalog=None):
                         result = workbench.analyses.save(request)
                     elif self.path.endswith('/annotate'):
                         result = workbench.analyses.annotate(request)
+                    elif self.path.endswith('/review'):
+                        result = workbench.analyses.review(request)
                     else:
                         workbench.analyses.remove(request.get('id'))
                         result = {'removed': request.get('id')}

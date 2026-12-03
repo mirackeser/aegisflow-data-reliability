@@ -52,6 +52,38 @@ class AnalysisStoreTests(unittest.TestCase):
             with self.assertRaises(KeyError):
                 missing()
 
+    def test_review_is_kept_cleared_and_survives_annotation_and_old_files(self):
+        store = AnalysisStore(self.tmp.name, clock=lambda: "2026-12-03T09:00:00Z")
+        saved = store.save(analysis())
+        self.assertIsNone(saved["review"])
+        reviewed = store.review({"id": saved["id"], "verdict": "false_alarm", "note": " Sensor\nswapped <b>during</b> service "})
+        self.assertEqual(reviewed["review"], {"verdict": "false_alarm", "note": "Sensor swapped bduring/b service",
+                                              "at": "2026-12-03T09:00:00Z"})
+        store.annotate({"id": saved["id"], "ai": {"state": "done"}, "run_id": None})
+        self.assertEqual(AnalysisStore(self.tmp.name).overview()["analyses"][0]["review"]["verdict"], "false_alarm")
+        self.assertIsNone(store.review({"id": saved["id"], "verdict": None, "note": ""})["review"])
+        for request in ({"id": saved["id"], "verdict": "maybe", "note": ""}, {"id": saved["id"], "verdict": "checking"},
+                        {"id": saved["id"], "verdict": "checking", "note": 5},
+                        {"id": saved["id"], "verdict": "checking", "note": "x" * 501}, [saved["id"]]):
+            with self.assertRaises(InputRejected, msg=str(request)):
+                store.review(request)
+        with self.assertRaises(KeyError):
+            store.review({"id": "an-0000000000000000", "verdict": "checking", "note": ""})
+        with self.assertRaises(InputRejected):  # the page cannot set a review while saving
+            store.save(analysis(review={"verdict": "confirmed", "note": "", "at": "2026-01-01"}))
+        # A file written before reviews existed still loads, without one.
+        path = Path(self.tmp.name) / FILE
+        data = json.loads(path.read_text())
+        for item in data["analyses"]:
+            item.pop("review")
+        path.write_text(json.dumps(data))
+        old = AnalysisStore(self.tmp.name)
+        self.assertFalse(old.rejected_on_load)
+        self.assertIsNone(old.overview()["analyses"][0]["review"])
+        data["analyses"][0]["review"] = {"verdict": "confirmed", "note": "", "at": "<script>"}
+        path.write_text(json.dumps(data))
+        self.assertTrue(AnalysisStore(self.tmp.name).rejected_on_load)
+
     def test_oldest_drop_out_at_the_limit(self):
         store = AnalysisStore(self.tmp.name, limit=3)
         ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]
@@ -121,6 +153,11 @@ class AnalysisHttpTests(unittest.TestCase):
         self.assertEqual(self.call("/api/analyses/" + saved["id"])[1]["view"], {"comparison": {"findings": []}})
         self.assertEqual(self.call("/api/analyses/an-0000000000000000")[0], 404)
         self.assertEqual(self.call("/api/analyses/annotate", {"id": saved["id"], "ai": {"state": "done"}, "run_id": None})[0], 200)
+        status, reviewed = self.call("/api/analyses/review", {"id": saved["id"], "verdict": "confirmed", "note": "Valve stuck"})
+        self.assertEqual((status, reviewed["review"]["verdict"]), (200, "confirmed"))
+        self.assertEqual(self.call("/api/analyses")[1]["analyses"][0]["review"]["note"], "Valve stuck")
+        self.assertEqual(self.call("/api/analyses/review", {"id": saved["id"], "verdict": "x", "note": ""})[0], 422)
+        self.assertEqual(self.call("/api/analyses/review", {"id": "an-0000000000000000", "verdict": None, "note": ""})[0], 404)
         self.assertEqual(self.call("/api/analyses/save", analysis(summary=None))[0], 422)
         self.assertEqual(self.call("/api/analyses/save", [1])[0], 400)
         self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[1], {"removed": saved["id"]})

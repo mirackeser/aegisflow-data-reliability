@@ -32,11 +32,11 @@ function svTrendText(points){
 function svCsv(analyses){
  const sensors=svSensors(analyses).map(s=>s.name).sort();
  const cell=v=>{let x=v===null||v===undefined?'':String(v);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;};
- const head=['saved_at','file','references','state','findings','records','changed_sensors',...sensors.map(n=>'mean:'+n)];
+ const head=['saved_at','file','references','state','findings','records','changed_sensors','review','review_note',...sensors.map(n=>'mean:'+n)];
  const rows=analyses.map(a=>{
   const by=Object.fromEntries(a.summary.columns.map(c=>[c.name,c]));
   return [a.saved_at,a.file,a.references.join('; '),a.summary.state,a.summary.findings,a.summary.records,
-   a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name).join('; '),...sensors.map(n=>by[n]?.mean??'')];
+   a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name).join('; '),a.review?.verdict??'',a.review?.note??'',...sensors.map(n=>by[n]?.mean??'')];
  });
  return [head,...rows].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
 }
@@ -77,6 +77,9 @@ function svPeriod(analyses,key,now=new Date()){
 }
 // The period in a few plain sentences: how many analyses and how they ended, the sensors changed most often, and the
 // latest one. Keys and raw parameters; the page formats them.
+// The person's own verdicts (``review``), and an inconsistent result that has none yet: it is waiting for one.
+const SV_REVIEWS=['confirmed','false_alarm','checking'];
+const svAwaiting=a=>a.summary.state==='inconsistent'&&!a.review;
 function svSummary(analyses){
  if(!analyses.length)return {count:0,sentences:[{key:'sv.sum.none',params:{}}],sensors:[],from:null,to:null};
  const by=s=>analyses.filter(a=>a.summary.state===s).length;
@@ -86,14 +89,18 @@ function svSummary(analyses){
  const files=new Set(analyses.map(a=>a.file)).size;
  const sentences=[{key:bad?'sv.sum.count':'sv.sum.count_clean',params:{n:analyses.length,bad,ok,files}}];
  sentences.push(sensors.length?{key:'sv.sum.sensors',params:{list:sensors.map(s=>[s.name,s.changed])}}:{key:'sv.sum.sensors_none',params:{}});
+ const reviews=Object.fromEntries(SV_REVIEWS.map(v=>[v,analyses.filter(a=>a.review?.verdict===v).length]));
+ reviews.open=analyses.filter(svAwaiting).length;
+ if(SV_REVIEWS.some(v=>reviews[v]))sentences.push({key:'sv.sum.reviews',params:reviews});
+ else if(reviews.open)sentences.push({key:'sv.sum.reviews_none',params:{n:reviews.open}});
  sentences.push({key:'sv.sum.latest.'+latest.summary.state,params:{file:latest.file,at:latest.saved_at,n:latest.summary.findings}});
- return {count:analyses.length,bad,ok,files,sensors,latest,from:ordered[0].saved_at,to:latest.saved_at,sentences};
+ return {count:analyses.length,bad,ok,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
 }
 
-if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,SV_PERIODS};
+if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,SV_PERIODS,SV_REVIEWS};
 
 // ---------- browser ----------
-let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false;
+let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
 async function svLoad(){
  if(svLoading||!connected)return;
  svLoading=true;svFailed=false;
@@ -102,6 +109,7 @@ async function svLoad(){
  if(document.body.dataset.screen==='saved')render();
 }
 const SV_TONE={inconsistent:'warn',consistent:'ok',consistent_partial:'info'};
+const SV_REVIEW_TONE={confirmed:'bad',false_alarm:'ok',checking:'info'};
 function svItem(a){
  const changed=a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name);
  const tone=SV_TONE[a.summary.state];
@@ -111,6 +119,9 @@ function svItem(a){
    h('p',{class:'sv-when',text:when(a.saved_at)}),
    h('h3',{class:'sv-title',text:t('sv.state.'+a.summary.state,{n:N(a.summary.findings)})}),
    h('p',{class:'sv-files',text:t('sa.chosen',{ref:a.references.join(', '),file:a.file})}),
+   a.review?h('p',{class:'sv-review'},chip(t('rv.your',{verdict:t('rv.'+a.review.verdict)}),SV_REVIEW_TONE[a.review.verdict]),
+    a.review.note?h('span',{class:'sv-review-note',text:a.review.note}):null)
+    :svAwaiting(a)?h('p',{class:'sv-review'},chip(t('rv.awaiting'),'muted')):null,
    changed.length?h('p',{class:'sv-changed'},h('span',{text:t('sv.changed')}),...changed.slice(0,6).map(n=>h('code',{text:snName(n)})),
     changed.length>6?h('span',{text:t('sv.more',{n:N(changed.length-6)})}):null):null),
   h('div',{class:'sv-actions'},
@@ -246,7 +257,7 @@ function svTrendPanel(list){
 function svSentence(s){
  const p={...s.params};
  if(p.n!==undefined)p.n=N(p.n);
- for(const k of ['bad','ok','files'])if(p[k]!==undefined)p[k]=N(p[k]);
+ for(const k of ['bad','ok','files','confirmed','false_alarm','checking','open'])if(p[k]!==undefined)p[k]=N(p[k]);
  if(p.at)p.at=when(p.at);
  if(p.list)p.list=p.list.map(([name,n])=>t('sv.sum.sensor',{name:snName(name),n:N(n)})).join(', ');
  return t(s.key,p);
@@ -295,7 +306,8 @@ function renderSaved(){
   return;
  }
  if(!svList.length){root.replaceChildren(h('section',{class:'panel'},empty('sv.empty.t','sv.empty.x',link('/analyze',t('sv.new'),'primary route'))));return;}
- const oldestFirst=[...list].reverse();
+ const oldestFirst=[...list].reverse(),awaiting=list.filter(svAwaiting).length;
+ const shown=svAwaitingOnly&&!svPrinting?list.filter(svAwaiting):list;
  root.replaceChildren(...[
   svPrintHead(list),
   svSummaryPanel(list),
@@ -303,5 +315,9 @@ function renderSaved(){
   list.length?svTrendPanel(oldestFirst):null,
   list.length?h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
    h('div',{class:'panel-heading'},h('h2',{id:'sv-list-title',text:t('sv.list.title')}),h('small',{text:t('sv.list.keep')})),
-   h('ol',{class:'sv-list'},list.map(svItem))):null].filter(Boolean));
+   awaiting||svAwaitingOnly?h('div',{class:'sv-periods sa-noprint',role:'group','aria-label':t('rv.filter.label')},
+    [[false,t('rv.filter.all',{n:N(list.length)})],[true,t('rv.filter.awaiting',{n:N(awaiting)})]].map(([on,label])=>
+     h('button',{type:'button',class:'sv-period'+(svAwaitingOnly===on?' on':''),'aria-pressed':svAwaitingOnly===on?'true':'false',
+      onclick:()=>{svAwaitingOnly=on;render();document.querySelector('.sv-list-panel .sv-period.on')?.focus();}},label))):null,
+   shown.length?h('ol',{class:'sv-list'},shown.map(svItem)):h('p',{class:'hint',text:t('rv.filter.none')})):null].filter(Boolean));
 }

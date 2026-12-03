@@ -6,6 +6,10 @@ its mean and whether it changed) and the page's own view of the result (the engi
 explanations, the health matrix and downsampled series for the charts), so a past result can be reopened without the
 original files. The raw files are never stored. The store keeps the newest ``MAX_ANALYSES``; older ones drop out.
 
+A person can add their own verdict to a saved analysis afterwards (``review``): a real problem, a false alarm or still
+being checked, with a short note and the time it was given. It is the person's judgement, kept next to the engine's
+result and never mixed into it. Files written before this field existed still load (it is then absent, read as none).
+
 Everything here is the user's own result on their own computer. It is shown with ``textContent`` only and is never
 followed as an instruction. A file that does not parse is moved aside, as the other stores do, and the store starts empty.
 """
@@ -32,6 +36,8 @@ ANALYSIS_ID = re.compile(r"an-[0-9a-f]{16}")
 RUN_ID = re.compile(r"run-[0-9a-f]{24}")
 AS_OF = re.compile(r"[0-9T:.+\-Z ]{1,40}")
 SUMMARY_KEYS = {"id", "saved_at", "file", "references", "as_of", "summary", "run_id", "has_ai"}
+REVIEWS = ("confirmed", "false_alarm", "checking")
+MAX_NOTE_CHARS = 500
 
 
 def _name(value):
@@ -77,6 +83,25 @@ def _run_id(value):
     return value
 
 
+def _review(value):
+    """The person's verdict on an analysis, or None. Its time is set by the store, not taken from the page."""
+    if value is None:
+        return None
+    if type(value) is not dict or set(value) != {"verdict", "note", "at"} or value["verdict"] not in REVIEWS \
+            or type(value["note"]) is not str or type(value["at"]) is not str or not AS_OF.fullmatch(value["at"]):
+        raise InputRejected("The review is malformed")
+    return {"verdict": value["verdict"], "note": _note(value["note"]), "at": value["at"]}
+
+
+def _note(value):
+    if type(value) is not str:
+        raise InputRejected("The note must be text")
+    cleaned = " ".join("".join(c if c.isprintable() else " " for c in value if c not in "<>").split())
+    if len(cleaned) > MAX_NOTE_CHARS:
+        raise InputRejected("The note is longer than %d characters" % MAX_NOTE_CHARS)
+    return cleaned
+
+
 def _size(value):
     return len(json.dumps(value, separators=(",", ":")).encode())
 
@@ -87,7 +112,8 @@ def _now():
 
 def _public(item):
     return {"id": item["id"], "saved_at": item["saved_at"], "file": item["file"], "references": item["references"],
-            "as_of": item["as_of"], "summary": item["summary"], "run_id": item["run_id"], "has_ai": item["ai"] is not None}
+            "as_of": item["as_of"], "summary": item["summary"], "run_id": item["run_id"], "has_ai": item["ai"] is not None,
+            "review": item["review"]}
 
 
 class AnalysisStore:
@@ -110,7 +136,7 @@ class AnalysisStore:
             raise ValueError("Analysis file is malformed")
         items = []
         for item in data["analyses"]:
-            if type(item) is not dict or set(item) != SUMMARY_KEYS - {"has_ai"} | {"view", "ai"} \
+            if type(item) is not dict or set(item) - {"review"} != SUMMARY_KEYS - {"has_ai"} | {"view", "ai"} \
                     or not ANALYSIS_ID.fullmatch(str(item["id"])) or type(item["saved_at"]) is not str \
                     or type(item["view"]) is not dict or item["ai"] is not None and type(item["ai"]) is not dict:
                 raise ValueError("Analysis file is malformed")
@@ -135,7 +161,8 @@ class AnalysisStore:
             raise InputRejected("The model comment is malformed or too large")
         item = {"id": analysis_id, "saved_at": saved_at, "file": _name(request.get("file")),
                 "references": [_name(r) for r in references], "as_of": as_of, "summary": _summary(request.get("summary")),
-                "run_id": _run_id(request.get("run_id")), "view": view, "ai": ai}
+                "run_id": _run_id(request.get("run_id")), "view": view, "ai": ai,
+                "review": _review(request.get("review"))}
         if _size(item) > MAX_RECORD_BYTES + MAX_AI_BYTES:
             raise InputRejected("The analysis is too large to save")
         return item
@@ -183,6 +210,23 @@ class AnalysisStore:
             index = self._index(request["id"])
             item = self._clean({**self.items[index], "ai": request["ai"], "run_id": request["run_id"]},
                                self.items[index]["id"], self.items[index]["saved_at"])
+            items = self.items[:index] + [item] + self.items[index + 1:]
+            self._save(items)
+            self.items = items
+        return _public(item)
+
+    def review(self, request):
+        """Record (or, with verdict null, clear) the person's own verdict and note on a saved analysis."""
+        if type(request) is not dict or set(request) != {"id", "verdict", "note"}:
+            raise InputRejected("A review needs id, verdict and note")
+        verdict = request["verdict"]
+        if verdict is not None and verdict not in REVIEWS:
+            raise InputRejected("The verdict must be one of: %s" % ", ".join(REVIEWS))
+        note = _note(request["note"])
+        review = None if verdict is None else {"verdict": verdict, "note": note, "at": self.clock()}
+        with self.lock:
+            index = self._index(request["id"])
+            item = {**self.items[index], "review": review}
             items = self.items[:index] + [item] + self.items[index + 1:]
             self._save(items)
             self.items = items
