@@ -1,6 +1,6 @@
 # Implementation status and increment history
 
-Latest implementation: increment 80, several new files at once, after increment 79's sensor dictionary, increment 78's alerts for watched files, increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 79 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
+Latest implementation: increment 81, the person's verdict on a result, after increment 80's several new files at once, increment 79's sensor dictionary, increment 78's alerts for watched files, increment 77's period summary and report, increment 76's comparison, increment 75's folder watching and increment 74's reference library and history export, on top of increment 73's one-click start, real files, saved history and agent workflow (see the last sections). Increments 46 to 81 are recorded below; [increment 45](increment-45.md) remains the record of the retained evaluation campaigns.
 
 This record distinguishes delivered capabilities from the original target architecture. The six-layer design, 36-role catalog and 16-week plan are reference targets, not a claim that all layers or roles are running.
 
@@ -687,3 +687,27 @@ Files often arrive together, for example one per shift. The "new file" zone now 
 Tests: `saBatchCount` in `test_sensor.cjs`. Checked in the browser: three files (consistent, shifted, more shifted)
 gave three saved analyses and "2 with an inconsistency". A two-file batch showed that opening an earlier file keeps
 the list and moves the marker.
+
+## Increment 81 — the person's verdict on a result
+
+The engine says whether a file is consistent with its references; only a person can say what an inconsistency turned
+out to be. A saved analysis can now carry that verdict.
+
+- **Where.** Below the findings and the model comment, a "Your verdict" panel offers three choices (real problem,
+  false alarm, being checked) and an optional note of up to 500 characters. It can be updated or removed later. It
+  appears for every saved result, new or reopened.
+- **Kept apart.** The verdict is stored with the saved analysis (`POST /api/analyses/review`, the time is set by the
+  workbench) and never changes the engine's result, the findings or the model comment. Saved histories written before
+  this increment load unchanged, without a verdict.
+- **History.** Each analysis shows "Your verdict: …" with its note, or "Waiting for your verdict" when it is
+  inconsistent and has none. A filter lists only those waiting. The period summary counts the verdicts and the
+  inconsistent results still without one; the CSV has `review` and `review_note` columns; the printed analysis and
+  history reports include the verdict.
+
+This is the person's own label, not a measure of the engine's accuracy: no rate is computed from it here.
+
+Tests: the store's review, clearing, refusals and loading an older file in `test_analysis_store.py`; the summary,
+the waiting filter and the CSV columns in `test_saved.cjs`. Checked in the browser on the existing history (21
+analyses, loaded without change): saving with no choice asks for one; "False alarm" with a note was saved, shown in
+the verdict note, the history list, the summary ("false alarm 1 … without a verdict: 14"), the filter and the CSV;
+the printed view shows it as text; removing it restored "No verdict yet".

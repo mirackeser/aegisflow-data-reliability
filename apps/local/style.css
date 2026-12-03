@@ -1096,6 +1096,24 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 .sn-table input.sn-unit{max-width:8rem}
 .sv-summary .panel-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .sv-periods{display:flex;flex-wrap:wrap;gap:6px}
+.sv-list-panel>.sv-periods{margin:0 0 12px}
+.sv-review{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 0 0;font-size:.84rem}
+.sv-review-note{color:var(--muted);overflow-wrap:anywhere}.sv-review-note::before{content:"“"}.sv-review-note::after{content:"”"}
+.rv-form{display:grid;gap:10px}
+.rv-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rv-choice{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:2px 10px;min-height:56px;padding:10px 14px;text-align:left;border-radius:12px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;cursor:pointer}
+.rv-choice .sa-ico{grid-row:1/3;width:20px;height:20px;color:var(--muted)}
+.rv-choice-t{font-weight:700}.rv-choice small{grid-column:2;color:var(--muted);font-size:.8rem;line-height:1.35}
+.rv-choice:hover{border-color:var(--teal)}
+.rv-choice.on{border-width:2px;padding:9px 13px}
+.rv-choice.confirmed.on{border-color:var(--bad);background:rgba(255,111,127,.08)}.rv-choice.confirmed.on .sa-ico{color:var(--bad)}
+.rv-choice.false_alarm.on{border-color:var(--ok);background:rgba(62,230,160,.07)}.rv-choice.false_alarm.on .sa-ico{color:var(--ok)}
+.rv-choice.checking.on{border-color:var(--info);background:rgba(106,183,255,.08)}.rv-choice.checking.on .sa-ico{color:var(--info)}
+.rv-note-label{font-size:.86rem;color:var(--muted)}
+.rv-note{width:100%;box-sizing:border-box;min-height:64px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font:inherit;resize:vertical}
+.rv-status{margin:0;min-height:1.2em}
+.rv-quote{font-style:italic}
+@media (max-width:700px){.rv-choices{grid-template-columns:1fr}}
 .sv-period{min-height:40px;padding:6px 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);font:inherit;font-size:.86rem;cursor:pointer}
 .sv-period:hover{color:var(--text)}.sv-period.on{border-color:var(--teal);color:var(--teal);background:rgba(53,240,216,.08)}
 .sv-summary-text{display:grid;gap:6px;margin:6px 0 12px}.sv-summary-text p{margin:0;line-height:1.55}

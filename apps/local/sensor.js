@@ -587,10 +587,10 @@ async function saSave(seq){
   const saved=await request('/api/analyses/save','POST',JSON.stringify({file:r.fileName,references:r.refNames,as_of:r.body.as_of??null,
    summary:r.summary,run_id:null,view}),JSON_HEADERS);
   if(seq!==saSeq)return;
-  r.savedId=saved.id;r.savedAt=saved.saved_at;svList=null;
+  r.savedId=saved.id;r.savedAt=saved.saved_at;r.review=saved.review||null;svList=null;
   if(saAi&&saAi.state!=='running'&&saAi.state!=='busy')saAnnotate(r);
  }catch{if(seq===saSeq){r.saveFailed=true;}}
- if(seq===saSeq)document.getElementById('sa-saved')?.replaceWith(saSavedNote(r));
+ if(seq===saSeq){document.getElementById('sa-saved')?.replaceWith(saSavedNote(r));document.getElementById('sa-review')?.replaceWith(saReviewPanel(r));}
 }
 // The model comment (and its run, for the agent workflow) joins the saved analysis once the run has answered.
 function saAnnotate(r){
@@ -600,7 +600,61 @@ function saAnnotate(r){
 function saSavedNote(r){
  return h('p',{class:'sa-saved-note sa-noprint',id:'sa-saved'},
   r.saveFailed?h('span',{text:t('sa.saved.failed')}):r.savedId?[saIcon('check'),h('span',{text:t(r.reopened?'sa.saved.reopened':'sa.saved.ok',{at:when(r.savedAt)})}),
+   r.review?chip(t('rv.your',{verdict:t('rv.'+r.review.verdict)}),RV_TONE[r.review.verdict]):null,
    h('a',{href:'/saved',class:'route text-link',text:t('sa.saved.history')})]:h('span',{text:t('sa.saved.saving')}));
+}
+// ---------- the person's verdict ----------
+// After the engine's result the person can record what it turned out to be: a real problem, a false alarm, or still
+// being checked, with a short note. It is kept with the saved analysis and shown in the history and the reports, next
+// to the engine's result; it never changes that result. The panel alone is repainted, so focus stays where it was.
+const SA_REVIEWS=['confirmed','false_alarm','checking'],RV_TONE={confirmed:'bad',false_alarm:'ok',checking:'info'};
+const RV_ICON={confirmed:'warn',false_alarm:'ok',checking:'info'};
+let saReviewDraft=null,saReviewBusy=false,saReviewMessage='';
+function saReviewFor(r){
+ if(saReviewDraft?.id!==r.savedId){saReviewDraft={id:r.savedId,verdict:r.review?.verdict||null,note:r.review?.note||''};saReviewMessage='';}
+ return saReviewDraft;
+}
+function saReviewPanel(r){
+ const rv=r.review;
+ if(!r.savedId||saPrinting&&!rv)return h('div',{id:'sa-review',hidden:true});
+ if(saPrinting)return h('section',{class:'panel sa-review',id:'sa-review'},h('h2',{text:t('rv.title')}),
+  h('p',{text:t('rv.print',{verdict:t('rv.'+rv.verdict),at:when(rv.at)})}),rv.note?h('p',{class:'rv-quote',text:rv.note}):null);
+ const d=saReviewFor(r);
+ return h('section',{class:'panel sa-review',id:'sa-review','aria-labelledby':'sa-review-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-review-title',text:t('rv.title')}),
+   rv?chip(t('rv.'+rv.verdict),RV_TONE[rv.verdict]):chip(t('rv.none'),r.model.count?'warn':'muted')),
+  h('p',{class:'hint',text:t('rv.x')}),
+  h('form',{class:'rv-form',onsubmit:e=>{e.preventDefault();saReviewSave(r,false);}},
+   h('div',{class:'rv-choices',role:'group','aria-label':t('rv.choose')},SA_REVIEWS.map(v=>
+    h('button',{type:'button',class:'rv-choice '+v+(d.verdict===v?' on':''),'aria-pressed':d.verdict===v?'true':'false',
+     onclick:()=>{d.verdict=d.verdict===v?null:v;saReviewMessage='';saReviewPaint('.rv-choice.'+v);}},
+     saIcon(RV_ICON[v]),h('span',{class:'rv-choice-t',text:t('rv.'+v)}),h('small',{text:t('rv.'+v+'.x')})))),
+   h('label',{class:'rv-note-label',for:'rv-note',text:t('rv.note')}),
+   h('textarea',{id:'rv-note',class:'rv-note',name:'note',maxlength:'500',rows:'3',placeholder:t('rv.note.ph'),
+    oninput:e=>{d.note=e.target.value;},text:d.note}),
+   h('div',{class:'button-row'},
+    h('button',{type:'submit',class:'primary',id:'rv-save',disabled:saReviewBusy},t(rv?'rv.update':'rv.save')),
+    rv?h('button',{type:'button',class:'text-button',id:'rv-clear',disabled:saReviewBusy,onclick:()=>saReviewSave(r,true)},t('rv.clear')):null),
+   h('p',{class:'hint rv-status',role:'status',text:saReviewMessage||(rv?t('rv.at',{at:when(rv.at)}):'')})));
+}
+function saReviewPaint(focus){
+ const old=document.getElementById('sa-review');
+ if(!old||!saResult)return;
+ old.replaceWith(saReviewPanel(saResult));
+ document.getElementById('sa-saved')?.replaceWith(saSavedNote(saResult));
+ if(focus)document.querySelector('#sa-review '+focus)?.focus();
+}
+async function saReviewSave(r,clear){
+ const d=saReviewFor(r);
+ if(!clear&&!d.verdict){saReviewMessage=t('rv.pick');saReviewPaint('.rv-choice');return;}
+ saReviewBusy=true;saReviewPaint();
+ try{
+  const saved=await request('/api/analyses/review','POST',JSON.stringify({id:r.savedId,verdict:clear?null:d.verdict,note:clear?'':d.note}),JSON_HEADERS);
+  r.review=saved.review;saReviewDraft=null;svList=null;
+  saReviewFor(r);saReviewMessage=t(saved.review?'rv.saved':'rv.cleared',{at:when(saved.review?.at)});
+ }catch{saReviewMessage=t('rv.failed');}
+ saReviewBusy=false;
+ if(saResult===r)saReviewPaint('#rv-save');
 }
 // Reopen a saved analysis: the verdict, findings and charts come from the saved view; the files are not needed.
 async function saOpenSaved(id){
@@ -613,7 +667,7 @@ async function saOpenSaved(id){
   const v=item.view;
   saResult={model:saModel(v.comparison,v.record),record:v.record,profile:v.profile,body:{as_of:item.as_of},example:v.example||null,
    refNames:item.references,fileName:item.file,notes:v.notes||[],comparison:v.comparison,refHeader:v.refHeader,curHeader:v.curHeader,
-   health:v.health,series:v.series||{},summary:item.summary,savedId:item.id,savedAt:item.saved_at,reopened:true};
+   health:v.health,series:v.series||{},summary:item.summary,savedId:item.id,savedAt:item.saved_at,review:item.review||null,reopened:true};
   saAi=item.ai||{state:'not_asked'};
   navigate('/analyze');
   if(item.run_id){
@@ -1050,6 +1104,7 @@ function renderSensor(){
   r?saMatrix(r):null,
   r&&r.model.count?saFindings(r):null,
   r?saComments():null,
+  r?saReviewPanel(r):null,
   r?saSkipped(r):null,
   r?profilePanel(r.profile):null,
   r?snPanel(r):null,
