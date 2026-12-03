@@ -20,7 +20,8 @@ Start the [local workbench](apps/local/README.md) with `--open`: the page opens 
 `.xlsx`; semicolons, decimal commas and Windows Turkish text are read too), or click one of five synthetic examples
 (unit error, calibration offset, missing values, missing rows, healthy file). The page shows:
 
-- a verdict: consistent, consistent in the checks that ran, or the number of inconsistencies;
+- a verdict: the number of inconsistencies, or "no inconsistency in the checks that ran" (never "the data is right"), with its coverage: the whole file (no sampling), how many checks ran and each one that could not, with the reason;
+- the first three findings, the rest one click away, each with a possible explanation (never stated as a cause);
 - each inconsistency in plain words with its numbers, and the candidate explanations the fixed probes support (or the
   statement that none is supported);
 - the checks that could not run, with the reason;
