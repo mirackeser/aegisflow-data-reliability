@@ -1,39 +1,48 @@
 # Results in one page (for the thesis)
 
-This page uses only measured numbers. Each section names the report or tool that produced them, and every result can be
-re-run. Numbers in square brackets are 95 % Wilson intervals.
+This page uses only measured numbers. Sections 1–3 were re-measured on 2026-12-04 with the current code. Each section
+names the report or tool that produced its numbers, and every result can be re-run. Numbers in square brackets are 95 %
+Wilson intervals.
 
 ## 1. Synthetic data: false alarms
 
 | Measurement | Result | Source |
 | --- | --- | --- |
-| Whole analyses on 30 generated healthy file pairs, sensitive | 2 / 30 with any finding; 0 / 30 with a definite problem (both were spikes, shown as changes to review) | page logic (`sensor.js`) through the workbench API, measured 2026-12-04 |
-| Same, normal (default) | 0 / 30 | same |
+| 30 generated healthy file pairs, normal (default) | 0 / 30 with any finding | page logic (`sensor.js`) through the workbench API |
+| Same, sensitive | 2 / 30 with any finding; 0 / 30 with a problem (both were changes to review) | same |
 | Same, loose | 0 / 30 | same |
-| Spike checks on clean generated series, all splits | 1 false flag in 54,000 values (0.0019 % [0–0.01]) | [profiling.md](profiling.md) |
-| Reference comparison, held-out clean variants | 0 / 36 cases with an unexpected finding (4 variants × 9 groups) | [baseline.md](baseline.md) |
+| Spike checks on clean generated series, all splits | 1 false flag in 54,000 values (0.0019 % [0–0.01]) | [profiling.md](profiling.md) (the test suite checks it against the code) |
+| Reference comparison, held-out clean variants | 0 / 36 cases with an unexpected finding (4 variants × 9 groups) | [baseline.md](baseline.md) (same) |
 
 ## 2. Faults planted in real data: how many were found
 
-Data: UCI Air Quality, one year of hourly readings from a road-side multisensor device. The faults were planted into
-the real data, so their place is known. There are 26 pairs of consecutive two-week windows; in 20 of them a column was
-fit to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fault_trial.cjs). The method is in the
+Data: UCI Air Quality, one year of hourly readings from a road-side multisensor device. The faults were planted into the
+real data, so their place is known. There are 26 pairs of consecutive two-week windows; in 20 of them a column was fit
+to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fault_trial.cjs). The method is in the
 [trial](real-data-uci-air-quality.md).
 
-| Fault (20 planted each) | Found, normal | Of these, shown under "Problems" |
+| Fault (20 planted each) | Found, normal | Of these, under "Problems" |
 | --- | --- | --- |
-| Spike (+10 standard deviations, 3 values) | 16 | 4 |
+| Spike (+10 standard deviations, 3 values) | 16 | 16 |
 | Stuck sensor (24 h) | 18 | 17 |
 | Calibration offset (+2 standard deviations, half the window) | 13 | 4 |
-| Unit error (×10, half the window) | 18 | 4 |
+| Unit error (×10, half the window) | 18 | 17 |
 | Dropout (48 h empty) | 19 | 19 |
 | Duplicate rows (5) | 20 | 20 |
-| **All** | **104 / 120** | **68** |
+| **All** | **104 / 120** | **93** |
 
-- **Other sensitivities.** Sensitive found 106 / 120 and loose 108 / 120.
+- **Other sensitivities.** Sensitive found 106 / 120 (94 under "Problems") and loose 108 / 120 (95).
 - **Counting rule.** A fault is found only when a new check appears on the planted column, compared with the same
   window unmodified. These counts are therefore a lower bound.
-- **Where the rest appear.** The other 36 found faults appear under the folded "Changes to review".
+- **Where the rest appear.** The other 11 found faults are under the folded "Changes to review".
+
+**Rule for spikes and level shifts.**
+- A spike or level shift whose largest jump exceeds the reference column's whole observed range (max − min) is a
+  problem.
+- On unmodified pairs the ratio was at most 0.94 for spikes and 0.96 for level shifts, except one level shift at 1.55.
+- Planted spikes found were at least 1.12, and the jumps of planted unit errors at least 2.97.
+- The threshold is therefore 1. Before this rule, 4 of the 16 spikes and 4 of the 18 unit errors found were under
+  "Problems".
 
 ## 3. Unmodified real data: how much the tool reports
 
@@ -42,33 +51,34 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 | | Median per pair | Largest |
 | --- | --- | --- |
 | All findings | 14 | 31 |
-| Problems (definite) | 3 | 14 |
+| Problems | 3 | 16 |
 | Changes to review (folded) | 10 | 21 |
 
-Of the 368 problem cards on these pairs:
-
-| Check | Cards | Pairs with the check | Group on the page |
-| --- | --- | --- | --- |
-| Distribution shift | 132 | 25 | changes to review |
-| Isolated jump (spike) | 88 | 25 | changes to review |
-| Level shift | 66 | 24 | changes to review |
-| Empty-rate change | 48 | 12 | problems |
-| Empty values | 33 | 23 | problems |
-| Role change | 1 | 1 | problems |
-
-The problems here are mostly real: the dataset marks analyser outages as `-200`, which the trial blanked. The changes
-are differences between fortnights, which on outdoor hourly data come largely from weather and season. Without labels,
-they cannot be split into true and false alarms.
+- **Effect of the spike rule.** Over the 26 pairs, problems went from 115 to 118 cards. The median stayed 3 and the
+  largest went from 14 to 16.
+- **Cards by check.** Of the 369 cards:
+  - distribution shift 132;
+  - spikes 88;
+  - level shift 67;
+  - empty-rate change 48;
+  - empty values 33;
+  - role change 1.
+- **What the problems are.** Mostly analyser outages, the dataset's `-200` gaps, and distribution shifts with a
+  probe-supported mechanism.
+- **What the changes are.** Largely differences between fortnights from weather and season.
+- **No labels.** Without labels they cannot be split into true and false alarms.
 
 ## 4. Limits
 
 - **No natural fault labels.** Detection on real data was measured only on planted faults. Precision on real data
   cannot be computed.
 - **One real dataset.** The data comes from one device in one city over one year.
-- **Statistical faults are not separated from change.** A unit error or calibration offset that the fixed probes do
-  not support is shown as a change to review, not as a problem: 14 of the 18 unit errors found landed there.
+- **Small offsets stay changes.** A calibration offset that no probe supports and that stays within the reference's
+  range is a change to review: 9 of the 13 offsets found are there.
 - **The reference matters.** On real data the tool needs a reference from comparable conditions (season, operating
-  mode). A reference that has the same fault hides it; the page names columns where the reference has spikes.
+  mode).
+  - Against a March reference, November NOx jumps exceed March's whole range and count as problems.
+  - A reference that has the same fault hides it. The page names columns where the reference has spikes.
 - **Synthetic numbers are about synthetic data.** The generated series and pairs were built by the same authors as the
   checks.
 - **Model advice is advisory.** The local model's comment is advisory and checked by the Judge. No root cause, model

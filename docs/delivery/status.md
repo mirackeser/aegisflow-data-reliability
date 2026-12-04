@@ -929,3 +929,38 @@ A sixth review asked for fewer alarms on real data, without hiding anything.
 - **Thesis.** [Results in one page](../evaluation/thesis-summary.md) collects the measured numbers. The 30 generated
   healthy pairs were re-measured: sensitive 2 / 30 (both changes to review, 0 definite problems), normal 0 / 30,
   loose 0 / 30.
+
+## Increment 89 — severe spikes and shifts are problems
+
+A seventh review found a gap. Spikes of 500 on a flow of about 5 showed as "No definite problem · 1 change to review".
+On real data, only 4 of the 16 planted spikes found and 4 of the 18 unit errors found were under "Problems".
+
+- **Rule.** A spike or level-shift group whose largest jump exceeds the reference column's whole observed range
+  (max − min) is a problem. Such a group is also never left uncounted as "the reference has them too". Reference
+  ranges are kept with the reference rates; views saved before them are judged as when saved.
+- **Threshold 1, measured** at normal on the 26 UCI fortnight pairs:
+
+  | Groups | Largest jump ÷ reference range |
+  | --- | --- |
+  | Unmodified spike groups | at most 0.94 |
+  | Unmodified level shifts | at most 0.96, except one at 1.55 |
+  | Planted spikes found | at least 1.12 |
+  | Planted unit-error jumps | at least 2.97 |
+
+- **Results (normal).**
+
+  | | Before | After |
+  | --- | --- | --- |
+  | 500 flow spike | change to review | "1 problem found" (checked in the browser) |
+  | Planted spikes under "Problems" | 4 of 16 | 16 of 16 |
+  | Planted unit errors under "Problems" | 4 of 18 | 17 of 18 |
+  | All planted faults under "Problems" | 68 of 104 | 93 of 104 |
+  | Planted faults found | 104 / 120 | 104 / 120 (also 106 sensitive, 108 loose) |
+  | Unmodified pairs: problem median (largest) | 3 (14) | 3 (16) |
+  | Unmodified pairs: problem cards over 26 pairs | 115 | 118 |
+  | 30 healthy generated pairs: problems | — | 0 at every sensitivity |
+
+- **Title.** With only changes, the title says "N changes need review" ("İncelenmesi gereken N değişim var"), never
+  "no definite problem".
+- **Documents.** The thesis summary and the UCI trial hold only numbers re-measured with this code. This includes the
+  monthly comparisons: November 8 problems and 9 changes, April 4 and 9.
