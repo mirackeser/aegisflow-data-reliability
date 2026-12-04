@@ -22,6 +22,9 @@ report.
 3. Click one of the synthetic examples, or give it a reference CSV and a new CSV. Example files are in
    [`apps/local/examples/`](apps/local/examples/).
 
+For the presentation: a five-minute demo with synthetic files, the clicks and the result seen on screen is in
+[docs/demo.md](docs/demo.md) (in Turkish).
+
 Where to read next: [docs/README.md](docs/README.md) is a short map of the documents; everything else in `docs/` is
 history and evidence.
 
