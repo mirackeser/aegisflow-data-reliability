@@ -985,7 +985,8 @@ function flowExplainer(){
  const layer=([key,lo,hi])=>h('li',{},h('strong',{text:t('flow.layer.'+key)}),h('span',{text:t('flow.how.'+key)}),
   connected?h('div',{class:'fl-agent-links'},FLOW_IDS.slice(lo-1,hi).map(id=>h('button',{type:'button',class:'fl-link','aria-label':t('flow.how.open',{id,name:flowName(id)}),id:'fx-'+id,onclick:()=>openFlowAgent(id,'fx-'+id)},id))):null);
  const concept=key=>h('li',{},h('strong',{text:t('flow.how.'+key+'.t')}),h('span',{text:t('flow.how.'+key)}),h('small',{text:t('flow.how.limit')+' '+t('flow.how.'+key+'.limit')}));
- return h('section',{class:'panel fl-how','aria-labelledby':'flow-how-title'},h('div',{class:'panel-heading'},h('h2',{id:'flow-how-title',text:t('flow.how')})),
+ // Folded: the run itself is the page; the background explanation is one click away.
+ return h('details',{class:'panel fl-how qua-section'},h('summary',{class:'panel-heading'},h('h2',{id:'flow-how-title',text:t('flow.how')})),
   h('p',{class:'hint',text:t('flow.how.x')}),
   h('div',{class:'grid-2 fl-how-grid'},h('div',{},h('h3',{text:t('flow.how.layers')}),h('ol',{class:'fl-how-list'},FLOW_LAYERS.map(layer))),
    h('div',{},h('h3',{text:t('flow.how.terms')}),h('ul',{class:'fl-how-list'},['llm','rag','cag','tag','judge','mcp','a2a','mtls','budget'].map(concept)))),

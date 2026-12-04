@@ -827,3 +827,49 @@ Follow-up from a third review of the same branch:
 - Quality moved under Advanced.
 
 Not done: a run on a public real sensor dataset (needs a download, which needs the owner's approval).
+
+## Increment 86 — a first trial on real sensor data
+
+The owner approved downloading the public UCI Air Quality dataset: one year of hourly readings from a road-side air
+quality device, 1.5 MB, research use. Months of it were analysed against a spring reference; the data stays outside
+the repository. Write-up: [real-data-uci-air-quality.md](../evaluation/real-data-uci-air-quality.md).
+
+The trial found the dataset's own faults:
+- the NMHC analyser that gave nothing in November;
+- the April outages;
+- the `-200` gaps.
+
+It also showed a weakness: real hourly data has traffic peaks and weather fronts, so the reference month itself had
+about twenty spike and level-shift groups. They were counted as problems in every new month and buried the real
+faults.
+
+- **Spikes and shifts against the reference.** The references are profiled at the same sensitivity. A column's spikes
+  or shifts count only when the new file has them more than twice as often per record as the reference (plus 0.2 %).
+  The others are named under the verdict as not counted. November went from 36 problems to 14, April from 32 to 13.
+  The synthetic examples are unchanged.
+- **A dead analyser is one card.** A constant column folds the same column's limit breach into its card.
+
+Tests: reference rates, the not-counted rule and the constant-column grouping in `test_sensor.cjs`. Checked in the
+browser on the spike file (still 1 problem).
+
+Follow-up from a fourth review:
+
+- **Sensitive raised too many false alarms.** On 30 generated healthy pairs it flagged 14; on 100 more it flagged 52.
+  A sweep of the threshold:
+
+  | Threshold | False alarms (30) | False alarms (100) |
+  | --- | --- | --- |
+  | 3.5 | 14 | 52 |
+  | 4.0 | 4 | 11 |
+  | 4.25 | 2 | 3 |
+  | 4.5 (normal) | 0 | 1 |
+
+  Sensitive is now 4.25. On 30 files with a +5 spike in the flow column it still finds 9, against 6 for normal. The hint
+  under the choice gives the measured rates.
+- **Neighbouring records.** A level shift names the first record after a jump. When a flatline run starts the file, that
+  record sits just after the run, so the two stayed separate cards. Grouping now counts a record and its neighbours as
+  the same.
+- **Shorter pages.** Each Quality evaluation and the limits list are folded; the contents links open them. Quality went
+  from about 1,900 to about 500 words on screen, and the agent flow's explainer is folded.
+- **History pages.** The history list shows 20 analyses at a time, with "Show 20 more".
+

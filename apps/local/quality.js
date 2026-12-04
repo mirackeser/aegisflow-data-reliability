@@ -145,8 +145,9 @@ function quaSection(card){
  const model=()=>h('p',{class:'panel-note',text:t('qua.agents.model',{model:card.model,v:card.prompt_version})});
  const extra=card.id==='agents'?[model(),quaChangeNote()]:card.id==='agents_v1'?[model(),quaWeaknessNote()]:
   card.id==='checks'&&evaluation?[h('details',{class:'qua-details'},h('summary',{text:t('qua.checks.detail')}),detectorPanel('diagnose_csv'),detectorPanel('record_issues'))]:[];
- return h('section',{class:'panel qua-section',id:'qua-'+card.id,'aria-labelledby':'qua-h-'+card.id},
-  h('div',{class:'panel-heading'},h('h2',{id:'qua-h-'+card.id,text:t('qua.card.'+card.id)}),h('code',{class:'qua-report',text:card.report})),
+ // Folded by default: the page opens on the headline numbers; each evaluation is one click (or a contents link) away.
+ return h('details',{class:'panel qua-section',id:'qua-'+card.id},
+  h('summary',{class:'panel-heading'},h('h2',{id:'qua-h-'+card.id,text:t('qua.card.'+card.id)}),h('code',{class:'qua-report',text:card.report})),
   h('p',{class:'panel-note',text:t('qua.card.'+card.id+'.x')}),...extra,quaMetricsTable(card),
   card.scenarios?quaScenarioTable(card):null,
   h('p',{class:'qua-limit'},h('b',{text:t('qua.limit')+' '}),h('span',{text:t('qua.card.'+card.id+'.limit')})));
@@ -167,7 +168,7 @@ function renderQuality(){
   ...cards.map(quaSection),
   missing.length?h('p',{class:'panel-note',text:t('qua.missing',{list:missing.map(id=>t('qua.card.'+id)).join(', ')})}):null,
   retrieval?retrievalPanel():null,passages?passagePanel():null,
-  h('section',{class:'panel not-shown'},h('div',{class:'panel-heading'},h('h2',{text:t('evidence.not')}),chip(t('evidence.limits'),'warn')),
+  h('details',{class:'panel not-shown'},h('summary',{class:'panel-heading'},h('h2',{text:t('evidence.not')}),chip(t('evidence.limits'),'warn')),
    h('ul',{class:'plain-list'},QUA_LIMITS.map(k=>h('li',{text:t('qua.lim.'+k)})))));
- root.querySelectorAll('.qua-toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();document.querySelector(a.getAttribute('href'))?.scrollIntoView({behavior:'smooth',block:'start'});}));
+ root.querySelectorAll('.qua-toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));if(target){target.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});}}));
 }

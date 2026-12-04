@@ -1216,3 +1216,6 @@ main{margin:0 auto}
 .sa-sens{flex:0 1 240px}.sa-sens select{min-height:44px;width:100%;padding:8px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;color:var(--text)}
 .sa-sens small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
 .role-more summary{cursor:pointer;color:var(--teal);font-size:.85rem;margin-top:6px}.role-more[open] summary{margin-bottom:6px}
+details.qua-section>summary,details.not-shown>summary{cursor:pointer;list-style:none}details.qua-section>summary::-webkit-details-marker,details.not-shown>summary::-webkit-details-marker{display:none}
+details.qua-section>summary h2::before,details.not-shown>summary h2::before{content:'▸ ';color:var(--teal)}details.qua-section[open]>summary h2::before,details.not-shown[open]>summary h2::before{content:'▾ '}
+.sv-more{margin-top:12px;min-height:44px}

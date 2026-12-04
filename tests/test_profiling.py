@@ -124,8 +124,8 @@ class ChecksTests(unittest.TestCase):
             return found and (found["records"], found["detail"]["k"])
         k = pr.SENSITIVITY
         self.assertIsNone(k["normal"])
-        self.assertEqual([flagged(2, k[s]) for s in ("sensitive", "normal", "loose")], [([31], 3.5), None, None])
-        self.assertEqual([flagged(2.5, k[s]) for s in ("sensitive", "normal", "loose")], [([31], 3.5), ([31], 4.5), None])
+        self.assertEqual([flagged(2, k[s]) for s in ("sensitive", "normal", "loose")], [([31], 4.25), None, None])
+        self.assertEqual([flagged(2.5, k[s]) for s in ("sensitive", "normal", "loose")], [([31], 4.25), ([31], 4.5), None])
         rows = series(100)
         self.assertEqual(pr.profile_csv(csv(["ts", "v"], rows)), pr.profile_csv(csv(["ts", "v"], rows), k["normal"]))
 

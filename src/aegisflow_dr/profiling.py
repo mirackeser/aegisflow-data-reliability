@@ -20,7 +20,7 @@ MAX_BYTES, MAX_ROWS, MAX_COLUMNS, MAX_RECORDS_LISTED = 1_000_000, 20_000, 40, 20
 EMPTY_RATE = 0.2
 OUTLIER_K, MIN_NUMERIC, EDGE_PARTNER, STEP_PARTNER = 4.5, 20, 0.4, 0.5
 # The user's sensitivity choice: the jump threshold in robust standard deviations. "normal" is the evaluated default.
-SENSITIVITY = {"sensitive": 3.5, "normal": None, "loose": 6.0}  # None: OUTLIER_K, read at call time
+SENSITIVITY = {"sensitive": 4.25, "normal": None, "loose": 6.0}  # None: OUTLIER_K, read at call time
 FLAT_RUN, FLAT_DISTINCT = 8, 0.3
 GAP_FACTOR, MIN_DELTAS = 3.0, 10
 ROLE_SHARE = 0.9
