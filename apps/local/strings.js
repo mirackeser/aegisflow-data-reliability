@@ -1461,7 +1461,7 @@ const STRINGS={
 'sa.cov.all':['All {ran} checks ran.','{ran} kontrolün hepsi çalıştı.'],'sa.cov.some':['{ran} checks ran; {n} could not run:','{ran} kontrol çalıştı; {n} kontrol çalışamadı:'],
 'sa.findings.more':['Show {n} more findings','{n} bulgu daha göster'],
 'sa.fold.matrix':['Every check by column','Sütun sütun tüm kontroller'],'sa.fold.profile':['Data profile','Veri profili'],'sa.fold.names':['Sensor names, units and physical limits','Sensör adları, birimleri ve fiziksel sınırları'],
-'sa.split':['{diff} differences from the reference · {file} problems inside the file','Referanstan {diff} fark · dosya içinde {file} sorun'],
+'sa.usual':['Not counted, because the reference has them about as often: {list}.','Referansta da benzer sıklıkta olduğu için sayılmadı: {list}.'],'sa.split':['{diff} differences from the reference · {file} problems inside the file','Referanstan {diff} fark · dosya içinde {file} sorun'],
 'sa.do.title':['What to do:','Ne yapmalısın:'],
 'sa.do.clean':['These checks raised nothing that blocks the data. Look at a few records yourself before an important decision, and keep the reference up to date.','Bu kontrollerde engel çıkmadı. Önemli bir karardan önce birkaç kaydı kendin de gözden geçir ve referansı güncel tut.'],
 'sa.do.clean_partial':['Before using the data, run the checks that could not run (for example, enter the check time).','Veriyi kullanmadan önce çalışamayan kontrolleri tamamla (örneğin kontrol zamanını gir).'],

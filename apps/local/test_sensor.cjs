@@ -252,3 +252,29 @@ console.log('sensor analysis core verified.');
  require('assert').deepEqual(alone.map(k=>[k.check,k.also]),[['level_shift',['physical_limit']]]);
  console.log('grouping verified.');
 }
+{
+ // Spikes and shifts count only when the new file has them clearly more often than the reference.
+ const S=require('./sensor.js'),assert=require('assert');
+ const rates=S.saRefRates([{records:100,findings:[{check:'outlier',column:'co',count:5},{check:'flatline',column:'co',count:9}]},
+  {records:200,findings:[{check:'outlier',column:'co',count:4},{check:'level_shift',column:'t',count:2}]}]);
+ assert.deepEqual(rates,{'outlier|co':0.05,'level_shift|t':0.01});
+ assert.equal(S.saUsual({check:'outlier',column:'co',count:10},100,rates),true);   // 0.10 <= 2*0.05+0.002
+ assert.equal(S.saUsual({check:'outlier',column:'co',count:11},100,rates),false);
+ assert.equal(S.saUsual({check:'outlier',column:'flow',count:1},1000,rates),true);  // 0.001 <= 0.002: noise level
+ assert.equal(S.saUsual({check:'outlier',column:'flow',count:4},400,rates),false);  // the synthetic spikes still count
+ assert.equal(S.saUsual({check:'type_mismatch',column:'co',count:1},100,rates),false);
+ assert.equal(S.saUsual({check:'outlier',column:'co',count:1},100,null),false);      // no reference rates: as before
+ const comparison={findings:[],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'};
+ const profile={records:100,findings:[{check:'outlier',column:'co',count:6,records:[1]},{check:'outlier',column:'t',count:3,records:[2]}]};
+ const m=S.saModel(comparison,{observations:[],hypotheses:[]},profile,[],rates);
+ assert.deepEqual([m.count,m.inFile.map(p=>p.column),m.usual.map(u=>u.column)],[1,['t'],['co']]);
+ console.log('reference-relative spikes verified.');
+}
+{
+ // A dead analyser: a constant column and the same values below the minimum are one card.
+ const S=require('./sensor.js'),assert=require('assert');
+ const kept=S.saGroup([],[{check:'constant_column',column:'nmhc',records:[],count:0},
+  {check:'physical_limit',column:'nmhc',records:Array.from({length:20},(_,i)=>i+1),count:720}],{records:720,findings:[]});
+ assert.deepEqual(kept.map(k=>[k.check,k.also]),[['constant_column',['physical_limit']]]);
+ console.log('constant column grouping verified.');
+}
