@@ -47,7 +47,7 @@ All the planted-by-nature faults were found:
 - the `-200` gaps, through the physical limits or the empty-rate check.
 
 Sensitivity changed little after the change below: November gave 14 problems at sensitive and normal and 13 at loose.
-April gave 13, 13 and 12.
+April gave 13, 13 and 12. These counts were taken with the earlier sensitive threshold of 3.5; it is now 4.25.
 
 ## What the trial changed
 

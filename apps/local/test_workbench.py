@@ -359,7 +359,7 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call(b'a\n1\n',length=1000001)[0],413)
    body=('\n'.join(rows)+'\n').encode();auth={'Authorization':'Bearer pf-token'}
    ks=[[f['detail']['k'] for f in call(body,headers={**auth,'X-Sensitivity':s})[1]['findings'] if f['check']=='outlier'] for s in ('sensitive','normal','loose')]
-   self.assertEqual(ks,[[3.5],[4.5],[6.0]])
+   self.assertEqual(ks,[[4.25],[4.5],[6.0]])
    self.assertEqual(call(body,headers={**auth,'X-Sensitivity':'extreme'})[0],400)
   finally:
    server.shutdown();server.server_close();thread.join()

@@ -278,3 +278,12 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(kept.map(k=>[k.check,k.also]),[['constant_column',['physical_limit']]]);
  console.log('constant column grouping verified.');
 }
+{
+ // A run at the start of the file: the shift names the record just after it; still one card.
+ const S=require('./sensor.js'),assert=require('assert');
+ const findings=[{observation:{id:'o',source:'profile',check:'flatline',column:'flow'}}];
+ const kept=S.saGroup(findings,[{check:'level_shift',column:'flow',records:[9],count:1},{check:'level_shift',column:'flow',records:[300],count:1}],
+  {records:400,findings:[{check:'flatline',column:'flow',records:[1,2,3,4,5,6,7,8]}]});
+ assert.deepEqual([findings[0].also,kept.map(k=>k.records)],[['level_shift'],[[300]]]);
+ console.log('neighbouring records verified.');
+}

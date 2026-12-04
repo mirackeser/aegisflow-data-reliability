@@ -78,7 +78,9 @@ function saNextAction(model){
 // match an earlier card is folded into that card's ``also`` list.
 function saGroup(findings,inFile,profile){
  const recs=o=>new Set(o.source==='profile'?((profile?.findings||[]).find(f=>f.check===o.check&&f.column===o.column)?.records||[]):[]);
- const same=(a,b)=>{if(!a.size||!b.size)return false;let n=0;for(const r of a)if(b.has(r))n++;return n*2>=Math.min(a.size,b.size);};
+ // A level shift names the first record after a jump, which can sit just outside a flatline run: a neighbour counts.
+ const near=(r,set)=>set.has(r)||set.has(r-1)||set.has(r+1);
+ const same=(a,b)=>{if(!a.size||!b.size)return false;const [x,y]=a.size<=b.size?[a,b]:[b,a];let n=0;for(const r of x)if(near(r,y))n++;return n*2>=x.size;};
  const hosts=findings.map(f=>{f.also=[];return {column:f.observation.column,set:recs(f.observation),item:f};});
  const kept=[];
  // A constant column lists no records: it covers every record of the file.
@@ -307,7 +309,7 @@ if(typeof module!=='undefined')module.exports={saRefRates,saUsual,SA_RELATIVE,sa
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
 // saError is a string key (or a server message shown as sent), so a language switch re-translates it.
 const SA_ACCEPT='.csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-// How small a jump counts as a spike or level shift: the profile's threshold (sensitive 3.5, normal 4.5, loose 6 robust SD).
+// How small a jump counts as a spike or level shift: the profile's threshold (sensitive 4.25, normal 4.5, loose 6 robust SD).
 const SA_SENS=['sensitive','normal','loose'];
 let saSens='normal';
 let saRefs=[],saFile=null,saBatch=[],saBatchRun=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null,saPrinting=false;

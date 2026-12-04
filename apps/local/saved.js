@@ -139,6 +139,9 @@ function svTogglePick(id){
  if(svPicked.length===2)document.getElementById('sv-compare-title')?.focus();
 }
 let svFetching=false;
+// The list shows 20 analyses at a time (all of them when printing); "Show more" adds the next 20.
+const SV_PAGE=20;
+let svShown=SV_PAGE;
 async function svFetchDetails(focus=false){
  const missing=svPicked.filter(id=>!svDetails[id]);
  if(!missing.length||svFetching)return;
@@ -321,5 +324,8 @@ function renderSaved(){
     [[false,t('rv.filter.all',{n:N(list.length)})],[true,t('rv.filter.awaiting',{n:N(awaiting)})]].map(([on,label])=>
      h('button',{type:'button',class:'sv-period'+(svAwaitingOnly===on?' on':''),'aria-pressed':svAwaitingOnly===on?'true':'false',
       onclick:()=>{svAwaitingOnly=on;render();document.querySelector('.sv-list-panel .sv-period.on')?.focus();}},label))):null,
-   shown.length?h('ol',{class:'sv-list'},shown.map(svItem)):h('p',{class:'hint',text:t('rv.filter.none')})):null].filter(Boolean));
+   shown.length?h('ol',{class:'sv-list'},(svPrinting?shown:shown.slice(0,svShown)).map(svItem)):h('p',{class:'hint',text:t('rv.filter.none')}),
+   !svPrinting&&shown.length>svShown?h('button',{type:'button',class:'secondary sv-more sa-noprint',
+    onclick:()=>{const at=svShown;svShown+=SV_PAGE;render();document.querySelectorAll('.sv-list>li')[at]?.querySelector('a,button,input')?.focus();}},
+    t('sv.page.more',{n:N(Math.min(SV_PAGE,shown.length-svShown)),left:N(shown.length-svShown)})):null):null].filter(Boolean));
 }
