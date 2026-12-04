@@ -116,6 +116,24 @@ class ChecksTests(unittest.TestCase):
         found = checks(pr.profile_csv(csv(["ts", "v"], rows)))[("outlier", "v")]
         self.assertEqual((found["records"], found["detail"]["method"]), ([31], "second_difference"))
 
+    def test_spike_and_shift_groups_report_their_largest_size(self):
+        # The page compares this size with the reference's, so eight huge spikes are not taken for the usual small ones.
+        rows = series(100)
+        base = float(rows[30][1])
+        rows[30][1] = "%.3f" % (base + 500)
+        rows[60][1] = "%.3f" % (float(rows[60][1]) + 9)
+        peak = checks(pr.profile_csv(csv(["ts", "v"], rows)))[("outlier", "v")]["detail"]["peak"]
+        self.assertAlmostEqual(peak, 500, delta=2)
+        unordered = [[f"x{i}", "5" if i % 2 else "5.1"] for i in range(40)]
+        unordered[7][1] = "305"
+        found = checks(pr.profile_csv(csv(["id", "v"], unordered)))[("outlier", "v")]["detail"]
+        self.assertEqual((found["method"], found["peak"]), ("median", 299.9))  # 305 against the median 5.1
+        shifted = series(100)
+        for row in shifted[50:]:
+            row[1] = "%.3f" % (float(row[1]) + 40)
+        shift = checks(pr.profile_csv(csv(["ts", "v"], shifted)))[("level_shift", "v")]["detail"]
+        self.assertEqual(shift["peak"], max(abs(x) for x in shift["shifts"]))
+
     def test_sensitivity_moves_the_jump_threshold_and_normal_is_the_default(self):
         def flagged(delta, k):
             rows = series(100)

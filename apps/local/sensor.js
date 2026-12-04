@@ -30,15 +30,26 @@ function saProblem(refs,current){
 const SA_OBSERVED=['flatline','duplicate_rows','timestamp_duplicate'];
 // Spikes and level shifts are judged against the reference: real hourly data has rush hours and weather fronts, so a
 // column counts only when the new file has them clearly more often (more than twice the reference rate, plus 0.2% of
-// the records). Rates are per record, the highest over the reference files.
-const SA_RELATIVE=['outlier','level_shift'];
+// the records) or clearly larger (the biggest more than SA_PEAK times the reference's biggest; none in the reference
+// means any is larger). Rates are per record and peaks in the column's units, the highest over the reference files.
+// Views saved before peaks were measured have no ``_peaks`` mark and are judged by rate alone, as when they were saved.
+const SA_RELATIVE=['outlier','level_shift'],SA_PEAK=2;
 function saRefRates(refProfiles){
- const rates={};
+ const rates={_peaks:true};
  for(const p of refProfiles||[])for(const f of p.findings||[])if(SA_RELATIVE.includes(f.check)&&p.records){
-  const key=f.check+'|'+f.column;rates[key]=Math.max(rates[key]||0,f.count/p.records);}
+  const key=f.check+'|'+f.column;rates[key]=Math.max(rates[key]||0,f.count/p.records);
+  rates['peak|'+key]=Math.max(rates['peak|'+key]||0,Number(f.detail?.peak)||0);}
  return rates;
 }
-const saUsual=(f,records,refRates)=>!!refRates&&SA_RELATIVE.includes(f.check)&&records>0&&f.count/records<=2*(refRates[f.check+'|'+f.column]||0)+0.002;
+function saUsual(f,records,refRates){
+ if(!refRates||!SA_RELATIVE.includes(f.check)||!(records>0))return false;
+ const key=f.check+'|'+f.column;
+ if(f.count/records>2*(refRates[key]||0)+0.002)return false;
+ return !(refRates._peaks&&typeof f.detail?.peak==='number')||f.detail.peak<=SA_PEAK*(refRates['peak|'+key]||0);
+}
+// Columns where the reference itself has spikes or level shifts: shown under the verdict, because a reference with
+// faults would hide the same faults in the new file.
+const saDirtyRef=refRates=>[...new Set(Object.keys(refRates||{}).filter(k=>SA_RELATIVE.includes(k.split('|')[0])).map(k=>k.split('|')[1]))];
 function saInFile(record,profile,limitHits=[],refRates=null){
  const flagged=new Set(record.observations.filter(o=>o.check==='empty_rate_change').map(o=>o.column));
  const fromProfile=(profile?.findings||[]).filter(f=>!SA_OBSERVED.includes(f.check)&&!(f.check==='empty_rate'&&flagged.has(f.column))&&!saUsual(f,profile.records,refRates))
@@ -62,6 +73,8 @@ function saLimitHits(table,labels){
  }
  return out;
 }
+// The sentence under the verdict title. A clean verdict with spikes left uncounted must not say no check found anything.
+const saVerdictKey=m=>'sa.verdict.'+m.state+(m.state!=='inconsistent'&&m.usual?.length?'.usual':'')+'.x';
 // The one sentence "what to do next": for the first problem shown, else for a clean result (with or without skipped
 // checks). Each is a fixed key per check (sa.do.*); nothing is inferred about the cause.
 const SA_DO=['column_missing','column_added','role_change','sampling_interval_change','volume_change','freshness','empty_rate_change',
@@ -302,7 +315,7 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={saRefRates,saUsual,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -953,9 +966,10 @@ function saVerdict(r){
    h('div',{class:'sa-verdict-copy'},
     h('p',{class:'sa-kicker',text:t('sa.verdict.kicker')}),
     h('h2',{id:'sa-verdict-title',text:t('sa.verdict.'+m.state,{n:N(m.count)})}),
-    h('p',{class:'sa-verdict-x',text:t('sa.verdict.'+m.state+'.x')}),
+    h('p',{class:'sa-verdict-x',text:t(saVerdictKey(m))}),
     m.inFile.length?h('p',{class:'sa-split',text:t('sa.split',{diff:N(m.differences),file:N(m.inFile.length)})}):null,
     m.usual?.length?h('p',{class:'sa-split',text:t('sa.usual',{list:m.usual.map(u=>`${snName(u.column)} (${tt('pf.check.'+u.check,u.check)})`).join(', ')})}):null,
+    saDirtyRef(m.refRates).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyRef(m.refRates).map(snName).join(', ')})}):null,
     h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t(saNextAction(m))})),
     h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
     r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,

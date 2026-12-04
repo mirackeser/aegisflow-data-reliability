@@ -16,7 +16,7 @@ the first group.
 
 - [Evaluation index](evaluation/README.md): the check, hypothesis, profiling and agent evaluations with their numbers
 - [Latest results](evaluation/latest.md)
-- [Trial on real sensor data](evaluation/real-data-uci-air-quality.md): a public air quality dataset, what it found and what it changed
+- [Trial on real sensor data](evaluation/real-data-uci-air-quality.md): a public air quality dataset, what it found, what it changed, and how many planted faults it caught
 
 ## Design and decisions
 
@@ -31,6 +31,7 @@ the first group.
 
 ## History (for audit, not for a first read)
 
-- `delivery/increment-*.md`: the evidence of each increment, oldest first
+- [`archive/`](archive/): the evidence of increments 1–45 (`increment-*.md`), oldest first, and two early reviews.
+  Later increments are recorded in [status](delivery/status.md)
 - [Implementation inventory and roadmap](delivery/implementation-and-roadmap.md) and [backlog](delivery/backlog.md)
 - `contracts/`, `research/`, `source/`, `superpowers/`: contracts, research notes, source provenance and working plans
