@@ -14,6 +14,8 @@ class WorkbenchTests(unittest.TestCase):
   self.w.run();self.assertEqual(self.w.snapshot()['status'],'FAILED')
   self.assertNotIn('/missing',str(self.w.snapshot()))
   self.assertEqual(Workbench(self.tmp.name,'/missing').snapshot()['status'],'FAILED')
+ def test_without_postgres_only_the_database_scenario_fails(self):
+  w=Workbench(self.tmp.name,None);w.run();self.assertEqual(w.snapshot()['status'],'FAILED')
  def test_interruption_is_not_resumed(self):
   self.w.state['status']='RUNNING';self.w.save()
   restored=Workbench(self.tmp.name,'/missing')
@@ -300,7 +302,7 @@ class WorkflowTests(unittest.TestCase):
     c=HTTPConnection('127.0.0.1',server.server_port,timeout=5);c.request('GET','/api/capabilities',headers=headers);r=c.getresponse();value=(r.status,r.read());c.close();return value
    self.assertEqual(get({})[0],403)
    status,body=get({'Authorization':'Bearer cap-token'});report=json.loads(body)
-   self.assertEqual((status,report['total'],report['counts']['planned']),(200,36,15))
+   self.assertEqual((status,report['total'],report['counts']['planned']),(200,36,0))
    self.assertEqual({r['agent_id']:r['status'] for r in report['roles']}['A23'],'unavailable')
   finally:
    server.shutdown();server.server_close();thread.join()
@@ -355,6 +357,10 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call(b'a,a\n1,2\n')[0],422)
    self.assertEqual(call(b'\xff\xfe')[0],422)
    self.assertEqual(call(b'a\n1\n',length=1000001)[0],413)
+   body=('\n'.join(rows)+'\n').encode();auth={'Authorization':'Bearer pf-token'}
+   ks=[[f['detail']['k'] for f in call(body,headers={**auth,'X-Sensitivity':s})[1]['findings'] if f['check']=='outlier'] for s in ('sensitive','normal','loose')]
+   self.assertEqual(ks,[[3.5],[4.5],[6.0]])
+   self.assertEqual(call(body,headers={**auth,'X-Sensitivity':'extreme'})[0],400)
   finally:
    server.shutdown();server.server_close();thread.join()
  def test_baseline_script_is_served_as_javascript(self):

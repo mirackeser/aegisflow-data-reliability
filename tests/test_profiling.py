@@ -116,6 +116,19 @@ class ChecksTests(unittest.TestCase):
         found = checks(pr.profile_csv(csv(["ts", "v"], rows)))[("outlier", "v")]
         self.assertEqual((found["records"], found["detail"]["method"]), ([31], "second_difference"))
 
+    def test_sensitivity_moves_the_jump_threshold_and_normal_is_the_default(self):
+        def flagged(delta, k):
+            rows = series(100)
+            rows[30][1] = "%.3f" % (float(rows[30][1]) + delta)
+            found = checks(pr.profile_csv(csv(["ts", "v"], rows), k)).get(("outlier", "v"))
+            return found and (found["records"], found["detail"]["k"])
+        k = pr.SENSITIVITY
+        self.assertIsNone(k["normal"])
+        self.assertEqual([flagged(2, k[s]) for s in ("sensitive", "normal", "loose")], [([31], 3.5), None, None])
+        self.assertEqual([flagged(2.5, k[s]) for s in ("sensitive", "normal", "loose")], [([31], 3.5), ([31], 4.5), None])
+        rows = series(100)
+        self.assertEqual(pr.profile_csv(csv(["ts", "v"], rows)), pr.profile_csv(csv(["ts", "v"], rows), k["normal"]))
+
     def test_edge_spikes_are_never_blamed_on_a_neighbour(self):
         def flagged(index, delta):
             rows = series(100)

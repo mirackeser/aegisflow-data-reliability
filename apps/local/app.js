@@ -323,8 +323,11 @@ function roleCard(role){
  return h('article',{class:'role-card '+role.status},
   h('div',{class:'role-head'},h('span',{class:'role-id',text:role.agent_id}),h('strong',{text:role.name}),chip(role.priority,'muted')),
   h('div',{class:'role-chips'},chip(t('agents.status.'+role.status),ROLE_TONE[role.status]),role.current?chip(t(role.current==='ran'?'agents.ran':'agents.skipped'),role.current==='ran'?'ok':'muted'):null),
-  field('agents.does',t('role.'+role.agent_id+'.does')),field('agents.when',t('role.'+role.agent_id+'.when')),field('agents.limit',limit),
-  role.implemented_by.length?h('div',{class:'role-field'},h('b',{text:t('agents.code')}),h('code',{text:role.implemented_by.join('  ·  ')})):null);
+  field('agents.does',t('role.'+role.agent_id+'.does')),
+  // The rest is one click away, so the page of 36 cards stays short.
+  h('details',{class:'role-more'},h('summary',{text:t('agents.more')}),
+   field('agents.when',t('role.'+role.agent_id+'.when')),field('agents.limit',limit),
+   role.implemented_by.length?h('div',{class:'role-field'},h('b',{text:t('agents.code')}),h('code',{text:role.implemented_by.join('  ·  ')})):null));
 }
 function platformPanel(){
  const tone={partial:'info',not_implemented:'muted',implemented:'ok'};

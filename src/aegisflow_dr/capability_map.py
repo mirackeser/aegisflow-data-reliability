@@ -2,9 +2,9 @@
 """Which of the 36 design-catalog roles correspond to code that really exists.
 
 The catalog is a design catalog: every role there is ``planned``. This map states, per role, how much of
-it a deterministic capability in this repository covers, and names the code that does it so a test can
-confirm the code is there. Nothing here is an autonomous agent or a model call. It describes the deterministic CSV
-inspection workflow; the agent runtime (``aegisflow_dr.agents``) runs every role as a contract-bound executor.
+it code in this repository covers, and names that code so a test can confirm it is there: a deterministic
+check, an agent-runtime executor (``aegisflow_dr.agents``) or a sensor-team duty (``aegisflow_dr.sensor_team``).
+Nothing here is an autonomous agent; only A29/A30 ask the local model, and only for advisory text.
 """
 from __future__ import annotations
 
@@ -16,12 +16,22 @@ STATUSES = ("implemented", "partial", "unavailable", "disabled", "planned")
 
 # role -> (status, "module:attribute" evidence anchors). Roles absent from this table are planned.
 COVERAGE: dict[str, tuple[str, tuple[str, ...]]] = {
+    "A01": ("implemented", ("aegisflow_dr.agents.executors.orchestration:global_supervisor",)),
+    "A02": ("implemented", ("aegisflow_dr.agents.executors.orchestration:investigation_planner",)),
+    "A03": ("implemented", ("aegisflow_dr.agents.executors.orchestration:dynamic_agent_router",)),
+    "A04": ("implemented", ("aegisflow_dr.agents.executors.orchestration:dependency_planner",)),
+    "A05": ("implemented", ("aegisflow_dr.agents.executors.orchestration:budget_controller", "aegisflow_dr.agents.runtime:Budget")),
+    "A06": ("implemented", ("aegisflow_dr.agents.executors.orchestration:recovery_coordinator",)),
     "A07": ("partial", ("apps/local/workbench.py:Workbench.snapshot",)),
     "A08": ("partial", ("aegisflow_dr.monitoring:monitor",)),
     "A09": ("implemented", ("aegisflow_dr.pipeline:diagnose_csv",)),
     "A10": ("implemented", ("aegisflow_dr.analysis:discover_schema", "aegisflow_dr.analysis:analyze_csv")),
     "A11": ("partial", ("aegisflow_dr.monitoring:monitor", "aegisflow_dr.baseline:compare")),
+    "A12": ("partial", ("aegisflow_dr.agents.executors.specialists:log_trace_analyst", "aegisflow_dr.sensor_team:error_markers")),
     "A13": ("implemented", ("aegisflow_dr.batch:downstream",)),
+    "A14": ("partial", ("aegisflow_dr.sensor_team:sql_crosscheck",)),
+    "A15": ("partial", ("aegisflow_dr.agents.executors.specialists:incremental_load_investigator",)),
+    "A16": ("partial", ("aegisflow_dr.sensor_team:replay",)),
     "A17": ("partial", ("aegisflow_dr.analysis:record_issues",)),
     "A18": ("implemented", ("aegisflow_dr.cardinality:join_cardinality",)),
     "A19": ("implemented", ("aegisflow_dr.batch:run_batch",)),
@@ -36,7 +46,12 @@ COVERAGE: dict[str, tuple[str, tuple[str, ...]]] = {
     "A27": ("implemented", ("aegisflow_dr.coordination.judge:review",)),
     "A28": ("partial", ("aegisflow_dr.hypotheses:investigate",)),
     "A29": ("disabled", ()),
+    "A30": ("partial", ("aegisflow_dr.agents.executors.remediation:patch_proposal", "aegisflow_dr.sensor_team:corrections")),
+    "A31": ("partial", ("aegisflow_dr.agents.executors.remediation:sandbox_validation", "aegisflow_dr.sensor_team:sandbox")),
+    "A32": ("partial", ("aegisflow_dr.agents.executors.remediation:regression_backfill_validator", "aegisflow_dr.sensor_team:regression")),
     "A33": ("implemented", ("apps/local/workbench.py:Workbench.review",)),
+    "A34": ("implemented", ("aegisflow_dr.agents.executors.governance:policy_access_reviewer",)),
+    "A35": ("implemented", ("aegisflow_dr.agents.executors.governance:agentops_cost",)),
     "A36": ("partial", ("aegisflow_dr.check_evaluation:evaluate",)),
 }
 

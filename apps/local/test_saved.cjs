@@ -92,7 +92,7 @@ assert.deepEqual(V.svPeriod(timeline,'30d',now).map(a=>a.id),['p1','p2','p3']);
 assert.equal(V.svPeriod(timeline,'all',now).length,4);
 // The summary of a period.
 const sum=V.svSummary(timeline);
-assert.deepEqual([sum.count,sum.bad,sum.ok,sum.from,sum.to,sum.latest.id],[4,2,2,'2026-10-01T08:00:00Z','2026-12-10T08:00:00Z','p1']);
+assert.deepEqual([sum.count,sum.bad,sum.ok+sum.partial,sum.ok,sum.from,sum.to,sum.latest.id],[4,2,2,1,'2026-10-01T08:00:00Z','2026-12-10T08:00:00Z','p1']);
 assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.reviews_none','sv.sum.latest.consistent']);
 assert.deepEqual(sum.sentences[1].params.list,[['temp',2],['flow',1]]);
 assert.deepEqual(V.svSummary(timeline.filter(a=>a.summary.state!=='inconsistent')).sentences.map(s=>s.key),['sv.sum.count_clean','sv.sum.sensors_none','sv.sum.latest.consistent']);

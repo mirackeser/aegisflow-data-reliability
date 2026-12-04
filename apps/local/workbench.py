@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 from check_postgres_local import qualify
 from dataclasses import asdict
 from aegisflow_dr.analysis import analyze_csv, apply_mapping, discover_schema
-from aegisflow_dr.profiling import profile_csv
+from aegisflow_dr.profiling import SENSITIVITY, profile_csv
 from aegisflow_dr.tabular import MAX_INPUT_BYTES as TABLE_INPUT_BYTES, normalize as normalize_table
 from aegisflow_dr.simulation import EvidenceNotReady
 from functools import lru_cache
@@ -224,6 +224,8 @@ class Workbench:
         try:
             csv_mode = payload is not None
             self.event('A09 / Contract check', 'RUNNING', 'Reading local CSV evidence' if csv_mode else 'Opening isolated PostgreSQL source')
+            if not csv_mode and not self.bindir:
+                raise ValueError('PostgreSQL scenario needs --postgres-bindir')
             result = self.inspect_csv(payload) if csv_mode else qualify(self.bindir, self.state['scenario'])
             self.event('A09 / Contract check', 'COMPLETED', 'Source checks completed; findings are recorded per scenario')
             if csv_mode:
@@ -522,7 +524,8 @@ def make_server(workbench, token, port=0, catalog=None):
                     if self.path == '/api/discover':
                         self.respond(200, json.dumps(discover_schema(payload)).encode()); return
                     if self.path == '/api/profile':
-                        self.respond(200, json.dumps(profile_csv(payload)).encode()); return
+                        k = SENSITIVITY[self.headers.get('X-Sensitivity') or 'normal']  # unknown -> KeyError -> 400
+                        self.respond(200, json.dumps(profile_csv(payload, k)).encode()); return
                     meta = {'kind': 'file', 'name': self.source_name(), 'source_sha256': hashlib.sha256(payload).hexdigest(),
                             'mapping': None}
                     raw_mapping = self.headers.get('X-Column-Mapping')
@@ -536,7 +539,7 @@ def make_server(workbench, token, port=0, catalog=None):
                     self.respond(202 if workbench.start('upload', payload, meta) else 409, b'{}')
                 except InputRejected as error:
                     self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, KeyError):
                     self.respond(400, b'{}')
                 return
             if self.path in ('/api/knowledge/add', '/api/knowledge/remove', '/api/knowledge/search'):
@@ -848,7 +851,7 @@ def make_server(workbench, token, port=0, catalog=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--state-dir', required=True)
-    parser.add_argument('--postgres-bindir', required=True)
+    parser.add_argument('--postgres-bindir', help='PostgreSQL bin folder; only the legacy order-database scenario needs it')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--source-dir', help='directory whose CSV and SQLite files are exposed read-only')
     parser.add_argument('--open', action='store_true', help='open the signed-in page in the default browser (no token to paste)')

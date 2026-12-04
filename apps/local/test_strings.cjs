@@ -23,6 +23,8 @@ for(const m of source.matchAll(/\bt\('([A-Za-z0-9_.\-]+)',\{([^}]*)\}/g)){
  const passed=[...m[2].matchAll(/(\w+)\s*[:,]/g)].map(x=>x[1]);
  for(const name of placeholders(entry[0]).split(',').filter(Boolean))assert.ok(passed.includes(name)||new RegExp('\\b'+name+'\\b').test(m[2]),`${m[1]}: call site does not supply {${name}}`);
 }
+// Every one of the 36 roles has its card text (the capability map shows all three fields).
+for(let i=1;i<=36;i++)for(const f of ['does','when','limit'])assert.ok(STRINGS[`role.A${String(i).padStart(2,'0')}.${f}`],`role A${i} ${f} is missing`);
 // Every reason code the server can emit has a short and a long explanation.
 for(const code of ['NOT_EXECUTED','NO_FILE_PROFILE_FOR_EXAMPLE','SOURCE_QUALITY_FAILURE','NO_RETAINED_RUN','VERIFICATION_REJECTED','NO_VERIFICATION','NO_ACTIONS_PROPOSED','NO_MODEL_CONFIGURED','READ_ONLY_POLICY'])
  assert.ok(STRINGS['reason.'+code]&&STRINGS['short.'+code],`reason ${code} is not explained`);

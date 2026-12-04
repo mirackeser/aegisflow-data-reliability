@@ -782,3 +782,48 @@ important findings first, and wording that cannot be read as "the data is right"
   is right". Explanations are "possible explanations … not a proven cause". History uses the same words.
 
 Tests: the coverage helper in `test_sensor.cjs`. Checked in the browser on the missing-rows and healthy examples.
+
+## Increment 85 — an honest verdict
+
+From a second outside review: files with value spikes, `ERR` codes in a number column or shuffled rows matched the
+reference in every comparison check, so the top of the page said "no inconsistency in the checks that ran" while the
+data profile below listed the problems.
+
+- **In-file problems count.** The verdict now counts the data profile's findings in the new file (outliers, values of
+  the wrong type, out-of-order or duplicate timestamps, gaps, level shifts and the rest) next to the differences from
+  the reference: "N problems found · 0 differences from the reference · N in the file". Profile findings the
+  investigation already turns into findings are not counted twice. Each one gets a card with its first records.
+- **Physical limits.** A sensor's name entry takes an optional minimum and maximum; values outside them count as
+  problems with their record numbers.
+- **What to do.** Every verdict and every card ends with one sentence on what to check next.
+- **Agent counts agree.** The capability map now names the code each of the 36 roles runs (agent-runtime executors and
+  sensor-team duties included): 17 implemented, 17 partial, 1 needs a model (A23), 1 disabled (A29 outside the sensor
+  team), none "planned only".
+- **Less on screen.** The side panel and the four-cell page guide are gone from every page; office name tags are larger.
+- **Setup.** `--postgres-bindir` is optional (only the legacy order-database scenario needs it). The README starts with
+  three steps and says that about ten tests need the protocol extras; [docs/README.md](../README.md) maps the documents.
+
+Tests: the verdict model, de-duplication, next action and limits in `test_sensor.cjs`; limits in
+`test_label_store.py`; the optional database in `test_workbench.py`. Checked in the browser with a spike file (1
+problem: outliers in `flow_lpm`), an `ERR` file (20 wrong-type values in `temp_c`) and a shuffled file (392 records out
+of time order).
+
+Follow-up from a third review of the same branch:
+
+- The model box no longer says "nothing to explain" next to in-file problems: the model reads only differences from
+  the reference, and the box says so.
+- The 15 roles that lacked limit text on the capability map have it; a test now requires all three texts for all 36
+  roles. The "when", "limit" and "code" fields are folded, so the page is shorter.
+- A clean result says "these checks raised nothing that blocks the data" instead of "the data can go into the report".
+  History counts "no problem in all checks" and "no problem, but some checks could not run" separately. The sensor
+  dictionary says that limits add a check.
+- One problem seen by several checks is one card: an in-file problem on the same column whose records mostly match an
+  earlier card is listed on that card ("the same records also tripped …") and counted once. Eight negative flow
+  readings with a minimum of 0 now give 1 problem, not 3.
+- Spike, level-shift, flatline and limit cards show the column's line chart. Limits are offered only for number
+  columns. The check-time field says what happens when it is empty.
+- **Sensitivity.** Sensitive / normal / loose sets the profile's jump threshold to 3.5 / 4.5 / 6 robust standard
+  deviations (`X-Sensitivity` on `/api/profile`). Normal is the evaluated default and calls the code exactly as before.
+- Quality moved under Advanced.
+
+Not done: a run on a public real sensor dataset (needs a download, which needs the owner's approval).

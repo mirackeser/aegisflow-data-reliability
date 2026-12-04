@@ -26,6 +26,18 @@ class LabelStoreTests(unittest.TestCase):
         self.assertEqual(LabelStore(self.tmp.name).overview()["labels"], expected)
         self.assertEqual(oct(os.stat(Path(self.tmp.name) / FILE).st_mode & 0o777), "0o600")
 
+    def test_physical_limits(self):
+        store = LabelStore(self.tmp.name)
+        store.save({"labels": {"flow": {"min": 0, "max": 60.5}, "temp": {"label": "T", "max": None}, "p": {"min": -1}}})
+        self.assertEqual(store.overview()["labels"], {"flow": {"label": "", "unit": "", "min": 0, "max": 60.5},
+                                                      "p": {"label": "", "unit": "", "min": -1}, "temp": {"label": "T", "unit": ""}})
+        self.assertEqual(LabelStore(self.tmp.name).overview()["labels"]["flow"]["max"], 60.5)
+        for item in ({"min": "0"}, {"max": True}, {"min": float("nan")}, {"max": float("inf")}, {"min": 1e16}, {"min": 5, "max": 1}):
+            with self.assertRaises(InputRejected, msg=str(item)):
+                store.save({"labels": {"x": item}})
+        store.save({"labels": {"p": {"min": None}}})
+        self.assertNotIn("p", store.overview()["labels"])
+
     def test_refusals(self):
         store = LabelStore(self.tmp.name)
         for request in ("x", {}, {"labels": {}}, {"labels": []}, {"labels": {"a": "x"}}, {"labels": {"a": {"other": 1}}},

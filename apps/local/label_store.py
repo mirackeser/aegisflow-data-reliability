@@ -6,7 +6,11 @@ reports. It changes only what is displayed: the engine, the saved analyses and t
 of the files. The dictionary is kept in ``labels.json`` in the state directory (owner-only, atomic writes) and is
 moved aside if it cannot be read, as the other stores are. Saving replaces the given columns only; an entry with an
 empty name and unit is removed.
+
+An entry may also carry the sensor's physical limits (``min`` and ``max``, for example a flow that cannot be negative).
+The analysis page counts readings outside them as problems in the file; they never change the engine's checks.
 """
+import math
 import json
 import os
 from pathlib import Path
@@ -42,11 +46,19 @@ class LabelStore:
 
     @staticmethod
     def _entry(column, item):
-        if type(item) is not dict or not set(item) <= {"label", "unit"}:
-            raise InputRejected("A sensor entry has a label and a unit")
-        return (_text(column, MAX_COLUMN_CHARS, "column name", required=True),
-                {"label": _text(item.get("label", ""), MAX_LABEL_CHARS, "label"),
-                 "unit": _text(item.get("unit", ""), MAX_UNIT_CHARS, "unit")})
+        if type(item) is not dict or not set(item) <= {"label", "unit", "min", "max"}:
+            raise InputRejected("A sensor entry has a label, a unit and optional physical limits")
+        entry = {"label": _text(item.get("label", ""), MAX_LABEL_CHARS, "label"),
+                 "unit": _text(item.get("unit", ""), MAX_UNIT_CHARS, "unit")}
+        for key in ("min", "max"):
+            value = item.get(key)
+            if value is not None:
+                if type(value) not in (int, float) or not math.isfinite(value) or abs(value) > 1e15:
+                    raise InputRejected("A physical limit must be a finite number")
+                entry[key] = value
+        if entry.get("min") is not None and entry.get("max") is not None and entry["min"] > entry["max"]:
+            raise InputRejected("The lower physical limit is above the upper one")
+        return _text(column, MAX_COLUMN_CHARS, "column name", required=True), entry
 
     @classmethod
     def _parse(cls, data):
@@ -66,7 +78,7 @@ class LabelStore:
         changes = dict(self._entry(column, item) for column, item in request["labels"].items())
         with self.lock:
             labels = {**self.labels, **changes}
-            labels = {column: item for column, item in labels.items() if item["label"] or item["unit"]}
+            labels = {column: item for column, item in labels.items() if any(v not in ("", None) for v in item.values())}
             if len(labels) > MAX_LABELS:
                 raise InputRejected("The dictionary holds at most %d sensors" % MAX_LABELS)
             temporary = self.path.with_suffix(".next")

@@ -19,8 +19,12 @@ Zero external spending. This local pilot connects a disposable PostgreSQL source
 From the repository root with the package installed:
 
 ```sh
-python apps/local/workbench.py --state-dir /tmp/aegis-local-private --postgres-bindir /path/to/postgresql/bin --open
+python apps/local/workbench.py --state-dir /tmp/aegis-local-private --open
 ```
+
+The sensor analysis needs no database. Only the legacy order-database scenario under **Advanced** needs PostgreSQL:
+add `--postgres-bindir /path/to/postgresql/bin` for it; without that flag that one scenario reports a failed run and
+everything else works.
 
 Open the printed address (`http://127.0.0.1:8765/analyze`, or `localhost`); add `--open` to open it in your default browser. There is no key to type: the page on this computer takes its session by itself from `GET /api/session`. Another site cannot read that answer (no CORS header), a cross-site request for it is refused (`Sec-Fetch-Site`), and the Host check (127.0.0.1 or localhost on this port) blocks DNS rebinding. Every request that reads state or changes something still carries the session in a header, which a form on another site cannot send. The session is kept only in page memory and rotates on restart; an old `#access=` link still works. Do not commit the state directory. The server binds only 127.0.0.1, checks Host/Origin and requires the session header for state and execution; assets are public but contain no investigation data. Restart rotates the token. This is a trusted single-user local process boundary, not production authentication, tenant hosting, distributed rate limiting or hardened Internet service.
 
