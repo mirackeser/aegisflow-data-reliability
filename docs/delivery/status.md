@@ -808,5 +808,22 @@ Tests: the verdict model, de-duplication, next action and limits in `test_sensor
 problem: outliers in `flow_lpm`), an `ERR` file (20 wrong-type values in `temp_c`) and a shuffled file (392 records out
 of time order).
 
-Not done: a run on a public real sensor dataset (needs a download, which needs the owner's approval) and a sensitivity
-setting.
+Follow-up from a third review of the same branch:
+
+- The model box no longer says "nothing to explain" next to in-file problems: the model reads only differences from
+  the reference, and the box says so.
+- The 15 roles that lacked limit text on the capability map have it; a test now requires all three texts for all 36
+  roles. The "when", "limit" and "code" fields are folded, so the page is shorter.
+- A clean result says "these checks raised nothing that blocks the data" instead of "the data can go into the report".
+  History counts "no problem in all checks" and "no problem, but some checks could not run" separately. The sensor
+  dictionary says that limits add a check.
+- One problem seen by several checks is one card: an in-file problem on the same column whose records mostly match an
+  earlier card is listed on that card ("the same records also tripped …") and counted once. Eight negative flow
+  readings with a minimum of 0 now give 1 problem, not 3.
+- Spike, level-shift, flatline and limit cards show the column's line chart. Limits are offered only for number
+  columns. The check-time field says what happens when it is empty.
+- **Sensitivity.** Sensitive / normal / loose sets the profile's jump threshold to 3.5 / 4.5 / 6 robust standard
+  deviations (`X-Sensitivity` on `/api/profile`). Normal is the evaluated default and calls the code exactly as before.
+- Quality moved under Advanced.
+
+Not done: a run on a public real sensor dataset (needs a download, which needs the owner's approval).

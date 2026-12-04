@@ -83,18 +83,18 @@ const svAwaiting=a=>a.summary.state==='inconsistent'&&!a.review;
 function svSummary(analyses){
  if(!analyses.length)return {count:0,sentences:[{key:'sv.sum.none',params:{}}],sensors:[],from:null,to:null};
  const by=s=>analyses.filter(a=>a.summary.state===s).length;
- const bad=by('inconsistent'),ok=analyses.length-bad;
+ const bad=by('inconsistent'),ok=by('consistent'),partial=by('consistent_partial');
  const ordered=[...analyses].sort((x,y)=>x.saved_at.localeCompare(y.saved_at)),latest=ordered[ordered.length-1];
  const sensors=svSensors(analyses).filter(s=>s.changed>0).slice(0,5);
  const files=new Set(analyses.map(a=>a.file)).size;
- const sentences=[{key:bad?'sv.sum.count':'sv.sum.count_clean',params:{n:analyses.length,bad,ok,files}}];
+ const sentences=[{key:bad?'sv.sum.count':'sv.sum.count_clean',params:{n:analyses.length,bad,ok,partial,files}}];
  sentences.push(sensors.length?{key:'sv.sum.sensors',params:{list:sensors.map(s=>[s.name,s.changed])}}:{key:'sv.sum.sensors_none',params:{}});
  const reviews=Object.fromEntries(SV_REVIEWS.map(v=>[v,analyses.filter(a=>a.review?.verdict===v).length]));
  reviews.open=analyses.filter(svAwaiting).length;
  if(SV_REVIEWS.some(v=>reviews[v]))sentences.push({key:'sv.sum.reviews',params:reviews});
  else if(reviews.open)sentences.push({key:'sv.sum.reviews_none',params:{n:reviews.open}});
  sentences.push({key:'sv.sum.latest.'+latest.summary.state,params:{file:latest.file,at:latest.saved_at,n:latest.summary.findings}});
- return {count:analyses.length,bad,ok,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
+ return {count:analyses.length,bad,ok,partial,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
 }
 
 if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,SV_PERIODS,SV_REVIEWS};

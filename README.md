@@ -54,6 +54,8 @@ reopens any of them without the original files, shows one sensor's mean and stat
 the list as a CSV. Reference files you use often can be kept in a small **reference library** under a name and picked
 next time instead of the files. Give cryptic columns (`TT101_PV`) a plain **name and unit** once, and optionally a **physical minimum and maximum**
 (a flow cannot be negative); every page then uses them and values outside the limits are counted as problems.
+A **sensitivity** choice (sensitive / normal / loose) sets how small a jump inside the file counts as a spike or level
+shift; normal is the evaluated default.
 Choose a **period** for a plain summary and a printable report.
 Pick any two analyses to **compare** them: which findings are new, gone or still there, and how each sensor moved.
 **Folder watching** analyses each new file that lands in a folder against a saved

@@ -1187,7 +1187,7 @@ main{margin:0 auto}
 @media (prefers-reduced-motion:reduce){.of-desk *{animation:none!important}}
 /* the analysis page, simplified: the files, the run button and the examples; explanations stay in the report */
 @media screen{
- .sa-hero,.sa-zone-hint,.sa-files>.panel-heading small,.sa-asof small,.sa-examples>.hint,.sa-limits,#sa-watch>.hint,#sa-watch .panel-heading+.hint{display:none}
+ .sa-hero,.sa-zone-hint,.sa-files>.panel-heading small,.sa-examples>.hint,.sa-limits,#sa-watch>.hint,#sa-watch .panel-heading+.hint{display:none}
 }
 @media screen{
  body[data-screen=analyze] .panel>.panel-heading+p.hint,body[data-screen=analyze] .panel>.panel-heading+.hint{display:none}
@@ -1211,3 +1211,8 @@ main{margin:0 auto}
 .sa-do strong{color:var(--teal);margin-right:2px}
 .sa-infile{border-left:3px solid var(--warn)}
 .sa-records{margin-top:6px;font-size:.85rem;color:var(--muted);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.sa-also{margin-top:4px;font-size:.85rem;color:var(--muted)}
+.sa-asof small{display:block!important;color:var(--muted);font-size:.8rem;margin-top:4px}
+.sa-sens{flex:0 1 240px}.sa-sens select{min-height:44px;width:100%;padding:8px;background:var(--bg2);border:1px solid var(--line);border-radius:9px;color:var(--text)}
+.sa-sens small{display:block;color:var(--muted);font-size:.8rem;margin-top:4px}
+.role-more summary{cursor:pointer;color:var(--teal);font-size:.85rem;margin-top:6px}.role-more[open] summary{margin-bottom:6px}

@@ -62,6 +62,21 @@ function saNextAction(model){
  return model.state==='consistent_partial'?'sa.do.clean_partial':'sa.do.clean';
 }
 // One block per observation: baseline observations follow comparison.findings in order, profile ones carry no finding.
+// One problem seen by several checks (e.g. eight negative flow readings: flatline, level shift and below the minimum)
+// is one card and counts once: an in-file problem on the same column whose records mostly (half of the smaller set)
+// match an earlier card is folded into that card's ``also`` list.
+function saGroup(findings,inFile,profile){
+ const recs=o=>new Set(o.source==='profile'?((profile?.findings||[]).find(f=>f.check===o.check&&f.column===o.column)?.records||[]):[]);
+ const same=(a,b)=>{if(!a.size||!b.size)return false;let n=0;for(const r of a)if(b.has(r))n++;return n*2>=Math.min(a.size,b.size);};
+ const hosts=findings.map(f=>{f.also=[];return {column:f.observation.column,set:recs(f.observation),item:f};});
+ const kept=[];
+ for(const p of inFile){
+  const set=new Set(p.records),host=hosts.find(c=>c.column&&c.column===p.column&&same(c.set,set));
+  if(host){host.item.also.push(p.check);continue;}
+  const item={...p,also:[]};kept.push(item);hosts.push({column:p.column,set,item});
+ }
+ return kept;
+}
 function saModel(comparison,record,profile=null,limitHits=[]){
  const baseline=record.observations.filter(o=>o.source==='baseline');
  const findings=record.observations.map(o=>{
@@ -70,7 +85,7 @@ function saModel(comparison,record,profile=null,limitHits=[]){
    supported:mine.filter(hp=>hp.status==='supported'),open:mine.filter(hp=>hp.status==='open').length,
    genuineOpen:mine.some(hp=>hp.mechanism==='genuine_change'&&hp.status==='open')};
  });
- const inFile=saInFile(record,profile,limitHits),count=findings.length+inFile.length;
+ const inFile=saGroup(findings,saInFile(record,profile,limitHits),profile),count=findings.length+inFile.length;
  const state=count?'inconsistent':comparison.not_evaluated.length?'consistent_partial':'consistent';
  return {state,count,differences:findings.length,records:comparison.records,asOf:comparison.as_of,sha:comparison.source_sha256,
   baselineDigest:comparison.baseline_digest,findings,inFile,limitHits,skipped:comparison.not_evaluated};
@@ -92,7 +107,8 @@ function saComment(detail,expect=null){
  return {...base,state:'done',mechanisms:model.mechanisms,verdict:model.verdict,
   agreed:model.compared?.agreed||[],modelOnly:model.compared?.modelOnly||[]};
 }
-const saCommentKey=comment=>'sa.ai.'+comment.state;
+// The model reads only the differences from the reference; in-file problems come from fixed rules.
+const saCommentKey=(comment,inFile=0)=>comment.state==='not_asked'&&inFile?'sa.ai.not_asked_file':'sa.ai.'+comment.state;
 // The page brief's two live answers: keys and raw parameters.
 function saBrief(c){
  const out=(hk,hp,nk)=>({happened:{key:hk,params:hp},next:{key:nk,params:{}}});
@@ -234,9 +250,10 @@ function saSeries(name,curTable,refTables){
   runs,emptyCount:cur.empties.length,cs,rs,band,outside,lo,hi};
 }
 // The columns a finding draws as a line chart.
+const SA_IF_CHART=['outlier','level_shift','flatline','physical_limit'];
 function saChartColumns(model){
- return [...new Set(model.findings.filter(it=>it.observation.column&&(['distribution_shift','empty_rate_change'].includes(it.finding?.check)||(!it.finding&&it.observation.check==='flatline')))
-  .map(it=>it.observation.column))];
+ return [...new Set([...model.findings.filter(it=>it.observation.column&&(['distribution_shift','empty_rate_change'].includes(it.finding?.check)||(!it.finding&&it.observation.check==='flatline')))
+  .map(it=>it.observation.column),...(model.inFile||[]).filter(p=>p.column&&SA_IF_CHART.includes(p.check)).map(p=>p.column)])];
 }
 // The five-step strip at the top of the page.
 const SA_STEPS=['files','compare','explain','ai','report'];
@@ -268,24 +285,29 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
 // saError is a string key (or a server message shown as sent), so a language switch re-translates it.
 const SA_ACCEPT='.csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+// How small a jump counts as a spike or level shift: the profile's threshold (sensitive 3.5, normal 4.5, loose 6 robust SD).
+const SA_SENS=['sensitive','normal','loose'];
+let saSens='normal';
 let saRefs=[],saFile=null,saBatch=[],saBatchRun=null,saAsOf='',saBusy=false,saError='',saResult=null,saAi=null,saSeq=0,saInputs=null,saPrinted=null,saPrinting=false;
 
 function saFields(){
- if(saInputs)return saInputs;
+ if(saInputs){for(const o of saInputs.sens.options)o.text=t('sa.sens.'+o.value);return saInputs;}
  const refs=h('input',{type:'file',id:'sa-refs',class:'sa-file-input',accept:SA_ACCEPT,multiple:true});
  const file=h('input',{type:'file',id:'sa-file',class:'sa-file-input',accept:SA_ACCEPT,multiple:true});
  const asOf=h('input',{type:'datetime-local',id:'sa-asof',step:'1'});
  refs.onchange=()=>{saRefs=[...refs.files];saRefSet=null;saChanged();};
  file.onchange=()=>{const all=[...file.files];saFile=all[0]||null;saBatch=all.slice(1,SA_MAX_BATCH);saChanged();};
  asOf.onchange=()=>{saAsOf=asOf.value;saChanged();};
- saInputs={refs,file,asOf};return saInputs;
+ const sens=h('select',{id:'sa-sens'},SA_SENS.map(v=>h('option',{value:v,selected:v===saSens||null,text:t('sa.sens.'+v)})));
+ sens.onchange=()=>{saSens=sens.value;saChanged();};
+ saInputs={refs,file,asOf,sens};return saInputs;
 }
 // New inputs make any shown result (and any pending answer) stale.
 function saChanged(){saBatchRun=null;saSeq++;saBusy=false;saError='';saResult=null;saAi=null;afRun=null;afSelected=null;render();}
@@ -319,7 +341,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const [comparison,investigation,profile]=await Promise.all([
    request('/api/baselines/compare','POST',JSON.stringify(body),JSON_HEADERS),
    request('/api/baselines/investigate','POST',JSON.stringify(body),JSON_HEADERS),
-   request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv'})]);
+   request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens})]);
   const record=investigation.investigation;
   // Another analysis (this tab's older one, or another tab) can replace the slot between the save and the compare.
   if(comparison.baseline_digest!==saved.digest)throw new Error('sa.err.changed');
@@ -469,7 +491,7 @@ function snLimit(value){
 }
 async function snSave(form,columns){
  const labels=Object.fromEntries(columns.map((c,i)=>[c,{label:form.elements['sn-label-'+i].value,unit:form.elements['sn-unit-'+i].value,
-  min:snLimit(form.elements['sn-min-'+i].value),max:snLimit(form.elements['sn-max-'+i].value)}]));
+  min:snLimit(form.elements['sn-min-'+i]?.value??''),max:snLimit(form.elements['sn-max-'+i]?.value??'')}]));
  if(Object.values(labels).some(e=>Number.isNaN(e.min)||Number.isNaN(e.max)||(e.min!==null&&e.max!==null&&e.min>e.max))){
   saLabelMessage=t('sn.limit.bad');render();document.getElementById('sn-summary')?.focus();return;
  }
@@ -483,6 +505,8 @@ function snPanel(r){
  const columns=[...new Set(r.curHeader||[])];
  if(!columns.length)return null;
  const named=columns.filter(c=>snName(c)!==c).length;
+ // Physical limits only make sense for number columns (not the time column or text).
+ const roles=new Map((r.profile?.columns||[]).map(c=>[c.name,c.role])),numeric=c=>!roles.has(c)||roles.get(c)==='numeric';
  return h('details',{class:'panel sn-panel sa-noprint',open:saLabelOpen||null,ontoggle:e=>{saLabelOpen=e.target.open;}},
   h('summary',{id:'sn-summary'},h('span',{class:'sn-summary-title',text:t('sn.title')}),
    h('span',{class:'hint',text:named?t('sn.count',{n:N(named),total:N(columns.length)}):t('sn.none')})),
@@ -495,8 +519,8 @@ function snPanel(r){
      h('th',{scope:'row'},h('code',{text:c})),
      h('td',{},h('input',{type:'text',name:'sn-label-'+i,maxlength:'80','aria-label':t('sn.label.for',{column:c}),placeholder:t('sn.label.ph'),value:saLabels[c]?.label||''})),
      h('td',{},h('input',{type:'text',name:'sn-unit-'+i,maxlength:'20',class:'sn-unit','aria-label':t('sn.unit.for',{column:c}),placeholder:t('sn.unit.ph'),value:saLabels[c]?.unit||''})),
-     h('td',{},h('input',{type:'text',inputmode:'decimal',name:'sn-min-'+i,maxlength:'24',class:'sn-unit','aria-label':t('sn.min.for',{column:c}),value:typeof saLabels[c]?.min==='number'?String(saLabels[c].min):''})),
-     h('td',{},h('input',{type:'text',inputmode:'decimal',name:'sn-max-'+i,maxlength:'24',class:'sn-unit','aria-label':t('sn.max.for',{column:c}),value:typeof saLabels[c]?.max==='number'?String(saLabels[c].max):''}))))))),
+     ...(numeric(c)?[h('td',{},h('input',{type:'text',inputmode:'decimal',name:'sn-min-'+i,maxlength:'24',class:'sn-unit','aria-label':t('sn.min.for',{column:c}),value:typeof saLabels[c]?.min==='number'?String(saLabels[c].min):''})),
+     h('td',{},h('input',{type:'text',inputmode:'decimal',name:'sn-max-'+i,maxlength:'24',class:'sn-unit','aria-label':t('sn.max.for',{column:c}),value:typeof saLabels[c]?.max==='number'?String(saLabels[c].max):''}))]:[h('td',{colspan:'2',class:'hint',text:t('sn.limit.na')})])))))),
    h('div',{class:'button-row'},h('button',{type:'submit',class:'primary',disabled:saLabelBusy},t('sn.save'))),
    saLabelMessage?h('p',{class:'hint',role:'status',text:saLabelMessage}):null));
 }
@@ -881,6 +905,7 @@ function saFilesPanel(){
   saLibraryRow(),
   h('div',{class:'sa-run-row'},
    h('div',{class:'bl-field sa-asof'},h('label',{for:f.asOf.id,text:t('sa.asof.label')}),f.asOf,h('small',{text:t('sa.asof.x')})),
+   h('div',{class:'bl-field sa-sens'},h('label',{for:f.sens.id,text:t('sa.sens.label')}),f.sens,h('small',{text:t('sa.sens.x')})),
    h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy||saBatchActive(),'aria-busy':saBusy?'true':null,onclick:saRunAll},
     saBusy?h('span',{class:'sa-spinner','aria-hidden':'true'}):saIcon('play'),
     h('span',{text:saBusy?t('sa.busy'):saBatch.length?t('sa.run.batch',{n:N(saBatch.length+1)}):t('sa.run')}))),
@@ -1096,6 +1121,7 @@ function saFinding(item,i,r,byId,obsById){
   h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
    h('span',{class:'sa-check'},h('span',{text:name}),o.column?h('code',{text:snName(o.column)}):null)),
   h('h3',{class:'sa-headline',text:saHeadlineText(f,o)}),
+  saAlso(item.also),
   saMetrics(f),
   saChart(item,r),
   saBest(item,rec),
@@ -1112,7 +1138,7 @@ function saFindings(r){
   h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.title')}),chip(N(r.model.count),'warn')),
   h('p',{class:'hint',text:t('sa.findings.x')}),
   ...(()=>{
-   const cards=[...r.model.findings.map(item=>i=>saFinding(item,i,r,byId,obsById)),...r.model.inFile.map(p=>i=>saInFileCard(p,i))];
+   const cards=[...r.model.findings.map(item=>i=>saFinding(item,i,r,byId,obsById)),...r.model.inFile.map(p=>i=>saInFileCard(p,i,r))];
    return [h('ol',{class:'sa-finding-list'},cards.slice(0,SA_TOP).map((card,i)=>card(i))),
     cards.length>SA_TOP?h('details',{class:'sa-fold sa-more-findings',open:saPrinting||null},h('summary',{text:t('sa.findings.more',{n:N(cards.length-SA_TOP)})}),
      h('ol',{class:'sa-finding-list',start:String(SA_TOP+1)},cards.slice(SA_TOP).map((card,i)=>card(i+SA_TOP)))):null];
@@ -1128,7 +1154,9 @@ function saInFileHeadline(p){
 const SA_IF=['empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
  'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit'];
 const saNum=v=>v===null||v===undefined?'—':Number(v).toLocaleString(locale(),{maximumFractionDigits:4});
-function saInFileCard(p,i){
+// The other checks that saw the same records (folded into this card, not counted again).
+const saAlso=also=>also?.length?h('p',{class:'sa-also',text:t('sa.if.also',{list:also.map(c=>c==='physical_limit'?t('sa.if.limit.name'):tt('pf.check.'+c,c)).join(', ')})}):null;
+function saInFileCard(p,i,r=null){
  return h('li',{class:'sa-finding sa-infile'},
   h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
    h('span',{class:'sa-check'},h('span',{text:p.check==='physical_limit'?t('sa.if.limit.name'):tt('pf.check.'+p.check,p.check)}),p.column?h('code',{text:snName(p.column)}):null),
@@ -1136,6 +1164,8 @@ function saInFileCard(p,i){
   h('h3',{class:'sa-headline',text:saInFileHeadline(p)}),
   h('p',{class:'hint',text:p.check==='physical_limit'?t('sa.if.limit.x'):tt('pf.explain.'+p.check,'')}),
   p.records.length?h('p',{class:'sa-records',text:t('sa.if.records',{list:p.records.slice(0,10).map(N).join(', ')})}):null,
+  saAlso(p.also),
+  r&&p.column&&SA_IF_CHART.includes(p.check)?saLineChart(p.column,r):null,
   h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.do.'+(SA_DO.includes(p.check)?p.check:'other'))})));
 }
 
@@ -1147,7 +1177,7 @@ function saComments(){
   h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title'},saIcon('spark'),h('span',{text:t('sa.ai.title')})),chip(t('flow.verdict.advisory'),'info')),
   h('p',{class:'hint',text:t('sa.ai.x')}),
   h('p',{class:'sa-ai-state',role:'status'},waiting?h('span',{class:'sa-spinner','aria-hidden':'true'}):null,
-   h('span',{text:t(saCommentKey(c),{code:c.code?tt('flow.code.'+c.code,c.code):''})})),
+   h('span',{text:t(saCommentKey(c,saResult?.model?.inFile?.length||0),{code:c.code?tt('flow.code.'+c.code,c.code):''})})),
   c.state==='done'?[
    h('ol',{class:'sa-ai-list'},c.mechanisms.map(m=>{const agreed=c.agreed.includes(m);
     return h('li',{class:agreed?'agreed':'only'},hyIcon(agreed?'supported':'open'),h('span',{class:'sa-ai-name',text:t('hy.mech.'+m)}),

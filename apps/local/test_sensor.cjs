@@ -61,7 +61,7 @@ for(const other of [{sha256:SHA('c')},{baseline_digest:SHA('c')},{as_of:null}])
 assert.equal(S.saComment(withInput({as_of:null}),{...expect,asOf:null}).state,'done');
 assert.equal(S.saComment({state:'running',record:null,run_id:'r',input:{sha256:SHA('c')}},expect).state,'changed');
 for(const state of ['running','done','not_asked','unavailable','error','busy','busy_end','timeout','changed']){
- assert.equal(S.saCommentKey({state}),'sa.ai.'+state);assert.ok(STRINGS['sa.ai.'+state],`sa.ai.${state} is missing`);
+ assert.equal(S.saCommentKey({state}),'sa.ai.'+state);assert.equal(S.saCommentKey({state},2),state==='not_asked'?'sa.ai.not_asked_file':'sa.ai.'+state);assert.ok(STRINGS['sa.ai.'+state],`sa.ai.${state} is missing`);
 }
 
 // ---------- page brief ----------
@@ -234,3 +234,21 @@ assert.equal(S.SA_TOP,3);
  for(const check of S.SA_DO)assert.ok(STRINGS['sa.do.'+check],check);
 }
 console.log('sensor analysis core verified.');
+{
+ // One problem seen by several checks is one card: same column, mostly the same records.
+ const S=require('./sensor.js');
+ const obs={id:'obs-1',source:'profile',check:'flatline',column:'flow'};
+ const findings=[{observation:obs}];
+ const profile={findings:[{check:'flatline',column:'flow',records:[10,11,12,13,14,15,16,17]}]};
+ const kept=S.saGroup(findings,[
+  {check:'level_shift',column:'flow',records:[10,11,12,13,14,15,16,17],count:8,detail:{}},
+  {check:'physical_limit',column:'flow',records:[10,11,12,13,14,15,16,17],count:8,detail:{}},
+  {check:'outlier',column:'flow',records:[200],count:1,detail:{}},
+  {check:'outlier',column:'temp',records:[10,11],count:2,detail:{}}],profile);
+ require('assert').deepEqual(findings[0].also,['level_shift','physical_limit']);
+ require('assert').deepEqual(kept.map(k=>k.check+':'+k.column),['outlier:flow','outlier:temp']);
+ // Without a host the in-file problems group among themselves.
+ const alone=S.saGroup([],[{check:'level_shift',column:'flow',records:[1,2,3]},{check:'physical_limit',column:'flow',records:[2,3]}],null);
+ require('assert').deepEqual(alone.map(k=>[k.check,k.also]),[['level_shift',['physical_limit']]]);
+ console.log('grouping verified.');
+}

@@ -19,6 +19,8 @@ from .pipeline import InputRejected
 MAX_BYTES, MAX_ROWS, MAX_COLUMNS, MAX_RECORDS_LISTED = 1_000_000, 20_000, 40, 20
 EMPTY_RATE = 0.2
 OUTLIER_K, MIN_NUMERIC, EDGE_PARTNER, STEP_PARTNER = 4.5, 20, 0.4, 0.5
+# The user's sensitivity choice: the jump threshold in robust standard deviations. "normal" is the evaluated default.
+SENSITIVITY = {"sensitive": 3.5, "normal": None, "loose": 6.0}  # None: OUTLIER_K, read at call time
 FLAT_RUN, FLAT_DISTINCT = 8, 0.3
 GAP_FACTOR, MIN_DELTAS = 3.0, 10
 ROLE_SHARE = 0.9
@@ -105,7 +107,7 @@ def _column(name, values):
     return profile, kinds
 
 
-def _outliers(numbers, ordered):
+def _outliers(numbers, ordered, k=None):
     """Indices (into ``numbers``) of isolated jumps.
 
     Ordered series use second differences, which cancel a linear trend and nearly all slow
@@ -124,7 +126,7 @@ def _outliers(numbers, ordered):
     scale = 1.4826 * median(abs(v) for v in core)
     if scale == 0:
         return []
-    hits = [i for i, v in enumerate(score) if abs(v) > OUTLIER_K * scale]
+    hits = [i for i, v in enumerate(score) if abs(v) > (OUTLIER_K if k is None else k) * scale]
     if ordered:
         hits = [i for i in hits if abs(score[i]) > abs(score[i - 1]) and abs(score[i]) >= abs(score[i + 1])]
         last = len(numbers) - 1
@@ -134,7 +136,7 @@ def _outliers(numbers, ordered):
     return hits
 
 
-def _steps(numbers):
+def _steps(numbers, k=None):
     """Indices (into ``numbers``) of the first value after a persistent jump in level.
 
     A one-off spike shows up in the first differences as a large step followed at once by an
@@ -148,7 +150,7 @@ def _steps(numbers):
         return []
     found = []
     for j, d in enumerate(diffs):
-        if abs(d) > OUTLIER_K * scale:
+        if abs(d) > (OUTLIER_K if k is None else k) * scale:
             partners = [diffs[k] for k in (j - 1, j + 1) if 0 <= k < len(diffs)]
             if not any(p * d < 0 and abs(p) >= STEP_PARTNER * abs(d) for p in partners):
                 found.append(j + 1)
@@ -199,7 +201,8 @@ def _timestamp_findings(column, values):
     return findings
 
 
-def profile_csv(payload):
+def profile_csv(payload, k=None):
+    custom = () if k is None else (k,)  # the default path calls the helpers exactly as before
     header, rows = read_table(payload)
     columns = {name: [row[i] for row in rows] for i, name in enumerate(header)}
     profiles, kinds, findings = [], {}, []
@@ -222,15 +225,15 @@ def profile_csv(payload):
         if profile["role"] == "numeric":
             records = [n for n, k in enumerate(kind, 1) if k in ("integer", "decimal")]
             numbers = [float(values[n - 1]) for n in records]
-            steps = _steps(numbers) if clock is not None else []
+            steps = _steps(numbers, *custom) if clock is not None else []
             # A level shift leaves an equal and opposite pair in the second differences; it is not a spike.
-            hits = [i for i in _outliers(numbers, clock is not None) if not {i, i + 1} & set(steps)]
+            hits = [i for i in _outliers(numbers, clock is not None, *custom) if not {i, i + 1} & set(steps)]
             if steps:
                 findings.append(_finding("level_shift", name, [records[i] for i in steps], method="first_difference",
                                          shifts=[round(numbers[i] - numbers[i - 1], 6) for i in steps][:MAX_RECORDS_LISTED]))
             if hits:
                 findings.append(_finding("outlier", name, [records[i] for i in hits], method="second_difference" if clock else "median",
-                                         k=OUTLIER_K))
+                                         k=OUTLIER_K if k is None else k))
             if clock is not None and len(numbers) >= MIN_NUMERIC and profile["distinct"] / len(numbers) >= FLAT_DISTINCT:
                 spans = list(_runs(numbers, records))
                 if spans:
