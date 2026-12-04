@@ -34,40 +34,59 @@ The first run of the sensor analysis on data that was not generated for this pro
 
 ## Results
 
-| New file | Before the change below | After | What the problems are |
-| --- | --- | --- | --- |
-| November, `-200` kept | 36 problems | 16 | NMHC dead all month (one card: constant column + below the minimum, 720 records); CO and NO₂ below 0 (41 and 62 records, the `-200` gaps); a NOx flatline; seven distribution shifts; two level shifts and one spike group that are more frequent than in March |
-| April, `-200` kept | 32 | 13 | CO and NO₂ below 0 (228 and 232 records); NMHC and NOx flatlines with the same records below 0; six distribution shifts |
-| April, `-200` blank | 26 | 8 | empty rate up in CO, NMHC, NO₂ and NOx (the April analyser outages); one distribution shift |
-| November, `-200` blank | 33 | 20 | NMHC empty all month (role and empty-rate change); seven distribution shifts; ten spike or shift groups that are more frequent than in March |
+All numbers below were measured on 2026-12-04 with the current code, at normal unless stated. "Without the reference
+rule" is the same analysis with in-file spikes and level shifts not judged against the reference.
 
-All the planted-by-nature faults were found:
+| New file | Without the reference rule | Now: problems · changes to review | What the problems are |
+| --- | --- | --- | --- |
+| November, `-200` kept | 35 | 8 · 9 | NMHC constant all month (one card with "below the minimum"); a NOx flatline (with values below 0); CO and NO₂ below 0 (41 and 62 records); spikes in NO₂ and NOx and level shifts in CO and NOx larger than March's whole range |
+| April, `-200` kept | 30 | 4 · 9 | NMHC and NOx flatlines (with values below 0); CO and NO₂ below 0 (228 and 232 records) |
+| April, `-200` blank | 23 | 4 · 4 | empty rate up in CO, NMHC, NO₂ and NOx (the April analyser outages) |
+| November, `-200` blank | 33 | 6 · 14 | NMHC empty all month (role and empty-rate change); distribution shifts in RH and S3_NOx with a fault mechanism a probe supports; a NOx spike group and level shift larger than March's whole range |
+
+The changes to review are distribution shifts, and spikes and level shifts within the reference's range.
+
+The faults the device produced on its own were all found, and all are under "Problems":
 - the dead NMHC analyser in November;
 - the April outages in CO, NMHC, NOx and NO₂;
-- the `-200` gaps, through the physical limits or the empty-rate check.
+- the `-200` gaps, found through the physical limits or the empty-rate check.
 
-Sensitivity changed little after the change below: November gave 14 problems at sensitive and normal and 13 at loose.
-April gave 13, 13 and 12. These counts were taken with the earlier sensitive threshold of 3.5 (now 4.25) and before
-spike size was compared (the "After" column includes it).
+All findings (problems + changes) by sensitivity:
 
-## What the trial changed
+| New file | Sensitive | Normal | Loose |
+| --- | --- | --- | --- |
+| November, `-200` kept | 17 | 17 | 17 |
+| April, `-200` kept | 13 | 13 | 12 |
+| April, `-200` blank | 6 | 8 | 10 |
+| November, `-200` blank | 20 | 20 | 23 |
 
-Before this trial, real hourly data produced about twenty "spike" and "level shift" groups per month. The reference
-month had about as many:
-- the morning and evening traffic peaks;
-- weather fronts.
+Loose can report more: the reference then has fewer spikes of its own, so fewer in the new file are left uncounted.
 
-They were counted as problems, which buried the real faults.
+## How spikes and level shifts are judged
 
-Spikes and level shifts inside the new file are now judged against the reference. A column counts only if the new file
-has them more than twice as often per record as the reference, plus 0.2 % of the records. The rest are listed once
-under the verdict as "not counted, because the reference has them about as often", so nothing is hidden. On the
-synthetic examples nothing changes, because their reference has no spikes.
+Real hourly data has traffic peaks and weather fronts, so a spike is not by itself a fault. Inside the new file, a spike
+or level-shift group:
 
-Spike size is compared as well (fifth review). With the frequency rule alone, a file with eight spikes of 500 on a flow
-of about 5 passed as consistent when the reference had four small spikes. A spike group is now left uncounted only when
-the new file's largest spike is at most twice the reference's largest in that column, as well as no more frequent. On
-this data that added two problems in November and none in April.
+1. **is left uncounted** when the reference has them too:
+   - at most twice as often per record (plus 0.2 % of the records);
+   - with the largest at most twice the reference's largest;
+   - and not larger than the reference's whole range.
+
+   It is still listed under the verdict, with both files' numbers.
+2. **is a problem** when its largest jump is larger than the reference column's whole observed range (max − min).
+3. **is a change to review** otherwise.
+
+**Why the threshold of rule 2 is 1** (measured at normal on the 26 fortnight pairs below):
+
+| Spike and level-shift groups | Largest jump ÷ reference range |
+| --- | --- |
+| Unmodified: 88 spike groups | at most 0.94 |
+| Unmodified: 66 level-shift groups | at most 0.96, except one at 1.55 |
+| Planted +10 SD spikes found (16) | at least 1.12 |
+| Planted ×10 unit errors found, level shifts (15) | at least 2.97 |
+
+A jump larger than everything the reference showed cannot come from the variation the reference showed. Above 1, all
+planted spikes and unit-error jumps become problems, against one group on unmodified data.
 
 ## Planted faults on real data (measured)
 
@@ -90,46 +109,52 @@ The dataset has no fault labels, so faults were planted into it, and their place
 - A fault on a column that the unmodified run already flagged with the same check is counted as missed. The numbers are
   therefore a lower bound.
 
-**Found, out of 20 planted:**
+**Found, out of 20 planted** (in brackets: of these, shown under "Problems"):
 
 | Fault | Sensitive | Normal | Loose |
 | --- | --- | --- | --- |
-| Spike | 15 | 16 | 17 |
-| Stuck | 18 | 18 | 19 |
-| Offset | 14 | 13 | 13 |
-| Unit (×10) | 20 | 18 | 20 |
-| Dropout | 19 | 19 | 19 |
-| Duplicate rows | 20 | 20 | 20 |
-| **All** | **106 / 120** | **104 / 120** | **108 / 120** |
+| Spike | 15 (14) | 16 (16) | 17 (16) |
+| Stuck | 18 (17) | 18 (17) | 19 (17) |
+| Offset | 14 (4) | 13 (4) | 13 (4) |
+| Unit (×10) | 20 (20) | 18 (17) | 20 (19) |
+| Dropout | 19 (19) | 19 (19) | 19 (19) |
+| Duplicate rows | 20 (20) | 20 (20) | 20 (20) |
+| **All** | **106 (94) / 120** | **104 (93) / 120** | **108 (95) / 120** |
 
-Without the spike-size comparison, normal found 10 of the 20 spikes.
+With the spike-size comparison switched off, normal still finds 16 of the 20 spikes: a spike larger than the
+reference's whole range is never left uncounted.
 
-**Problems reported on unmodified pairs.** None of the 26 unmodified pairs came out clean:
+**Unmodified pairs.** None of the 26 came out clean:
 
-| Sensitivity | Median problems | Largest |
+| Sensitivity | All findings, median (largest) | Problems | Changes to review |
+| --- | --- | --- | --- |
+| Sensitive | 14 (31) | 3 (16) | 11 (21) |
+| Normal | 14 (31) | 3 (16) | 10 (21) |
+| Loose | 12 (30) | 3 (16) | 9 (21) |
+
+Cards at normal, 369 in all:
+
+| Check | Cards | Pairs with it |
 | --- | --- | --- |
-| Sensitive | 14 | 31 |
-| Normal | 14 | 31 |
-| Loose | 12 | 30 |
+| Distribution shift | 132 | 25 |
+| Spikes | 88 | 25 |
+| Level shift | 67 | 24 |
+| Empty-rate change | 48 | 12 |
+| Empty values | 33 | 23 |
+| Role change | 1 | 1 |
 
-Pairs with each check, at normal: distribution shift 25, spikes 25, level shifts 24, empty values 23, empty-rate change
-12, role change 1.
-
-Of the 368 cards, 286 are distribution shifts (132), spikes (88) and level shifts (66). The result page now shows these as
-"changes to review", folded and counted apart from the definite problems:
-- per pair, a median of 3 problems (largest 14) and 10 changes (largest 21);
-- the title gives both numbers, and nothing is dropped.
-
-Detection did not change, because no threshold changed: 104 / 120 at normal. Of the 104 faults found, 68 show under
-"Problems". The rest are under "Changes to review". Most unit errors (14 of 18) and offsets (9 of 13) are among them,
-unless a fixed probe supports the mechanism. The [one-page summary](thesis-summary.md) has the tables. Part of this is real: the analysers' outages, the `-200` gaps and weather that changes from one
-fortnight to the next. Without labels it cannot be split into true and false alarms. On this hourly outdoor data the
-tool reports differences in almost every fortnight. It needs a reference from comparable conditions, such as the same
-season or the same operating mode, to be useful. Loose finds slightly more planted spikes because fewer spikes are
-already flagged in the unmodified runs, so fewer planted ones are masked.
+What this shows:
+- **Problems:** 118 of the 369 cards over the 26 pairs. These are mostly the analysers' outages (empty values), the
+  `-200` gaps, and distribution shifts with a probe-supported mechanism.
+- **Changes to review:** largely weather and season, which change from one fortnight to the next.
+- **No labels.** Without labels, true and false alarms cannot be told apart.
+- **Reference.** On this hourly outdoor data the tool needs a reference from comparable conditions (the same season or
+  operating mode) to be useful.
 
 ## Limits of this trial
 
+- **A different season can make a jump look severe.** In November, NOx jumps exceed March's whole range and count as
+  problems. A reference from the same season would avoid this.
 - **The distribution shifts are real differences, not necessarily faults.** Comparing November with spring catches the
   season as well as the sensors. A reference from the same season, or several months as references, would separate
   the two. The page says "possible explanation", never "cause".

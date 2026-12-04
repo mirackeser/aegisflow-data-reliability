@@ -34,8 +34,15 @@ const SA_OBSERVED=['flatline','duplicate_rows','timestamp_duplicate'];
 // means any is larger). Rates are per record and peaks in the column's units, the highest over the reference files.
 // Views saved before peaks were measured have no ``_peaks`` mark and are judged by rate alone, as when they were saved.
 const SA_RELATIVE=['outlier','level_shift'],SA_PEAK=2;
+// A spike or level shift larger than the reference column's whole observed range is a problem. Measured on UCI Air
+// Quality at normal (26 fortnight pairs): unmodified groups reach at most 0.94 (spikes) and 1.55 (one level shift, the
+// rest at most 0.96); planted +10 SD spikes are at least 1.12 and the jumps of planted ×10 unit errors at least 2.97.
+const SA_SEVERE=1;
 function saRefRates(refProfiles){
- const rates={_peaks:true};
+ const rates={_peaks:true,_ranges:true};
+ // Each numeric column's observed range in the reference (max − min, the widest over the reference files).
+ for(const p of refProfiles||[])for(const c of p.columns||[])if(c.role==='numeric'&&typeof c.min==='number'&&typeof c.max==='number')
+  rates['range|'+c.name]=Math.max(rates['range|'+c.name]||0,c.max-c.min);
  for(const p of refProfiles||[])for(const f of p.findings||[])if(SA_RELATIVE.includes(f.check)&&p.records){
   const key=f.check+'|'+f.column;
   if(f.count/p.records>=(rates[key]||0)){rates['count|'+key]=f.count;rates['records|'+key]=p.records;}
@@ -44,7 +51,7 @@ function saRefRates(refProfiles){
  return rates;
 }
 function saUsual(f,records,refRates){
- if(!refRates||!SA_RELATIVE.includes(f.check)||!(records>0))return false;
+ if(!refRates||!SA_RELATIVE.includes(f.check)||!(records>0)||saSevere(f,refRates))return false; // larger than the reference's whole range: never "usual"
  const key=f.check+'|'+f.column;
  if(f.count/records>2*(refRates[key]||0)+0.002)return false;
  return !(refRates._peaks&&typeof f.detail?.peak==='number')||f.detail.peak<=SA_PEAK*(refRates['peak|'+key]||0);
@@ -54,10 +61,19 @@ function saUsual(f,records,refRates){
 const saDirtyRef=refRates=>[...new Set(Object.keys(refRates||{}).filter(k=>SA_RELATIVE.includes(k.split('|')[0])).map(k=>k.split('|')[1]))];
 // The dirty-reference line, when the not-counted list (which already asks to check the reference) is not shown.
 const saDirtyShown=m=>m.usual?.length?[]:saDirtyRef(m.refRates);
+// How large a spike or level-shift group's biggest jump is against the reference column's whole observed range
+// (max − min), or null when either is unknown (views saved before ranges were kept). Above SA_SEVERE the group is a
+// problem, not a change to review: such a jump cannot come from the variation the reference showed.
+function saSeverity(f,refRates){
+ const peak=f.detail?.peak,range=refRates?.['range|'+f.column];
+ if(!refRates?._ranges||typeof peak!=='number'||typeof range!=='number')return null;
+ return range>0?peak/range:peak>0?Infinity:0;
+}
+const saSevere=(f,refRates)=>SA_RELATIVE.includes(f.check)&&(saSeverity(f,refRates)??0)>SA_SEVERE;
 function saInFile(record,profile,limitHits=[],refRates=null){
  const flagged=new Set(record.observations.filter(o=>o.check==='empty_rate_change').map(o=>o.column));
  const fromProfile=(profile?.findings||[]).filter(f=>!SA_OBSERVED.includes(f.check)&&!(f.check==='empty_rate'&&flagged.has(f.column))&&!saUsual(f,profile.records,refRates))
-  .map(f=>({check:f.check,column:f.column,count:f.count,records:(f.records||[]).slice(0,20),detail:f.detail||{}}));
+  .map(f=>({check:f.check,column:f.column,count:f.count,records:(f.records||[]).slice(0,20),detail:f.detail||{},severe:saSevere(f,refRates)}));
  return [...fromProfile,...limitHits];
 }
 // Readings outside a sensor's physical limits ({column: {min, max}} in the sensor dictionary), per column.
@@ -106,7 +122,7 @@ function saGroup(findings,inFile,profile){
  const every=()=>new Set(Array.from({length:profile?.records||0},(_,i)=>i+1));
  for(const p of inFile){
   const set=p.check==='constant_column'&&!p.records.length?every():new Set(p.records),host=hosts.find(c=>c.column&&c.column===p.column&&same(c.set,set));
-  if(host){host.item.also.push(p.check);continue;}
+  if(host){host.item.also.push(p.check);if(p.severe)host.item.severe=true;continue;}
   const item={...p,also:[]};kept.push(item);hosts.push({column:p.column,set,item});
  }
  return kept;
@@ -119,7 +135,7 @@ function saGroup(findings,inFile,profile){
 const SA_CHANGES=['distribution_shift','level_shift','outlier'];
 function saIsChange(card){
  const check=card.observation?.check??card.check;
- return SA_CHANGES.includes(check)&&(card.also||[]).every(c=>SA_CHANGES.includes(c))&&
+ return !card.severe&&SA_CHANGES.includes(check)&&(card.also||[]).every(c=>SA_CHANGES.includes(c))&&
   !(card.supported||[]).some(hp=>hp.mechanism!=='genuine_change');
 }
 // The verdict title: the two groups' numbers apart, and a request to check the reference when spikes or shifts were
@@ -128,7 +144,9 @@ function saTitle(m){
  const ref=m.usual?.length?' · '+t('sa.title.checkref'):'';
  if(m.state!=='inconsistent')return t('sa.verdict.'+m.state)+ref;
  if(!m.changes)return t('sa.verdict.inconsistent',{n:N(m.count)})+ref;
- return (m.problems?t('sa.title.problems',{n:N(m.problems)}):t('sa.title.noproblem'))+' · '+t('sa.title.changes',{n:N(m.changes)})+ref;
+ // Only changes: say they need review, never "no problem" first.
+ if(!m.problems)return t('sa.title.onlychanges',{n:N(m.changes)})+ref;
+ return t('sa.title.problems',{n:N(m.problems)})+' · '+t('sa.title.changes',{n:N(m.changes)})+ref;
 }
 // One not-counted group in words, with both files' numbers and the rule.
 function saUsualText(u){
@@ -350,7 +368,7 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saSeverity,saSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------

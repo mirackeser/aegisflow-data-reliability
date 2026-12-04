@@ -257,7 +257,7 @@ console.log('sensor analysis core verified.');
  const S=require('./sensor.js'),assert=require('assert');
  const rates=S.saRefRates([{records:100,findings:[{check:'outlier',column:'co',count:5},{check:'flatline',column:'co',count:9}]},
   {records:200,findings:[{check:'outlier',column:'co',count:4},{check:'level_shift',column:'t',count:2}]}]);
- assert.deepEqual(rates,{_peaks:true,'outlier|co':0.05,'level_shift|t':0.01,'peak|outlier|co':0,'peak|level_shift|t':0,
+ assert.deepEqual(rates,{_peaks:true,_ranges:true,'outlier|co':0.05,'level_shift|t':0.01,'peak|outlier|co':0,'peak|level_shift|t':0,
   'count|outlier|co':5,'records|outlier|co':100,'count|level_shift|t':2,'records|level_shift|t':200}); // counts of the highest-rate file
  assert.equal(S.saUsual({check:'outlier',column:'co',count:10},100,rates),true);   // 0.10 <= 2*0.05+0.002
  assert.equal(S.saUsual({check:'outlier',column:'co',count:11},100,rates),false);
@@ -290,7 +290,7 @@ console.log('sensor analysis core verified.');
  assert.equal(S.saVerdictKey(quiet),'sa.verdict.consistent.usual.x');
  assert.equal(S.saVerdictKey(S.saModel(comparison,{observations:[],hypotheses:[]},{records:720,findings:[]},[],rates)),'sa.verdict.consistent.x');
  // A reference with spikes is named, so the user can check it is healthy.
- assert.deepEqual(S.saDirtyRef(rates),['flow']);assert.deepEqual(S.saDirtyRef({_peaks:true}),[]);
+ assert.deepEqual(S.saDirtyRef(rates),['flow']);assert.deepEqual(S.saDirtyRef({_peaks:true,_ranges:true,'range|flow':3}),[]);
  console.log('large spikes against a reference with small ones verified.');
 }
 {
@@ -333,7 +333,9 @@ console.log('sensor analysis core verified.');
  global.language='en';
  assert.equal(S.saTitle(m),'1 problem · 2 changes to review');
  const onlyChanges=S.saModel({...comparison,findings:[{check:'distribution_shift'}]},{observations:[record.observations[0]],hypotheses:[]},null,[],null);
- assert.equal(S.saTitle(onlyChanges),'No definite problem · 1 change to review');
+ assert.equal(S.saTitle(onlyChanges),'1 change needs review');   // never "no definite problem" first (seventh review)
+ global.language='tr';assert.equal(S.saTitle(onlyChanges),'İncelenmesi gereken 1 değişim var');global.language='en';
+ assert.equal(S.saTitle({...onlyChanges,changes:3}),'3 changes need review');
  global.language='tr';
  assert.equal(S.saTitle(m),'1 sorun · 2 incelenecek değişim');
  global.language='en';
@@ -365,4 +367,39 @@ console.log('sensor analysis core verified.');
  assert.equal(S.saNextAction(m),'sa.do.empty_rate_change');
  assert.equal(S.saNextAction(onlyChanges),'sa.do.distribution_shift');
  console.log('problems and changes to review verified.');
+}
+
+{
+ // Severe changes (seventh review): a spike or level shift larger than the reference column's whole observed range
+ // (max − min) is a problem, not a change to review. Threshold 1, measured on real data (see SA_SEVERE).
+ const S=require('./sensor.js'),assert=require('assert');
+ const {t,tt}=require('./strings.js');
+ Object.assign(global,{t,tt,locale:()=>'en-GB',N:n=>Number(n).toLocaleString('en-GB')});global.language='en';
+ assert.equal(S.SA_SEVERE,1);
+ const ref={records:720,columns:[{name:'flow_lpm',role:'numeric',min:4.7,max:7.9},{name:'ts',role:'timestamp'}],
+  findings:[{check:'outlier',column:'flow_lpm',count:4,records:[1],detail:{peak:2.9}}]};
+ const rates=S.saRefRates([ref]);
+ assert.ok(Math.abs(rates['range|flow_lpm']-3.2)<1e-9);assert.equal(rates._ranges,true);
+ assert.ok(Math.abs(S.saSeverity({check:'outlier',column:'flow_lpm',detail:{peak:495}},rates)-495/3.2)<1e-9);
+ assert.equal(S.saSeverity({check:'outlier',column:'flow_lpm',detail:{peak:495}},{...rates,_ranges:undefined}),null); // saved before ranges
+ assert.equal(S.saSeverity({check:'outlier',column:'x',detail:{peak:1}},{_ranges:true,'range|x':0}),Infinity);   // constant reference
+ const comparison={findings:[],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'},rec={observations:[],hypotheses:[]};
+ // The acceptance case: 500 spikes on a flow of about 5 are under "Problems".
+ const big=S.saModel(comparison,rec,{records:720,findings:[{check:'outlier',column:'flow_lpm',count:8,records:[60],detail:{peak:495}}]},[],rates);
+ assert.deepEqual([big.problems,big.changes],[1,0]);assert.equal(big.inFile[0].severe,true);
+ assert.equal(S.saTitle(big),'1 problem found');
+ // A jump within the reference's range stays a change to review (0.94 was the largest spike on unmodified real data).
+ const mild=S.saModel(comparison,rec,{records:720,findings:[{check:'level_shift',column:'flow_lpm',count:30,records:[9],detail:{peak:3.0}}]},[],rates);
+ assert.deepEqual([mild.problems,mild.changes],[0,1]);
+ // Larger than the reference's whole range is never left uncounted as "the reference has them too".
+ const r2=S.saRefRates([{records:720,columns:[{name:'v',role:'numeric',min:0,max:10}],findings:[{check:'outlier',column:'v',count:4,records:[1],detail:{peak:8}}]}]);
+ assert.equal(S.saUsual({check:'outlier',column:'v',count:4,detail:{peak:9}},720,r2),true);    // same rate, within the range
+ assert.equal(S.saUsual({check:'outlier',column:'v',count:4,detail:{peak:12}},720,r2),false);  // ≤ 2× the reference's peak, but > its range
+ // A severe group folded into another card makes that card a problem.
+ const folded=S.saGroup([],[{check:'level_shift',column:'flow_lpm',records:[5,6],severe:false},{check:'outlier',column:'flow_lpm',records:[5,6],severe:true}],null);
+ assert.deepEqual([folded.length,folded[0].severe,S.saIsChange(folded[0])],[1,true,false]);
+ // The rule text names the range condition, in both languages.
+ assert.match(t('sa.usual.rule'),/within the reference's whole range/);
+ global.language='tr';assert.match(t('sa.usual.rule'),/referansın tüm aralığı içinde/);global.language='en';
+ console.log('severe changes verified.');
 }
