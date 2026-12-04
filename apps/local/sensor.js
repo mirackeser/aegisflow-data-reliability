@@ -37,7 +37,9 @@ const SA_RELATIVE=['outlier','level_shift'],SA_PEAK=2;
 function saRefRates(refProfiles){
  const rates={_peaks:true};
  for(const p of refProfiles||[])for(const f of p.findings||[])if(SA_RELATIVE.includes(f.check)&&p.records){
-  const key=f.check+'|'+f.column;rates[key]=Math.max(rates[key]||0,f.count/p.records);
+  const key=f.check+'|'+f.column;
+  if(f.count/p.records>=(rates[key]||0)){rates['count|'+key]=f.count;rates['records|'+key]=p.records;}
+  rates[key]=Math.max(rates[key]||0,f.count/p.records);
   rates['peak|'+key]=Math.max(rates['peak|'+key]||0,Number(f.detail?.peak)||0);}
  return rates;
 }
@@ -50,6 +52,8 @@ function saUsual(f,records,refRates){
 // Columns where the reference itself has spikes or level shifts: shown under the verdict, because a reference with
 // faults would hide the same faults in the new file.
 const saDirtyRef=refRates=>[...new Set(Object.keys(refRates||{}).filter(k=>SA_RELATIVE.includes(k.split('|')[0])).map(k=>k.split('|')[1]))];
+// The dirty-reference line, when the not-counted list (which already asks to check the reference) is not shown.
+const saDirtyShown=m=>m.usual?.length?[]:saDirtyRef(m.refRates);
 function saInFile(record,profile,limitHits=[],refRates=null){
  const flagged=new Set(record.observations.filter(o=>o.check==='empty_rate_change').map(o=>o.column));
  const fromProfile=(profile?.findings||[]).filter(f=>!SA_OBSERVED.includes(f.check)&&!(f.check==='empty_rate'&&flagged.has(f.column))&&!saUsual(f,profile.records,refRates))
@@ -81,7 +85,9 @@ const SA_DO=['column_missing','column_added','role_change','sampling_interval_ch
  'distribution_shift','empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
  'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit'];
 function saNextAction(model){
- const first=model.findings[0]?.observation?.check||model.inFile[0]?.check||null;
+ // A definite problem comes first; a change to review only when there is none.
+ const cards=[...model.findings,...model.inFile],pick=cards.find(c=>!saIsChange(c))||cards[0];
+ const first=pick?.observation?.check||pick?.check||null;
  if(first)return SA_DO.includes(first)?'sa.do.'+first:'sa.do.other';
  return model.state==='consistent_partial'?'sa.do.clean_partial':'sa.do.clean';
 }
@@ -105,6 +111,32 @@ function saGroup(findings,inFile,profile){
  }
  return kept;
 }
+// Two groups on the result page. "Problems" are definite: missing or wrong-type values, repeated records, values out of
+// limits, a stuck or constant sensor, columns or rows that changed. "Changes to review" are statistical: a shifted
+// distribution, a level shift or spikes. On unmodified real data (UCI, 26 fortnight pairs) these made 286 of 368 cards.
+// A change card stays a problem when the same records also break a definite check, or when a fixed probe supports a
+// fault mechanism for it (e.g. a unit change). Nothing is dropped: both groups are counted and shown.
+const SA_CHANGES=['distribution_shift','level_shift','outlier'];
+function saIsChange(card){
+ const check=card.observation?.check??card.check;
+ return SA_CHANGES.includes(check)&&(card.also||[]).every(c=>SA_CHANGES.includes(c))&&
+  !(card.supported||[]).some(hp=>hp.mechanism!=='genuine_change');
+}
+// The verdict title: the two groups' numbers apart, and a request to check the reference when spikes or shifts were
+// left uncounted because the reference has them too.
+function saTitle(m){
+ const ref=m.usual?.length?' · '+t('sa.title.checkref'):'';
+ if(m.state!=='inconsistent')return t('sa.verdict.'+m.state)+ref;
+ if(!m.changes)return t('sa.verdict.inconsistent',{n:N(m.count)})+ref;
+ return (m.problems?t('sa.title.problems',{n:N(m.problems)}):t('sa.title.noproblem'))+' · '+t('sa.title.changes',{n:N(m.changes)})+ref;
+}
+// One not-counted group in words, with both files' numbers and the rule.
+function saUsualText(u){
+ const name=`${snName(u.column)} (${tt('pf.check.'+u.check,u.check)})`;
+ if(u.refCount===null||u.refCount===undefined)return t('sa.usual.item.old',{name,n:N(u.count)});
+ const size=u.refPeak===null||u.peak===null?'':t('sa.usual.size',{peak:saNum(u.peak),ref:saNum(u.refPeak)});
+ return t('sa.usual.item',{name,ref:N(u.refCount),refRecords:N(u.refRecords),n:N(u.count),records:N(u.records)})+size;
+}
 function saModel(comparison,record,profile=null,limitHits=[],refRates=null){
  const baseline=record.observations.filter(o=>o.source==='baseline');
  const findings=record.observations.map(o=>{
@@ -115,9 +147,12 @@ function saModel(comparison,record,profile=null,limitHits=[],refRates=null){
  });
  const inFile=saGroup(findings,saInFile(record,profile,limitHits,refRates),profile),count=findings.length+inFile.length;
  // The spikes and shifts left out because the reference has them about as often (shown, not counted).
- const usual=(profile?.findings||[]).filter(f=>saUsual(f,profile.records,refRates)).map(f=>({check:f.check,column:f.column,count:f.count}));
+ const usual=(profile?.findings||[]).filter(f=>saUsual(f,profile.records,refRates)).map(f=>{const key=f.check+'|'+f.column;
+  return {check:f.check,column:f.column,count:f.count,records:profile.records,refCount:refRates['count|'+key]??null,refRecords:refRates['records|'+key]??null,
+   peak:f.detail?.peak??null,refPeak:refRates._peaks?refRates['peak|'+key]??0:null};});
  const state=count?'inconsistent':comparison.not_evaluated.length?'consistent_partial':'consistent';
- return {state,count,differences:findings.length,records:comparison.records,asOf:comparison.as_of,sha:comparison.source_sha256,
+ const changes=[...findings,...inFile].filter(saIsChange).length;
+ return {state,count,problems:count-changes,changes,differences:findings.length,records:comparison.records,asOf:comparison.as_of,sha:comparison.source_sha256,
   baselineDigest:comparison.baseline_digest,findings,inFile,limitHits,usual,refRates,skipped:comparison.not_evaluated};
 }
 // The advisory comment from an agent run's detail (GET /api/agents/runs/<id>). With ``expect`` ({sha, baselineDigest,
@@ -315,7 +350,7 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -965,11 +1000,11 @@ function saVerdict(r){
    h('span',{class:'sa-mark '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),
    h('div',{class:'sa-verdict-copy'},
     h('p',{class:'sa-kicker',text:t('sa.verdict.kicker')}),
-    h('h2',{id:'sa-verdict-title',text:t('sa.verdict.'+m.state,{n:N(m.count)})}),
+    h('h2',{id:'sa-verdict-title',text:saTitle(m)}),
     h('p',{class:'sa-verdict-x',text:t(saVerdictKey(m))}),
     m.inFile.length?h('p',{class:'sa-split',text:t('sa.split',{diff:N(m.differences),file:N(m.inFile.length)})}):null,
-    m.usual?.length?h('p',{class:'sa-split',text:t('sa.usual',{list:m.usual.map(u=>`${snName(u.column)} (${tt('pf.check.'+u.check,u.check)})`).join(', ')})}):null,
-    saDirtyRef(m.refRates).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyRef(m.refRates).map(snName).join(', ')})}):null,
+    m.usual?.length?h('div',{class:'sa-split sa-usual'},h('p',{text:t('sa.usual.rule')}),h('ul',{},m.usual.map(u=>h('li',{text:saUsualText(u)})))):null,
+    saDirtyShown(m).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyShown(m).map(snName).join(', ')})}):null,
     h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t(saNextAction(m))})),
     h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
     r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,
@@ -1169,14 +1204,26 @@ function saFinding(item,i,r,byId,obsById){
 function saFindings(r){
  const rec=r.record,byId=Object.fromEntries(rec.hypotheses.map(hp=>[hp.id,hp])),obsById=Object.fromEntries(rec.observations.map(o=>[o.id,o]));
  return h('section',{class:'panel sa-findings','aria-labelledby':'sa-findings-title'},
-  h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.title')}),chip(N(r.model.count),'warn')),
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-findings-title',text:t('sa.findings.problems')}),chip(N(r.model.problems??r.model.count),(r.model.problems??r.model.count)?'warn':'ok')),
   h('p',{class:'hint',text:t('sa.findings.x')}),
   ...(()=>{
-   const cards=[...r.model.findings.map(item=>i=>saFinding(item,i,r,byId,obsById)),...r.model.inFile.map(p=>i=>saInFileCard(p,i,r))];
-   return [h('ol',{class:'sa-finding-list'},cards.slice(0,SA_TOP).map((card,i)=>card(i))),
-    cards.length>SA_TOP?h('details',{class:'sa-fold sa-more-findings',open:saPrinting||null},h('summary',{text:t('sa.findings.more',{n:N(cards.length-SA_TOP)})}),
-     h('ol',{class:'sa-finding-list',start:String(SA_TOP+1)},cards.slice(SA_TOP).map((card,i)=>card(i+SA_TOP)))):null];
+   // Definite problems first and open; changes to review after them, folded with their count in the summary.
+   const all=[...r.model.findings.map(item=>({item,make:i=>saFinding(item,i,r,byId,obsById)})),...r.model.inFile.map(p=>({item:p,make:i=>saInFileCard(p,i,r)}))];
+   const problems=all.filter(c=>!saIsChange(c.item)),changes=all.filter(c=>saIsChange(c.item));
+   return [problems.length?h('ol',{class:'sa-finding-list'},problems.slice(0,SA_TOP).map((c,i)=>c.make(i))):h('p',{class:'sa-none',text:t('sa.findings.noproblem')}),
+    problems.length>SA_TOP?h('details',{class:'sa-fold sa-more-findings',open:saPrinting||null},h('summary',{text:t('sa.findings.more',{n:N(problems.length-SA_TOP)})}),
+     h('ol',{class:'sa-finding-list',start:String(SA_TOP+1)},problems.slice(SA_TOP).map((c,i)=>c.make(i+SA_TOP)))):null,
+    changes.length?h('details',{class:'sa-fold sa-changes',id:'sa-changes',open:saPrinting||null},
+     h('summary',{},h('strong',{text:t('sa.changes.title',{n:N(changes.length)})}),h('span',{class:'sa-changes-list',text:' '+t('sa.changes.list',{list:saChangeNames(changes.map(c=>c.item))})})),
+     h('p',{class:'hint',text:t('sa.changes.x')}),
+     h('ol',{class:'sa-finding-list',start:String(problems.length+1)},changes.map((c,i)=>c.make(problems.length+i)))):null];
   })());
+}
+// The columns and checks of the changes to review, for the folded group's summary line.
+function saChangeNames(items){
+ const names=items.map(it=>{const check=it.observation?.check??it.check,column=it.observation?.column??it.column;
+  return `${column?snName(column)+' ':''}(${tt('pf.check.'+check,t('bl.check.'+check))})`;});
+ return names.slice(0,4).join(', ')+(names.length>4?' '+t('sa.changes.more',{n:N(names.length-4)}):'');
 }
 // A problem inside the new file (no reference needed): what it is, where, how many records, and what to do.
 function saInFileHeadline(p){

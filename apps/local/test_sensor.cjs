@@ -257,7 +257,8 @@ console.log('sensor analysis core verified.');
  const S=require('./sensor.js'),assert=require('assert');
  const rates=S.saRefRates([{records:100,findings:[{check:'outlier',column:'co',count:5},{check:'flatline',column:'co',count:9}]},
   {records:200,findings:[{check:'outlier',column:'co',count:4},{check:'level_shift',column:'t',count:2}]}]);
- assert.deepEqual(rates,{_peaks:true,'outlier|co':0.05,'level_shift|t':0.01,'peak|outlier|co':0,'peak|level_shift|t':0});
+ assert.deepEqual(rates,{_peaks:true,'outlier|co':0.05,'level_shift|t':0.01,'peak|outlier|co':0,'peak|level_shift|t':0,
+  'count|outlier|co':5,'records|outlier|co':100,'count|level_shift|t':2,'records|level_shift|t':200}); // counts of the highest-rate file
  assert.equal(S.saUsual({check:'outlier',column:'co',count:10},100,rates),true);   // 0.10 <= 2*0.05+0.002
  assert.equal(S.saUsual({check:'outlier',column:'co',count:11},100,rates),false);
  assert.equal(S.saUsual({check:'outlier',column:'flow',count:1},1000,rates),true);  // 0.001 <= 0.002: noise level
@@ -308,4 +309,60 @@ console.log('sensor analysis core verified.');
   {records:400,findings:[{check:'flatline',column:'flow',records:[1,2,3,4,5,6,7,8]}]});
  assert.deepEqual([findings[0].also,kept.map(k=>k.records)],[['level_shift'],[[300]]]);
  console.log('neighbouring records verified.');
+}
+{
+ // Problems and changes to review (sixth review): definite checks stay problems; distribution and level changes and
+ // spikes are changes to review, unless the same records break a definite check or a probe supports a fault mechanism.
+ const S=require('./sensor.js'),assert=require('assert');
+ const {t,tt}=require('./strings.js');
+ Object.assign(global,{t,tt,locale:()=>language==='tr'?'tr-TR':'en-GB',N:n=>Number(n).toLocaleString(language==='tr'?'tr-TR':'en-GB')});
+ const obs=(check,extra={})=>({observation:{check,column:'flow'},supported:[],also:[],...extra});
+ assert.equal(S.saIsChange(obs('distribution_shift')),true);
+ assert.equal(S.saIsChange({check:'outlier',column:'flow',also:[]}),true);
+ assert.equal(S.saIsChange({check:'level_shift',column:'flow',also:['physical_limit']}),false);   // also out of limits
+ assert.equal(S.saIsChange(obs('distribution_shift',{supported:[{mechanism:'unit_change'}]})),false); // unit error stays a problem
+ assert.equal(S.saIsChange(obs('distribution_shift',{supported:[{mechanism:'genuine_change'}]})),true);
+ for(const c of ['empty_rate','empty_rate_change','type_mismatch','duplicate_rows','physical_limit','constant_column','flatline','column_missing'])
+  assert.equal(S.saIsChange({check:c,column:'flow',also:[]}),false,c);
+ // The model counts both groups; nothing is dropped from the total.
+ const comparison={findings:[{check:'distribution_shift'},{check:'empty_rate_change'}],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'};
+ const record={observations:[{id:'o1',source:'baseline',check:'distribution_shift',column:'t'},{id:'o2',source:'baseline',check:'empty_rate_change',column:'co'}],hypotheses:[]};
+ const profile={records:500,findings:[{check:'outlier',column:'no2',count:30,records:[1,2],detail:{peak:9}}]};
+ const m=S.saModel(comparison,record,profile,[],null);
+ assert.deepEqual([m.state,m.count,m.problems,m.changes],['inconsistent',3,1,2]);
+ global.language='en';
+ assert.equal(S.saTitle(m),'1 problem · 2 changes to review');
+ const onlyChanges=S.saModel({...comparison,findings:[{check:'distribution_shift'}]},{observations:[record.observations[0]],hypotheses:[]},null,[],null);
+ assert.equal(S.saTitle(onlyChanges),'No definite problem · 1 change to review');
+ global.language='tr';
+ assert.equal(S.saTitle(m),'1 sorun · 2 incelenecek değişim');
+ global.language='en';
+ // A dirty reference: 4 spikes in the reference, 8 of the same size in the new file. Left uncounted by the rule; the
+ // screen gives both files' numbers and the title asks to check the reference.
+ const rates=S.saRefRates([{records:720,findings:[{check:'outlier',column:'flow',count:4,records:[1],detail:{peak:3}}]}]);
+ const eight={records:720,findings:[{check:'outlier',column:'flow',count:8,records:[2],detail:{peak:3.2}}]};
+ const d=S.saModel({...comparison,findings:[]},{observations:[],hypotheses:[]},eight,[],rates);
+ assert.deepEqual([d.state,d.usual.length],['consistent',1]);
+ assert.equal(S.saTitle(d),'No inconsistency in the checks that ran · check the reference');
+ assert.equal(S.saUsualText(d.usual[0]),'flow (Isolated jump): reference 4 in 720 records, new file 8 in 720 records; largest 3.2 against 3 in the reference');
+ global.language='tr';
+ assert.equal(S.saUsualText(d.usual[0]),'flow (Yalıtılmış sıçrama): referansta 720 kayıtta 4, yeni dosyada 720 kayıtta 8; en büyüğü 3,2, referansta 3');
+ global.language='en';
+ // No sentence claims "the same frequency": the rule allows up to twice the reference's rate.
+ for(const k of ['sa.usual.rule','sa.verdict.consistent.usual.x','sa.verdict.consistent_partial.usual.x','sa.dirty'])
+  assert.ok(!/about as often|as often and as large|same size and frequency/.test(t(k)),k);
+ assert.match(t('sa.usual.rule'),/at most twice as often/);
+ global.language='tr';
+ for(const k of ['sa.usual.rule','sa.verdict.consistent.usual.x','sa.verdict.consistent_partial.usual.x','sa.dirty'])
+  assert.ok(!/aynı sıklıkta|benzer sıklıkta|aynı büyüklük ve sıklık/.test(t(k)),k);
+ global.language='en';
+ // The reference check is asked once: the separate dirty-reference line is left out while the not-counted list shows.
+ assert.deepEqual(S.saDirtyShown(d),[]);
+ assert.deepEqual(S.saDirtyShown({usual:[],refRates:rates}),['flow']);
+ // A view saved before reference counts were kept still reads.
+ assert.match(S.saUsualText({check:'outlier',column:'flow',count:8,refCount:undefined}),/saved before/);
+ // "What to do next" speaks about the first definite problem, not the first change.
+ assert.equal(S.saNextAction(m),'sa.do.empty_rate_change');
+ assert.equal(S.saNextAction(onlyChanges),'sa.do.distribution_shift');
+ console.log('problems and changes to review verified.');
 }

@@ -1,5 +1,7 @@
 # Evaluating the deterministic checks
 
+For the thesis, start with the [one-page summary](thesis-summary.md) of the measured results.
+
 `python -m aegisflow_dr.check_evaluation [--markdown] [--include-heldout]` scores the shipped checks (`diagnose_csv` and
 `record_issues`) against a synthetic corpus of injected faults. `latest.md` is the committed report; a test fails if it
 drifts from what the code produces.

@@ -392,13 +392,20 @@ function flowStory(detail){
  return story;
 }
 
-if(typeof module!=='undefined')module.exports={FLOW_IDS,FLOW_LAYERS,FLOW_TYPES,FLOW_STATES,FLOW_SERVICES,FLOW_EDGE_TRANSPORT,FLOW_REPLAY_SPEEDS,FLOW_REPLAY_GAP_MS,
+// The page opens on the run's status alone. The run form is open only while no run is shown (it is how one starts);
+// the story, diagram, timeline and results are folded until opened, and stay as the user left them.
+const FLOW_FOLDS=['controls','story','diagram','detail'];
+function flowFoldOpen(saved,key,runShown){
+ if(key in (saved||{}))return !!saved[key];
+ return key==='controls'?!runShown:false;
+}
+if(typeof module!=='undefined')module.exports={FLOW_FOLDS,flowFoldOpen,FLOW_IDS,FLOW_LAYERS,FLOW_TYPES,FLOW_STATES,FLOW_SERVICES,FLOW_EDGE_TRANSPORT,FLOW_REPLAY_SPEEDS,FLOW_REPLAY_GAP_MS,
  flowLayer,flowInitial,reduceFlow,reduceAll,parseSse,flowEventText,flowSorted,flowLayout,flowChannel,flowRoutes,flowSimplify,flowRoundedPath,flowPlaceLabels,
  flowReplayPlan,flowReplayDue,flowStreamRegistry,flowBrief,flowStory};
 
 // ---------- browser page ----------
 let flowRoles=null,flowRolesLoading=false,flowRuns=null,flowRunsLoading=false,flowRunId=null,flowState=flowInitial(),flowDetail=null,flowReplay=null,flowPointed=null,
- flowEnd=null,flowBusy=false,flowError='',flowOpen=null,flowOpener=null,flowFocus='A01',flowAll=false,flowFrame=0,flowAnnounced=0,flowCtl=null,flowDyn=null,
+ flowEnd=null,flowBusy=false,flowError='',flowOpen=null,flowOpener=null,flowFocus='A01',flowAll=false,flowFrame=0,flowAnnounced=0,flowCtl=null,flowDyn=null,flowTop=null,flowFolds={},
  flowBaseline='',flowAsOf='',flowOwnFile=null,flowSecond=null;
 const flowOpenDetails=new Set(),flowSeenEdges=new Set(),flowStreams=flowStreamRegistry();
 const FLOW_MAX_BYTES=1000000,FLOW_TIMELINE_ROWS=300;
@@ -602,14 +609,16 @@ function flowControls(){
   c.runLabel=h('label',{for:'flow-run'});c.run=h('select',{id:'flow-run'});c.run.onchange=e=>viewFlowRun(e.target.value);
   c.runSig=null;c.baseSig=null;
   const field=(...kids)=>h('div',{class:'fl-field'},...kids);
-  c.section=h('section',{class:'panel fl-controls','aria-labelledby':'flow-run-title'},
-   h('div',{class:'panel-heading'},c.title),c.intro,
+  c.section=h('details',{class:'panel fl-controls qua-section',ontoggle:e=>{if(e.target.open!==flowCtl?.autoOpen)flowFolds.controls=e.target.open;}},
+   h('summary',{class:'panel-heading'},c.title),c.intro,
    h('form',{class:'fl-form',novalidate:true,onsubmit:e=>{e.preventDefault();startFlowRun();}},
     field(c.fileLabel,c.file,c.fileState),field(c.secondLabel,c.second,c.secondHint),field(c.baselineLabel,c.baseline,c.baselineHint),
     field(c.asOfLabel,c.asOf,c.asOfHint),h('div',{class:'fl-field fl-submit'},c.start)),
    c.error,h('div',{class:'fl-field fl-runpick'},c.runLabel,c.run),c.store);
  }
  const c=flowCtl,file=flowFile(),running=!!flowRuns?.active||flowState.status==='running';
+ // Opened or closed by the page (not the user): the toggle event that follows is not recorded as a choice.
+ c.autoOpen=flowFoldOpen(flowFolds,'controls',!!flowRunId);c.section.open=c.autoOpen;
  c.title.textContent=t('flow.run.title');c.intro.textContent=t('flow.run.intro');
  c.fileLabel.textContent=t('flow.file');c.secondLabel.textContent=t('flow.second');c.secondHint.textContent=t('flow.second.x');
  c.fileState.textContent=file?t('flow.file.using',{name:file.name,source:t(flowOwnFile?'flow.file.here':'flow.file.sources')}):t('flow.file.none');
@@ -994,6 +1003,11 @@ function flowExplainer(){
 }
 
 // ---------- page ----------
+// A folded part of the run: its title in the summary, the panel inside; the open state survives repaints.
+function flowFold(key,title,panel){
+ return h('details',{class:'panel qua-section fl-fold',open:flowFoldOpen(flowFolds,key,!!flowRunId),ontoggle:e=>{flowFolds[key]=e.target.open;}},
+  h('summary',{class:'panel-heading'},h('h2',{text:title})),panel);
+}
 function flowAnnounce(){
  const m=flowState.milestone,live=document.getElementById('flow-live');
  if(!live||!m||m.seq===flowAnnounced)return;
@@ -1007,8 +1021,12 @@ function flowPaint(root){
  const scroll={};for(const id of ['flow-timeline-list','flow-drawer-body']){const n=document.getElementById(id);if(n)scroll[id]=n.scrollTop;}
  const controls=flowControls();
  if(!flowDyn)flowDyn=h('div',{class:'fl-dyn'});
- if(root.firstChild!==controls||root.lastChild!==flowDyn)root.replaceChildren(controls,flowDyn);
- flowDyn.replaceChildren(flowHeader(),flowStoryPanel()||'',flowDiagramPanel(),h('div',{class:'fl-grid'},flowTimelinePanel(),flowResultsPanel()),flowExplainer(),flowDrawer()||'');
+ if(!flowTop)flowTop=h('div',{class:'fl-top'});
+ if(root.children[0]!==flowTop||root.children[1]!==controls||root.children[2]!==flowDyn)root.replaceChildren(flowTop,controls,flowDyn);
+ flowTop.replaceChildren(flowHeader());
+ const story=flowStoryPanel();
+ flowDyn.replaceChildren(story?flowFold('story',t('flow.story'),story):'',flowFold('diagram',t('flow.diagram'),flowDiagramPanel()),
+  flowFold('detail',t('flow.fold.detail'),h('div',{class:'fl-grid'},flowTimelinePanel(),flowResultsPanel())),flowExplainer(),flowDrawer()||'');
  for(const [id,top] of Object.entries(scroll)){const n=document.getElementById(id);if(n)n.scrollTop=top;}
  if(activeId&&document.activeElement!==document.getElementById(activeId))document.getElementById(activeId)?.focus({preventScroll:true});
  flowAnnounce();
@@ -1016,7 +1034,7 @@ function flowPaint(root){
 }
 function renderFlow(){
  const root=$('screen-flow');
- if(!connected){flowStreams.close();flowReplayStop(false);flowOpen=null;root.replaceChildren(h('section',{class:'panel'},empty('flow.connect.t','flow.connect.x')),flowExplainer());flowCtl=null;flowDyn=null;flowOwnFile=null;flowSecond=null;return;}
+ if(!connected){flowStreams.close();flowReplayStop(false);flowOpen=null;root.replaceChildren(h('section',{class:'panel'},empty('flow.connect.t','flow.connect.x')),flowExplainer());flowCtl=null;flowDyn=null;flowTop=null;flowOwnFile=null;flowSecond=null;return;}
  loadFlowRoles();loadFlowRuns();loadBaselines();
  if(!flowRunId&&!flowStreams.size){
   const linked=typeof location!=='undefined'?new URLSearchParams(location.search).get('run'):null;

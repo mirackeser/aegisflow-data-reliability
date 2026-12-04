@@ -900,3 +900,32 @@ Changes:
   reported differences (median 14). Details are in the [trial](../evaluation/real-data-uci-air-quality.md).
 - **Documents.** Increments 1–45 and two early reviews moved to [`docs/archive/`](../archive/). The order and
   PostgreSQL work is described in the README as extra work outside the sensor topic.
+
+## Increment 88 — problems apart from changes to review, honest rule text, shorter pages
+
+A sixth review asked for fewer alarms on real data, without hiding anything.
+
+- **Measured first.** On the 26 unmodified UCI pairs, 286 of the 368 cards were distribution shifts (132), spikes (88)
+  and level shifts (66).
+  - The result page now lists definite problems under **Problems**: missing or wrong-type values, repeated records,
+    limits, stuck or constant sensors, column and row changes.
+  - Distribution shifts, level shifts and spikes go under a folded **Changes to review**.
+  - A change stays a problem when the same records break a definite check, or when a fixed probe supports a fault
+    mechanism (the unit-error and calibration examples stay problems).
+  - The title gives both numbers, for example "3 problems · 10 changes to review".
+  - Per unmodified pair: problems median 3, changes median 10.
+  - No threshold changed. Planted faults found: still 104 / 120, with 106 at sensitive and 108 at loose.
+- **"What to do next"** speaks about the first definite problem.
+- **Dirty reference text.**
+  - The not-counted list now gives both files' numbers ("reference 4 in 720 records, new file 8 in 720 records") and
+    the largest sizes.
+  - The rule is stated as it is: up to twice as often plus 0.2 % of the records, and up to twice as large.
+  - When anything is left uncounted, the title ends with "check the reference".
+  - No sentence says "as often" any more (tested in TR and EN).
+- **Agent flow.** Only the status strip stays open. The run form is folded once a run is shown; the story, diagram,
+  timeline and results are folded. With a run shown, about 900 → 50 words.
+- **History.** The summary has at most three short lines: counts with verdicts, the three sensors changed most often,
+  the latest analysis.
+- **Thesis.** [Results in one page](../evaluation/thesis-summary.md) collects the measured numbers. The 30 generated
+  healthy pairs were re-measured: sensitive 2 / 30 (both changes to review, 0 definite problems), normal 0 / 30,
+  loose 0 / 30.
