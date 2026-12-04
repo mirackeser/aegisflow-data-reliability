@@ -18,4 +18,4 @@ Roadmap: B01/B02 are implemented for this trusted synchronous boundary. B03 supp
 
 ## Known failure extension
 
-AdapterFailure is a trusted adapter result, with RETRYABLE or TERMINAL classification and known usage. Settlement precedes the sanitized outcome; late/invalid/ambiguous outcomes remain conservative. HTTP status or generated response text alone cannot establish zero usage. See [increment 17](../delivery/increment-17.md).
+AdapterFailure is a trusted adapter result, with RETRYABLE or TERMINAL classification and known usage. Settlement precedes the sanitized outcome; late/invalid/ambiguous outcomes remain conservative. HTTP status or generated response text alone cannot establish zero usage. See [increment 17](../archive/increment-17.md).

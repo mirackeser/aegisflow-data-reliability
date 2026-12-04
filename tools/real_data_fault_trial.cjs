@@ -1,0 +1,90 @@
+// Labelled-fault trial on real sensor data: UCI Air Quality (dataset 360), downloaded by the user, never committed.
+// The year is cut into two-week windows; each window is checked against the one before it, first as it is and then
+// once per planted fault. A fault counts as found when the planted run has a problem card on the planted column (any
+// card for duplicate timestamps) whose check the unmodified run did not have there. Everything goes through the
+// running workbench API and the page's own result logic (sensor.js), at the given sensitivity.
+//
+//   node tools/real_data_fault_trial.cjs <AirQualityUCI.csv> [normal|sensitive|loose] > trial.json
+//
+// Needs `python3 apps/local/workbench.py` on 127.0.0.1:8765. Nothing is written to the history.
+'use strict';
+const fs=require('fs'),path=require('path');
+const S=require(path.join(__dirname,'..','apps','local','sensor.js'));
+const [src,sens='normal']=process.argv.slice(2);
+if(!src){console.error('usage: node tools/real_data_fault_trial.cjs <AirQualityUCI.csv> [normal|sensitive|loose]');process.exit(2);}
+const BASE='http://127.0.0.1:8765',WINDOW=14*24;
+const NAMES=['CO_GT','S1_CO','NMHC_GT','C6H6_GT','S2_NMHC','NOx_GT','S3_NOx','NO2_GT','S4_NO2','S5_O3','T_C','RH_pct','AH'];
+const LIMITS={T_C:{min:-30,max:50},RH_pct:{min:0,max:100},AH:{min:0},CO_GT:{min:0},NMHC_GT:{min:0},NOx_GT:{min:0},NO2_GT:{min:0},C6H6_GT:{min:0}};
+
+// The original file: semicolons, decimal commas, -200 for a missing value (blanked, as an operator would).
+function load(file){
+ const rows=[];
+ for(const line of fs.readFileSync(file,'utf8').split(/\r?\n/).slice(1)){
+  const c=line.split(';');if(!c[0])continue;
+  const [d,m,y]=c[0].split('/'),ts=`${y}-${m}-${d}T${c[1].replace(/\./g,':')}`;
+  rows.push([ts,...c.slice(2,15).map(v=>{const x=v.replace(',','.');return Number(x)===-200?'':x;})]);
+ }
+ return rows;
+}
+const csv=rows=>['ts,'+NAMES.join(','),...rows.map(r=>r.join(','))].join('\n')+'\n';
+// A small seeded generator so every run plants the same faults.
+let seed=20261204;const rand=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
+const pick=a=>a[Math.floor(rand()*a.length)];
+function stats(rows,col){
+ const v=rows.map(r=>r[col]).filter(x=>x!=='').map(Number),mean=v.reduce((a,b)=>a+b,0)/v.length;
+ return {filled:v.length/rows.length,std:Math.sqrt(v.reduce((a,b)=>a+(b-mean)**2,0)/v.length)};
+}
+const round=x=>String(Math.round(x*1000)/1000);
+// Each fault returns the changed rows and the planted 1-based records. Positions avoid the first and last day.
+const FAULTS={
+ spike:(rows,col,st)=>{const out=rows.map(r=>[...r]),at=[];for(let k=0;k<3;k++){let i;do{i=24+Math.floor(rand()*(rows.length-48));}while(out[i][col]===''||at.includes(i+1));
+  out[i][col]=round(Number(out[i][col])+10*st.std);at.push(i+1);}return {rows:out,records:at};},
+ stuck:(rows,col)=>{const out=rows.map(r=>[...r]),s=24+Math.floor(rand()*(rows.length-72)),v=out[s][col]||out.find(r=>r[col]!=='')[col];
+  for(let i=s;i<s+24;i++)out[i][col]=v;return {rows:out,records:Array.from({length:24},(_,k)=>s+k+1)};},
+ offset:(rows,col,st)=>{const out=rows.map(r=>[...r]),s=Math.floor(rows.length/2);
+  for(let i=s;i<rows.length;i++)if(out[i][col]!=='')out[i][col]=round(Number(out[i][col])+2*st.std);return {rows:out,records:[s+1]};},
+ unit:(rows,col)=>{const out=rows.map(r=>[...r]),s=Math.floor(rows.length/2);
+  for(let i=s;i<rows.length;i++)if(out[i][col]!=='')out[i][col]=round(Number(out[i][col])*10);return {rows:out,records:[s+1]};},
+ dropout:(rows,col)=>{const out=rows.map(r=>[...r]),s=24+Math.floor(rand()*(rows.length-96));
+  for(let i=s;i<s+48;i++)out[i][col]='';return {rows:out,records:Array.from({length:48},(_,k)=>s+k+1)};},
+ duplicate:(rows)=>{const out=rows.map(r=>[...r]),s=24+Math.floor(rand()*(rows.length-48));
+  out.splice(s,0,...rows.slice(s-5,s).map(r=>[...r]));return {rows:out,records:[s+1]};},
+};
+
+(async()=>{
+ const {token}=await (await fetch(BASE+'/api/session',{headers:{'Sec-Fetch-Site':'same-origin'}})).json();
+ const auth={Origin:BASE,Authorization:'Bearer '+token};
+ const post=async(p,body,type='application/json',extra={})=>{const r=await fetch(BASE+p,{method:'POST',headers:{...auth,'Content-Type':type,...extra},body});
+  const j=await r.json();if(!r.ok)throw new Error(p+' '+r.status+' '+JSON.stringify(j));return j;};
+ const all=load(src),windows=[];
+ for(let i=0;i+WINDOW<=all.length;i+=WINDOW)windows.push(all.slice(i,i+WINDOW));
+ const keys=m=>{const out=new Set();
+  for(const f of m.findings)for(const c of [f.observation.check,...(f.also||[])])out.add(c+'|'+(f.observation.column||''));
+  for(const p of m.inFile)for(const c of [p.check,...(p.also||[])])out.add(c+'|'+(p.column||''));return out;};
+ const pairs=[],results=Object.fromEntries(Object.keys(FAULTS).map(k=>[k,{planted:0,found:0,missed:[]}]));
+ for(let w=1;w<windows.length;w++){
+  const ref=Buffer.from(csv(windows[w-1])),rows=windows[w];
+  await post('/api/baselines/save',JSON.stringify({name:'_analysis',references_b64:[ref.toString('base64')],analysis:true}));
+  const refRates=S.saRefRates([await post('/api/profile',ref,'text/csv',{'X-Sensitivity':sens})]);
+  const run=async rs=>{const cur=Buffer.from(csv(rs)),body=JSON.stringify({name:'_analysis',csv_b64:cur.toString('base64')});
+   const [comparison,inv,profile]=await Promise.all([post('/api/baselines/compare',body),post('/api/baselines/investigate',body),
+    post('/api/profile',cur,'text/csv',{'X-Sensitivity':sens})]);
+   return S.saModel(comparison,inv.investigation,profile,S.saLimitHits(S.saParseCsv(cur.toString('utf8')),LIMITS),refRates);};
+  const plain=await run(rows),before=keys(plain);
+  pairs.push({window:w,from:rows[0][0],problems:plain.count,checks:[...new Set([...plain.findings.map(f=>f.observation.check),...plain.inFile.map(p=>p.check)])]});
+  // Columns that are at least 90% filled in both windows, so a fault is planted on a working sensor.
+  const usable=NAMES.map((n,i)=>i+1).filter(c=>stats(rows,c).filled>=0.9&&stats(windows[w-1],c).filled>=0.9);
+  if(!usable.length)continue;
+  for(const [kind,plant] of Object.entries(FAULTS)){
+   const col=pick(usable),{rows:bad}=plant(rows,col,stats(rows,col)),m=await run(bad),name=NAMES[col-1];
+   const fresh=[...keys(m)].filter(k=>!before.has(k));
+   const hit=kind==='duplicate'?fresh.length>0:fresh.some(k=>k.endsWith('|'+name));
+   results[kind].planted++;if(hit)results[kind].found++;else results[kind].missed.push(`${rows[0][0].slice(0,10)} ${name}`);
+  }
+ }
+ const counts=pairs.map(p=>p.problems).sort((a,b)=>a-b),tally={};
+ for(const p of pairs)for(const c of p.checks)tally[c]=(tally[c]||0)+1;
+ console.log(JSON.stringify({sensitivity:sens,windows:windows.length,pairs:pairs.length,
+  unmodified:{zero:counts.filter(c=>!c).length,median:counts[Math.floor(counts.length/2)],max:counts[counts.length-1],pairs_with_check:tally,per_pair:pairs},
+  faults:results},null,1));
+})().catch(e=>{console.error(e.message);process.exit(1);});

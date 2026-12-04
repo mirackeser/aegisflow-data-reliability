@@ -329,6 +329,7 @@ function roleCard(role){
    field('agents.when',t('role.'+role.agent_id+'.when')),field('agents.limit',limit),
    role.implemented_by.length?h('div',{class:'role-field'},h('b',{text:t('agents.code')}),h('code',{text:role.implemented_by.join('  ·  ')})):null));
 }
+const agentsOpen={plat:false,roles:false};
 function platformPanel(){
  const tone={partial:'info',not_implemented:'muted',implemented:'ok'};
  const card=c=>h('article',{class:'role-card '+(c.status==='partial'?'partial':'planned')},
@@ -338,7 +339,9 @@ function platformPanel(){
   h('div',{class:'role-field'},h('b',{text:t('plat.missing')}),h('span',{text:t('plat.'+c.id+'.missing')})),
   c.implemented_by.length?h('div',{class:'role-field'},h('b',{text:t('agents.code')}),h('code',{text:c.implemented_by.join('  ·  ')})):null,
   c.tests.length?h('div',{class:'role-field'},h('b',{text:t('plat.tests')}),h('code',{text:c.tests.join('  ·  ')})):null);
- return h('section',{class:'panel'},h('div',{class:'panel-heading'},h('h2',{text:t('plat.title')}),chip(t('plat.counts',{partial:N(platform.counts.partial),none:N(platform.counts.not_implemented)}),'muted')),
+ // Folded: the page opens on the counts; each part is one click away (demo pages stay short).
+ return h('details',{class:'panel qua-section',open:agentsOpen.plat,ontoggle:e=>{agentsOpen.plat=e.target.open;}},
+  h('summary',{class:'panel-heading'},h('h2',{text:t('plat.title')}),chip(t('plat.counts',{partial:N(platform.counts.partial),none:N(platform.counts.not_implemented)}),'muted')),
   h('p',{class:'panel-note',text:t('plat.intro')}),h('div',{class:'role-grid'},platform.components.map(card)),
   h('p',{class:'panel-note',text:t('plat.live',{n:N(platform.live),total:N(platform.total)})}));
 }
@@ -352,7 +355,8 @@ function renderAgents(){
  root.replaceChildren(
   platformPanel(),
   h('div',{class:'kpi-grid'},tile('total',capabilities.total),tile('implemented',c.implemented,'ok'),tile('partial',c.partial),tile('blocked',c.unavailable+c.disabled),tile('planned',c.planned)),
-  h('section',{class:'panel'},h('div',{class:'panel-heading'},h('h2',{text:t('agents.filter')}),chip(t('agents.count',{n:N(view.roles.length)}),'muted')),
+  h('details',{class:'panel qua-section',open:agentsOpen.roles,ontoggle:e=>{agentsOpen.roles=e.target.open;}},
+   h('summary',{class:'panel-heading'},h('h2',{text:t('agents.roles')}),chip(t('agents.count',{n:N(view.roles.length)}),'muted')),
    h('div',{class:'filter-row',role:'group','aria-label':t('agents.filter')},filters.map(f=>h('button',{type:'button',class:'secondary filter','aria-pressed':String(roleFilter===f),onclick:()=>{roleFilter=f;render();}},f==='all'?t('agents.filter.all'):t('agents.status.'+f)))),
    h('div',{class:'role-grid'},view.roles.map(roleCard)),
    h('p',{class:'panel-note',text:t('agents.note')})));

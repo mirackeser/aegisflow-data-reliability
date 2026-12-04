@@ -257,18 +257,40 @@ console.log('sensor analysis core verified.');
  const S=require('./sensor.js'),assert=require('assert');
  const rates=S.saRefRates([{records:100,findings:[{check:'outlier',column:'co',count:5},{check:'flatline',column:'co',count:9}]},
   {records:200,findings:[{check:'outlier',column:'co',count:4},{check:'level_shift',column:'t',count:2}]}]);
- assert.deepEqual(rates,{'outlier|co':0.05,'level_shift|t':0.01});
+ assert.deepEqual(rates,{_peaks:true,'outlier|co':0.05,'level_shift|t':0.01,'peak|outlier|co':0,'peak|level_shift|t':0});
  assert.equal(S.saUsual({check:'outlier',column:'co',count:10},100,rates),true);   // 0.10 <= 2*0.05+0.002
  assert.equal(S.saUsual({check:'outlier',column:'co',count:11},100,rates),false);
  assert.equal(S.saUsual({check:'outlier',column:'flow',count:1},1000,rates),true);  // 0.001 <= 0.002: noise level
  assert.equal(S.saUsual({check:'outlier',column:'flow',count:4},400,rates),false);  // the synthetic spikes still count
  assert.equal(S.saUsual({check:'type_mismatch',column:'co',count:1},100,rates),false);
  assert.equal(S.saUsual({check:'outlier',column:'co',count:1},100,null),false);      // no reference rates: as before
+ assert.equal(S.saUsual({check:'outlier',column:'co',count:1},100,{'outlier|co':0.05}),true); // a view saved before peaks: rate only
  const comparison={findings:[],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'};
  const profile={records:100,findings:[{check:'outlier',column:'co',count:6,records:[1]},{check:'outlier',column:'t',count:3,records:[2]}]};
  const m=S.saModel(comparison,{observations:[],hypotheses:[]},profile,[],rates);
  assert.deepEqual([m.count,m.inFile.map(p=>p.column),m.usual.map(u=>u.column)],[1,['t'],['co']]);
  console.log('reference-relative spikes verified.');
+}
+{
+ // Acceptance (fifth review, A1): the reference has 4 small flow spikes; the new file has 8 spikes of 500 on a flow of
+ // about 5. Same frequency, a hundred times larger: they count, and the verdict says a problem was found.
+ const S=require('./sensor.js'),assert=require('assert');
+ const rates=S.saRefRates([{records:720,findings:[{check:'outlier',column:'flow',count:4,records:[50,200,400,600],detail:{peak:1.4}}]}]);
+ const comparison={findings:[],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'};
+ const big={records:720,findings:[{check:'outlier',column:'flow',count:8,records:[60,150,250,350,450,550,650,700],detail:{peak:495.1}}]};
+ const m=S.saModel(comparison,{observations:[],hypotheses:[]},big,[],rates);
+ assert.equal(m.state,'inconsistent');assert.equal(m.count,1);assert.deepEqual(m.usual,[]);
+ const four={records:720,findings:[{check:'outlier',column:'flow',count:4,records:[60,150,250,350],detail:{peak:495.1}}]};
+ assert.equal(S.saModel(comparison,{observations:[],hypotheses:[]},four,[],rates).state,'inconsistent');
+ // The same small spikes as the reference stay uncounted, and the verdict sentence says so instead of "nothing found".
+ const same={records:720,findings:[{check:'outlier',column:'flow',count:5,records:[1],detail:{peak:1.9}}]};
+ const quiet=S.saModel(comparison,{observations:[],hypotheses:[]},same,[],rates);
+ assert.deepEqual([quiet.state,quiet.usual.length],['consistent',1]);
+ assert.equal(S.saVerdictKey(quiet),'sa.verdict.consistent.usual.x');
+ assert.equal(S.saVerdictKey(S.saModel(comparison,{observations:[],hypotheses:[]},{records:720,findings:[]},[],rates)),'sa.verdict.consistent.x');
+ // A reference with spikes is named, so the user can check it is healthy.
+ assert.deepEqual(S.saDirtyRef(rates),['flow']);assert.deepEqual(S.saDirtyRef({_peaks:true}),[]);
+ console.log('large spikes against a reference with small ones verified.');
 }
 {
  // A dead analyser: a constant column and the same values below the minimum are one card.

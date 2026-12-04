@@ -136,6 +136,14 @@ def _outliers(numbers, ordered, k=None):
     return hits
 
 
+def _peak(numbers, hits, ordered):
+    """The largest spike in the column's own units: how far a flagged value sits from its neighbours' mean (ordered
+    series) or from the column median. The page compares it with the reference's so a few huge spikes are not taken
+    for the usual small ones."""
+    level = None if ordered else median(numbers)
+    return round(max(abs(numbers[i] - ((numbers[i - 1] + numbers[i + 1]) / 2 if ordered else level)) for i in hits), 6)
+
+
 def _steps(numbers, k=None):
     """Indices (into ``numbers``) of the first value after a persistent jump in level.
 
@@ -230,10 +238,11 @@ def profile_csv(payload, k=None):
             hits = [i for i in _outliers(numbers, clock is not None, *custom) if not {i, i + 1} & set(steps)]
             if steps:
                 findings.append(_finding("level_shift", name, [records[i] for i in steps], method="first_difference",
-                                         shifts=[round(numbers[i] - numbers[i - 1], 6) for i in steps][:MAX_RECORDS_LISTED]))
+                                         shifts=[round(numbers[i] - numbers[i - 1], 6) for i in steps][:MAX_RECORDS_LISTED],
+                                         peak=round(max(abs(numbers[i] - numbers[i - 1]) for i in steps), 6)))
             if hits:
                 findings.append(_finding("outlier", name, [records[i] for i in hits], method="second_difference" if clock else "median",
-                                         k=OUTLIER_K if k is None else k))
+                                         k=OUTLIER_K if k is None else k, peak=_peak(numbers, hits, clock is not None)))
             if clock is not None and len(numbers) >= MIN_NUMERIC and profile["distinct"] / len(numbers) >= FLAT_DISTINCT:
                 spans = list(_runs(numbers, records))
                 if spans:

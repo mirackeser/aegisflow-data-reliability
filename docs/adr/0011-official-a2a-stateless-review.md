@@ -41,7 +41,7 @@ The 16 KiB body and 32 KiB total received-byte budgets remain. An async deadline
 
 Tests exercise generated model round trips, actual official RestTransport calls over temporary mTLS, accepted/rejected assessments and citations, denied/cross-context calls before evidence reads, strict-before-lenient response handling, header/version/path controls, cancellation, byte/deadline limits and sanitized failures. Existing certificate/framing tests remain active. A new installed-wheel check runs outside the source checkout and confirms acceptance, Judge rejection, default denial and unchanged evidence bytes.
 
-CI installs `[test,a2a]` on Python 3.11/3.12/3.14, retains 100% coordination/workflow/security/integration coverage gates, and audits runtime plus every optional dependency group. Source/run/queue schemas, original Turkish architecture/PDF and the old repository remain unchanged. See [profile contract](../contracts/a2a-review-v1.md) and [delivery evidence](../delivery/increment-10.md).
+CI installs `[test,a2a]` on Python 3.11/3.12/3.14, retains 100% coordination/workflow/security/integration coverage gates, and audits runtime plus every optional dependency group. Source/run/queue schemas, original Turkish architecture/PDF and the old repository remain unchanged. See [profile contract](../contracts/a2a-review-v1.md) and [delivery evidence](../archive/increment-10.md).
 
 ## Next gates
 

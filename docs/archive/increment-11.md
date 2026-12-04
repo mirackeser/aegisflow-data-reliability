@@ -25,4 +25,4 @@ Runtime and all optional dependency graphs, including MCP's transitive packages,
 
 The MCP SDK calls are in process. This does not validate a remote MCP HTTP transport, hostile byte framing, mTLS identity propagation to MCP, durable quotas or hard preemption. No listener, model provider, external service or UI is enabled. Original source/run/queue schemas and execution fingerprints remain unchanged.
 
-Next: versioned evaluation contracts, separate held-out failure families and a deterministic baseline, followed by model acceptance/abstention/cost/latency gates before provider integration. The current ten labeled development cases match expected behavior but are neither held-out results nor model accuracy. See [implementation status and remaining gates](status.md).
+Next: versioned evaluation contracts, separate held-out failure families and a deterministic baseline, followed by model acceptance/abstention/cost/latency gates before provider integration. The current ten labeled development cases match expected behavior but are neither held-out results nor model accuracy. See [implementation status and remaining gates](../delivery/status.md).

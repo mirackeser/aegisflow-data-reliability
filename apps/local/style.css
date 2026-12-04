@@ -1187,10 +1187,11 @@ main{margin:0 auto}
 @media (prefers-reduced-motion:reduce){.of-desk *{animation:none!important}}
 /* the analysis page, simplified: the files, the run button and the examples; explanations stay in the report */
 @media screen{
- .sa-hero,.sa-zone-hint,.sa-files>.panel-heading small,.sa-examples>.hint,.sa-limits,#sa-watch>.hint,#sa-watch .panel-heading+.hint{display:none}
+ .sa-hero,.sa-zone-hint,.sa-files>.panel-heading small,.sa-examples>.hint,.sa-limits{display:none}
 }
 @media screen{
- body[data-screen=analyze] .panel>.panel-heading+p.hint,body[data-screen=analyze] .panel>.panel-heading+.hint{display:none}
+ /* the folder-watch box keeps its explanation: without it the box looks empty until a reference is saved */
+ body[data-screen=analyze] .panel:not(#sa-watch)>.panel-heading+p.hint,body[data-screen=analyze] .panel:not(#sa-watch)>.panel-heading+.hint{display:none}
  body[data-screen=analyze] .af-panel .af-flow,body[data-screen=analyze] .af-panel .af-more,body[data-screen=analyze] .af-panel .af-tip,body[data-screen=analyze] .af-panel .af-notrun,body[data-screen=analyze] .af-panel .af-count span{display:none}
 }
 .af-office{display:inline-flex;margin-top:4px}
