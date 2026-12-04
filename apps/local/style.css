@@ -1220,3 +1220,11 @@ main{margin:0 auto}
 details.qua-section>summary,details.not-shown>summary{cursor:pointer;list-style:none}details.qua-section>summary::-webkit-details-marker,details.not-shown>summary::-webkit-details-marker{display:none}
 details.qua-section>summary h2::before,details.not-shown>summary h2::before{content:'▸ ';color:var(--teal)}details.qua-section[open]>summary h2::before,details.not-shown[open]>summary h2::before{content:'▾ '}
 .sv-more{margin-top:12px;min-height:44px}
+/* agent flow: the status strip on top, every other part folded (sixth review) */
+.fl-fold>section.panel{border:0;padding:0;margin:0;background:none;box-shadow:none}
+.fl-fold>section.panel>.panel-heading>h2{display:none}
+.fl-fold>.fl-grid{margin-top:8px}
+/* analysis result: changes to review, folded under the problems */
+.sa-changes{margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}
+.sa-changes>summary{cursor:pointer}.sa-changes-list{color:var(--muted);font-size:.88rem}
+.sa-usual ul{margin:4px 0 0 18px;padding:0;list-style:disc}.sa-usual li{font-size:.88rem}

@@ -113,7 +113,16 @@ Without the spike-size comparison, normal found 10 of the 20 spikes.
 | Loose | 12 | 30 |
 
 Pairs with each check, at normal: distribution shift 25, spikes 25, level shifts 24, empty values 23, empty-rate change
-12, role change 1. Part of this is real: the analysers' outages, the `-200` gaps and weather that changes from one
+12, role change 1.
+
+Of the 368 cards, 286 are distribution shifts (132), spikes (88) and level shifts (66). The result page now shows these as
+"changes to review", folded and counted apart from the definite problems:
+- per pair, a median of 3 problems (largest 14) and 10 changes (largest 21);
+- the title gives both numbers, and nothing is dropped.
+
+Detection did not change, because no threshold changed: 104 / 120 at normal. Of the 104 faults found, 68 show under
+"Problems". The rest are under "Changes to review". Most unit errors (14 of 18) and offsets (9 of 13) are among them,
+unless a fixed probe supports the mechanism. The [one-page summary](thesis-summary.md) has the tables. Part of this is real: the analysers' outages, the `-200` gaps and weather that changes from one
 fortnight to the next. Without labels it cannot be split into true and false alarms. On this hourly outdoor data the
 tool reports differences in almost every fortnight. It needs a reference from comparable conditions, such as the same
 season or the same operating mode, to be useful. Loose finds slightly more planted spikes because fewer spikes are

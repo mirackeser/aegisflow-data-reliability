@@ -87,12 +87,14 @@ function svSummary(analyses){
  const ordered=[...analyses].sort((x,y)=>x.saved_at.localeCompare(y.saved_at)),latest=ordered[ordered.length-1];
  const sensors=svSensors(analyses).filter(s=>s.changed>0).slice(0,5);
  const files=new Set(analyses.map(a=>a.file)).size;
- const sentences=[{key:bad?'sv.sum.count':'sv.sum.count_clean',params:{n:analyses.length,bad,ok,partial,files}}];
- sentences.push(sensors.length?{key:'sv.sum.sensors',params:{list:sensors.map(s=>[s.name,s.changed])}}:{key:'sv.sum.sensors_none',params:{}});
+ // At most three short lines: the counts (with the verdicts), the sensors changed most often, the latest analysis.
  const reviews=Object.fromEntries(SV_REVIEWS.map(v=>[v,analyses.filter(a=>a.review?.verdict===v).length]));
  reviews.open=analyses.filter(svAwaiting).length;
- if(SV_REVIEWS.some(v=>reviews[v]))sentences.push({key:'sv.sum.reviews',params:reviews});
- else if(reviews.open)sentences.push({key:'sv.sum.reviews_none',params:{n:reviews.open}});
+ const extra=[];
+ if(SV_REVIEWS.some(v=>reviews[v]))extra.push({key:'sv.sum.reviews',params:reviews});
+ else if(reviews.open)extra.push({key:'sv.sum.reviews_none',params:{n:reviews.open}});
+ const sentences=[{key:'sv.sum.count',params:{n:analyses.length,bad,clean:ok+partial},extra}];
+ sentences.push(sensors.length?{key:'sv.sum.sensors',params:{list:sensors.slice(0,3).map(s=>[s.name,s.changed])}}:{key:'sv.sum.sensors_none',params:{}});
  sentences.push({key:'sv.sum.latest.'+latest.summary.state,params:{file:latest.file,at:latest.saved_at,n:latest.summary.findings}});
  return {count:analyses.length,bad,ok,partial,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
 }
@@ -265,7 +267,8 @@ function svSentence(s){
  for(const k of ['bad','ok','files','confirmed','false_alarm','checking','open'])if(p[k]!==undefined)p[k]=N(p[k]);
  if(p.at)p.at=when(p.at);
  if(p.list)p.list=p.list.map(([name,n])=>t('sv.sum.sensor',{name:snName(name),n:N(n)})).join(', ');
- return t(s.key,p);
+ for(const k of ['clean','checking'])if(p[k]!==undefined)p[k]=N(p[k]);
+ return t(s.key,p)+(s.extra||[]).map(x=>' · '+svSentence(x)).join('');
 }
 function svPeriodChips(){
  return h('div',{class:'sv-periods',role:'group','aria-label':t('sv.period.label')},SV_PERIODS.map(key=>

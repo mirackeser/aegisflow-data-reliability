@@ -304,3 +304,15 @@ assert.equal(F.flowLayer('A07'),'specialists');assert.equal(F.flowLayer('A99'),n
  assert.ok(/Nothing is run again/.test(STRINGS['flow.replay.x'][0]));
 }
 console.log(`agent flow assertions passed: ${events.length} events of all ${F.FLOW_TYPES.length} types, ordering, replay, SSE framing, sentences and layout.`);
+
+{
+ // The page opens on the status: the run form only while no run is shown, every other part folded until opened.
+ const F=require('./flow.js'),assert=require('assert');
+ assert.deepEqual(F.FLOW_FOLDS,['controls','story','diagram','detail']);
+ assert.equal(F.flowFoldOpen({},'controls',false),true);
+ assert.equal(F.flowFoldOpen({},'controls',true),false);
+ for(const k of ['story','diagram','detail'])assert.equal(F.flowFoldOpen({},k,true),false,k);
+ assert.equal(F.flowFoldOpen({diagram:true},'diagram',true),true);       // the user's choice survives repaints
+ assert.equal(F.flowFoldOpen({controls:true},'controls',true),true);
+ console.log('agent flow folds verified.');
+}

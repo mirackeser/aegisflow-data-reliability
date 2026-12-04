@@ -93,20 +93,29 @@ assert.equal(V.svPeriod(timeline,'all',now).length,4);
 // The summary of a period.
 const sum=V.svSummary(timeline);
 assert.deepEqual([sum.count,sum.bad,sum.ok+sum.partial,sum.ok,sum.from,sum.to,sum.latest.id],[4,2,2,1,'2026-10-01T08:00:00Z','2026-12-10T08:00:00Z','p1']);
-assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.reviews_none','sv.sum.latest.consistent']);
+// At most three short lines (sixth review): counts with the verdicts, sensors changed most often, the latest one.
+assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.latest.consistent']);
+assert.deepEqual(sum.sentences[0].params,{n:4,bad:2,clean:2});
+assert.deepEqual(sum.sentences[0].extra,[{key:'sv.sum.reviews_none',params:{n:2}}]);
 assert.deepEqual(sum.sentences[1].params.list,[['temp',2],['flow',1]]);
-assert.deepEqual(V.svSummary(timeline.filter(a=>a.summary.state!=='inconsistent')).sentences.map(s=>s.key),['sv.sum.count_clean','sv.sum.sensors_none','sv.sum.latest.consistent']);
+const cleanSum=V.svSummary(timeline.filter(a=>a.summary.state!=='inconsistent'));
+assert.deepEqual(cleanSum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors_none','sv.sum.latest.consistent']);
+assert.deepEqual([cleanSum.sentences[0].params,cleanSum.sentences[0].extra],[{n:2,bad:0,clean:2},[]]);
+// Only the three sensors changed most often are named.
+const many=['a','b','c','d','e'].map((c,i)=>analysis('m'+i,'2026-12-0'+(i+1)+'T08:00:00Z',[col(c,1,'changed'),col('z',2,'changed')]));
+assert.equal(V.svSummary(many).sentences[1].params.list.length,3);
+assert.ok(V.svSummary(many).sentences.length<=3);
 assert.deepEqual(V.svSummary([]).sentences,[{key:'sv.sum.none',params:{}}]);
 // The person's verdicts: counted in the summary; an inconsistent result without one is waiting for one.
 assert.deepEqual(sum.reviews,{confirmed:0,false_alarm:0,checking:0,open:2});
 const judged=timeline.map(a=>a.id==='p2'?{...a,review:{verdict:'false_alarm',note:'',at:'2026-12-07T08:00:00Z'}}:a);
 assert.deepEqual(judged.filter(V.svAwaiting).map(a=>a.id),['p3']);
 const jsum=V.svSummary(judged);
-assert.deepEqual(jsum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.reviews','sv.sum.latest.consistent']);
-assert.deepEqual(jsum.sentences[2].params,{confirmed:0,false_alarm:1,checking:0,open:1});
-assert.deepEqual(V.svSummary(judged.filter(a=>a.id==='p2')).sentences[2],{key:'sv.sum.reviews',params:{confirmed:0,false_alarm:1,checking:0,open:0}});
+assert.deepEqual(jsum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.latest.consistent']);
+assert.deepEqual(jsum.sentences[0].extra,[{key:'sv.sum.reviews',params:{confirmed:0,false_alarm:1,checking:0,open:1}}]);
+assert.deepEqual(V.svSummary(judged.filter(a=>a.id==='p2')).sentences[0].extra,[{key:'sv.sum.reviews',params:{confirmed:0,false_alarm:1,checking:0,open:0}}]);
 for(const key of ['sv.sum.reviews','sv.sum.reviews_none','rv.title','rv.x','rv.your','rv.awaiting','rv.none','rv.print',
  ...V.SV_REVIEWS.flatMap(v=>['rv.'+v,'rv.'+v+'.x'])])assert.ok(STRINGS[key],key);
-for(const key of ['sv.sum.count','sv.sum.count_clean','sv.sum.sensors','sv.sum.sensors_none','sv.sum.none','sv.sum.latest.inconsistent',
+for(const key of ['sv.sum.count','sv.sum.sensors','sv.sum.sensors_none','sv.sum.none','sv.sum.latest.inconsistent',
  'sv.sum.latest.consistent','sv.sum.latest.consistent_partial',...V.SV_PERIODS.map(p=>'sv.period.'+p)])assert.ok(STRINGS[key],key);
 console.log('history and saved-analysis core verified.');

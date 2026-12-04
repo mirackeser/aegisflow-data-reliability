@@ -14,6 +14,7 @@ the first group.
 
 ## Evaluation (measured, not claimed)
 
+- [Results in one page](evaluation/thesis-summary.md): the measured numbers for the thesis, with their limits
 - [Evaluation index](evaluation/README.md): the check, hypothesis, profiling and agent evaluations with their numbers
 - [Latest results](evaluation/latest.md)
 - [Trial on real sensor data](evaluation/real-data-uci-air-quality.md): a public air quality dataset, what it found, what it changed, and how many planted faults it caught

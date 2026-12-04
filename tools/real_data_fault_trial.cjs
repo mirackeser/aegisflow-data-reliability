@@ -71,20 +71,30 @@ const FAULTS={
     post('/api/profile',cur,'text/csv',{'X-Sensitivity':sens})]);
    return S.saModel(comparison,inv.investigation,profile,S.saLimitHits(S.saParseCsv(cur.toString('utf8')),LIMITS),refRates);};
   const plain=await run(rows),before=keys(plain);
-  pairs.push({window:w,from:rows[0][0],problems:plain.count,checks:[...new Set([...plain.findings.map(f=>f.observation.check),...plain.inFile.map(p=>p.check)])]});
+  // One entry per problem card, by its main check; in-file spikes and shifts also say whether they count for being
+  // more frequent or larger than the reference's.
+  const cards=[...plain.findings.map(f=>f.observation.check),...plain.inFile.map(p=>S.SA_RELATIVE.includes(p.check)?
+   p.check+((p.detail?.peak??0)>S.SA_PEAK*(refRates['peak|'+p.check+'|'+p.column]||0)?':larger':':more_often'):p.check)];
+  pairs.push({window:w,from:rows[0][0],problems:plain.count,definite:plain.problems,review:plain.changes,checks:[...new Set(cards.map(c=>c.split(':')[0]))],cards});
   // Columns that are at least 90% filled in both windows, so a fault is planted on a working sensor.
   const usable=NAMES.map((n,i)=>i+1).filter(c=>stats(rows,c).filled>=0.9&&stats(windows[w-1],c).filled>=0.9);
   if(!usable.length)continue;
   for(const [kind,plant] of Object.entries(FAULTS)){
    const col=pick(usable),{rows:bad}=plant(rows,col,stats(rows,col)),m=await run(bad),name=NAMES[col-1];
    const fresh=[...keys(m)].filter(k=>!before.has(k));
+   // Which group shows the planted fault: a new card on the column among the problems, or only among the changes.
+   const inProblems=[...m.findings,...m.inFile].filter(c=>!S.saIsChange(c)).some(c=>{const ck=c.observation?.check??c.check,col=c.observation?.column??c.column??'';
+    return !before.has(ck+'|'+col)&&(kind==='duplicate'||col===name);});
    const hit=kind==='duplicate'?fresh.length>0:fresh.some(k=>k.endsWith('|'+name));
    results[kind].planted++;if(hit)results[kind].found++;else results[kind].missed.push(`${rows[0][0].slice(0,10)} ${name}`);
+   if(hit&&inProblems)results[kind].in_problems=(results[kind].in_problems||0)+1;
   }
  }
  const counts=pairs.map(p=>p.problems).sort((a,b)=>a-b),tally={};
+ const med=k=>{const v=pairs.map(p=>p[k]).sort((a,b)=>a-b);return {median:v[Math.floor(v.length/2)],max:v[v.length-1],zero:v.filter(x=>!x).length};};
  for(const p of pairs)for(const c of p.checks)tally[c]=(tally[c]||0)+1;
+ const byCard={};for(const p of pairs)for(const c of p.cards)byCard[c]=(byCard[c]||0)+1;
  console.log(JSON.stringify({sensitivity:sens,windows:windows.length,pairs:pairs.length,
-  unmodified:{zero:counts.filter(c=>!c).length,median:counts[Math.floor(counts.length/2)],max:counts[counts.length-1],pairs_with_check:tally,per_pair:pairs},
+  unmodified:{zero:counts.filter(c=>!c).length,median:counts[Math.floor(counts.length/2)],max:counts[counts.length-1],definite:med('definite'),review:med('review'),pairs_with_check:tally,cards_by_check:byCard,per_pair:pairs},
   faults:results},null,1));
 })().catch(e=>{console.error(e.message);process.exit(1);});
