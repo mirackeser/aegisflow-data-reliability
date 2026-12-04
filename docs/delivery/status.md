@@ -964,3 +964,19 @@ On real data, only 4 of the 16 planted spikes found and 4 of the 18 unit errors 
   "no definite problem".
 - **Documents.** The thesis summary and the UCI trial hold only numbers re-measured with this code. This includes the
   monthly comparisons: November 8 problems and 9 changes, April 4 and 9.
+
+## Increment 90 — a five-minute demo for the presentation
+
+No rule, threshold or screen changed.
+
+- **Demo.** [docs/demo.md](../demo.md) (in Turkish) is one five-minute scenario: setup, the clicks and the result
+  the page showed when run on 2026-12-04 with an empty state folder.
+- **Data.** Synthetic only. The reference is the existing `apps/local/examples/reference.csv`. The new file
+  `docs/demo/sentetik_yeni_dosya.csv` is the generated `healthy.csv` with every `pressure_kpa` ×10 and three large
+  `flow_lpm` spikes, written by `tools/build_demo_file.py`; `apps/local/test_demo_file.py` checks that the committed
+  file matches the tool and that the unit change is the supported explanation.
+- **Seen on screen.** "2 problems found" (1 difference from the reference, 1 in the file), the unit change as the best
+  supported explanation (median ratio 9.988), 3 isolated `flow_lpm` spikes at records 81, 171 and 311, no changes to
+  review, and 36 of 36 agents at work.
+- **Limits.** The demo lists five limits taken from `docs/evaluation` only.
+- **Setup.** The README install command was checked in a new virtual environment (Python 3.14.6).
