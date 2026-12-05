@@ -16,7 +16,7 @@ import re
 
 from .pipeline import InputRejected
 
-MAX_BYTES, MAX_ROWS, MAX_COLUMNS, MAX_RECORDS_LISTED = 1_000_000, 20_000, 40, 20
+MAX_BYTES, MAX_ROWS, MAX_COLUMNS, MAX_RECORDS_LISTED = 5_000_000, 100_000, 40, 20
 EMPTY_RATE = 0.2
 OUTLIER_K, MIN_NUMERIC, EDGE_PARTNER, STEP_PARTNER = 4.5, 20, 0.4, 0.5
 # The user's sensitivity choice: the jump threshold in robust standard deviations. "normal" is the evaluated default.

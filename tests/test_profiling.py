@@ -276,11 +276,13 @@ class ChecksTests(unittest.TestCase):
         self.assertGreater(len(order), 2)
 
     def test_noise_only_data_rarely_raises_outliers(self):
+        # The bound of 6 was set for 3 files of 20,000 rows (the row limit then); the sample stays that size when the
+        # row limit grows, so the expectation is unchanged.
         flagged = 0
         for seed in range(3):
             rng = Random(seed)
             rows = [["2026-01-01T%02d:%02d:%02d" % (i // 3600 % 24, i // 60 % 60, i % 60), "%.3f" % rng.gauss(0, 1), "%.3f" % rng.gauss(5, 2)]
-                    for i in range(pr.MAX_ROWS)]
+                    for i in range(20_000)]
             found = checks(pr.profile_csv(csv(["ts", "a", "b"], rows)))
             flagged += sum(f["count"] for k, f in found.items() if k[0] == "outlier")
         self.assertLessEqual(flagged, 6)

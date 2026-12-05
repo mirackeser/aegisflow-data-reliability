@@ -34,7 +34,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
 from check_postgres_local import qualify
 from dataclasses import asdict
 from aegisflow_dr.analysis import analyze_csv, apply_mapping, discover_schema
-from aegisflow_dr.profiling import SENSITIVITY, profile_csv
+from aegisflow_dr.profiling import MAX_BYTES as PROFILE_MAX_BYTES, SENSITIVITY, profile_csv
 from aegisflow_dr.tabular import MAX_INPUT_BYTES as TABLE_INPUT_BYTES, normalize as normalize_table
 from aegisflow_dr.simulation import EvidenceNotReady
 from functools import lru_cache
@@ -55,14 +55,17 @@ from aegisflow_dr.storage import IncidentStore, initialize
 from aegisflow_dr.storage.runs import InvestigationRuns
 from aegisflow_dr.coordination.judge import review
 
-# JSON bodies carry base64 file bytes (4/3 of the 1 MB CSV limit each, plus the JSON around them).
-BASELINE_BODY_LIMITS = {'save': 7200000, 'compare': 1400000, 'investigate': 1400000, 'remove': 2048}
-# An agent run carries up to two 1 MB files as base64 (2 x 1,333,336 bytes) plus the baseline name and as-of time.
-AGENT_RUN_BODY_LIMIT = 9_500_000  # the file and up to five reference files of 1 MB, as base64
+# JSON bodies carry base64 file bytes (4/3 of the 5 MB CSV limit each, plus the JSON around them).
+BASELINE_BODY_LIMITS = {'save': 36000000, 'compare': 7000000, 'investigate': 7000000, 'remove': 2048}
+# An agent run carries at most seven 5 MB files as base64 (the file, a second file and five reference files:
+# 7 x 6,666,668 bytes), plus names and the as-of time.
+AGENT_RUN_BODY_LIMIT = 47_500_000
+# A sensor profile request is one CSV at the engine's limit; the order tool's inspect and discover keep 1 MB.
+PROFILE_BODY_LIMIT = PROFILE_MAX_BYTES
 # A table file to convert (up to 5 MB as base64, plus its key); saved analyses carry the page's view of the result.
 CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
 ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'review': 4096, 'remove': 256}
-REFERENCE_BODY_LIMITS = {'save': 6800000, 'get': 512, 'remove': 512}
+REFERENCE_BODY_LIMITS = {'save': 34000000, 'get': 512, 'remove': 512}
 # Folder watching: a folder path and a set name to start, one file name to take.
 WATCH_BODY_LIMITS = {'start': 2048, 'stop': 64, 'take': 1024}
 # The sensor dictionary: at most 500 entries of a column name, a label and a unit.
@@ -517,7 +520,7 @@ def make_server(workbench, token, port=0, catalog=None):
 
         def do_POST(self):
             if self.path in ('/api/inspect', '/api/discover', '/api/profile'):
-                payload = self.read_body('text/csv', 1000000)
+                payload = self.read_body('text/csv', PROFILE_BODY_LIMIT if self.path == '/api/profile' else 1000000)
                 if payload is None:
                     return
                 try:

@@ -1027,3 +1027,36 @@ Each item was reproduced before it was changed.
   page instead of the plant GIF. `docs/README.md` names five documents for the thesis. The demo records the run with
   the local model unreachable: "Model cevap vermedi", 34 of 36 agents. The thesis summary opens with the rule-based
   core, the advisory model and the unknown precision on real data.
+
+## Increment 92 — larger files (2026-12-05)
+
+The user approved raising the upload limits after the cost measured in increment 91.
+
+- **New limits.** Each file may have at most 100,000 data rows (was 20,000) and 5 MB once converted to CSV (was 1 MB).
+  40 columns and 5 MB as uploaded are unchanged.
+- **The same limits everywhere.** The engine (`profiling.MAX_ROWS`, `profiling.MAX_BYTES`), the text under the upload
+  area, the workbench's request caps (profile, compare, investigate, baseline save, reference library, agent run) and
+  the agent run's and reference library's file checks. The order-data tool keeps its own 1 MB and 10,000-row limits,
+  and so does an agent run on order data.
+- **Measured on the analysis page** (2026-12-05, a fresh state folder, the local model on). Generated files; the new
+  file has a ×10 unit error in its second half. "Result" is from the click to the verdict; "agent workflow" is the run's
+  own duration, local model included; memory is the workbench process's peak resident size, sampled every 0.2 s.
+
+  | Files | Result | Agent workflow | Workbench peak memory | Page memory (JS heap) |
+  | --- | --- | --- | --- | --- |
+  | 1 reference + new file, 100,000 rows × 4 columns (3.8 MB each) | 3.7 s | 16.9 s | 406 MB | 117 MB |
+  | 5 references + new file, 100,000 rows × 4 columns | 8.5 s | 16.2 s | 723 MB | 310 MB |
+  | 5 references + new file, 23,192 rows × 40 columns (5.0 MB each) | 17.3 s | 30.3 s | 835 MB | 251 MB |
+  | Same data as the first row at 400 rows | 0.06 s | 4.0 s | — | — |
+
+  - Every run gave "3 problems found" and was saved to the history (at most 53 KB per saved analysis).
+  - 34 of 36 agents took part in every run, including the 400-row one: A31 and A32 are skipped because no correction
+    is proposed for a unit error in half of a file, not because of the file's size.
+  - Saving the five 100,000-row references in the reference library took 0.13 s; the library file was 25 MB. At its
+    limit (10 sets of five 5 MB files) the library file could reach about 333 MB.
+- **Healthy files.** One generated healthy pair (same generator, no fault) gave no finding at 20,000 rows and none at
+  100,000 rows. Only this one pair was tried at 100,000 rows.
+- **Tests.** The tests that named the old limits now name the new ones, and the converted-size rejection is made with
+  a real file under the upload limit that grows past 5 MB when converted. The engine's noise-only test built its files
+  from the row limit; it keeps its 20,000-row sample and its bound of 6 flagged values. At 100,000 rows the same three
+  noise files gave 9 flagged values in 600,000 (0.0015 %).

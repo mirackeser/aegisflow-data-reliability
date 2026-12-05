@@ -458,7 +458,7 @@ console.log('sensor analysis core verified.');
  const sum=S.saSummary({...mild,records:1000},{columns:[]},S.saParseCsv('v\n1\n'),['v']);
  assert.deepEqual([sum.findings,sum.problems],[1,0]);
  // B5: the limits shown under the upload area are the engine's (the Python test checks them against the engine).
- assert.deepEqual(S.SA_LIMITS,{rows:20000,columns:40,csvBytes:1000000,fileBytes:S.SA_MAX_BYTES});
+ assert.deepEqual(S.SA_LIMITS,{rows:100000,columns:40,csvBytes:5000000,fileBytes:S.SA_MAX_BYTES});
  // B6: repeated -999, -9999 and 9999 are named as possible error codes; a single one, or 999, is not.
  const table=S.saParseCsv('ts,temp,flow,p\n1,-999,5,999\n2,-999.0,9999,999\n3,20,9999,1000\n4,-9999,5,999\n');
  assert.deepEqual(S.saCodes(table),[{column:'temp',value:'-999',count:2},{column:'flow',value:'9999',count:2}]);

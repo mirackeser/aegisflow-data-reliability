@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from aegisflow_dr.pipeline import InputRejected
 
 FILE, REJECTED, FORMAT = "references.json", "references.rejected.json", "1"
-MAX_SETS, MAX_FILES, MAX_FILE_BYTES, MAX_NAME_CHARS = 10, 5, 1_000_000, 80
+MAX_SETS, MAX_FILES, MAX_FILE_BYTES, MAX_NAME_CHARS = 10, 5, 5_000_000, 80
 MAX_STORE_BYTES = MAX_SETS * MAX_FILES * (MAX_FILE_BYTES * 4 // 3 + 200) + 10_000
 
 
@@ -41,7 +41,7 @@ def _file(item):
     except (binascii.Error, ValueError) as error:
         raise InputRejected("File content is not valid base64") from error
     if not 1 <= len(data) <= MAX_FILE_BYTES:
-        raise InputRejected("Each reference file must be 1 byte to 1 MB")
+        raise InputRejected("Each reference file must be 1 byte to 5 MB")
     return {"name": _name(item["name"], "file name"), "csv_b64": item["csv_b64"], "bytes": len(data)}
 
 

@@ -341,11 +341,11 @@ class WorkflowTests(unittest.TestCase):
  def test_http_profile_finds_injected_faults_and_refuses_bad_requests(self):
   import json
   server=make_server(self.w,'pf-token');thread=Thread(target=server.serve_forever,daemon=True);thread.start()
-  def call(body,headers=None,mime='text/csv',length=None):
+  def call(body,headers=None,mime='text/csv',length=None,path='/api/profile'):
    c=HTTPConnection('127.0.0.1',server.server_port,timeout=5)
    h={'Authorization':'Bearer pf-token'} if headers is None else dict(headers)
    h.update({'Content-Type':mime,'Content-Length':str(len(body) if length is None else length)})
-   c.request('POST','/api/profile',body=body,headers=h);r=c.getresponse();value=(r.status,json.loads(r.read() or b'{}'));c.close();return value
+   c.request('POST',path,body=body,headers=h);r=c.getresponse();value=(r.status,json.loads(r.read() or b'{}'));c.close();return value
   rows=['ts,temp']+['2026-01-01T00:%02d:%02d,%.3f'%(i//60,i%60,20+i*0.01+(0.1 if i%2 else -0.1)) for i in range(60)]
   rows[31]='2026-01-01T00:00:30,29.900'
   try:
@@ -356,7 +356,12 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call(b'a\n1\n',mime='application/json')[0],403)
    self.assertEqual(call(b'a,a\n1,2\n')[0],422)
    self.assertEqual(call(b'\xff\xfe')[0],422)
-   self.assertEqual(call(b'a\n1\n',length=1000001)[0],413)
+   # A sensor profile takes one CSV at the engine's 5 MB limit; the order tool's inspection keeps its own 1 MB.
+   self.assertEqual(call(b'a\n1\n',length=5000001)[0],413)
+   self.assertEqual(call(b'a\n1\n',length=1000001,path='/api/inspect')[0],413)
+   big=b'v\n'+(b'a'*49+b'\n')*99_999  # 4,999,952 bytes in 99,999 records: just under both limits
+   status,report=call(big)
+   self.assertEqual((len(big),status,report['records']),(4_999_952,200,99_999))
    body=('\n'.join(rows)+'\n').encode();auth={'Authorization':'Bearer pf-token'}
    ks=[[f['detail']['k'] for f in call(body,headers={**auth,'X-Sensitivity':s})[1]['findings'] if f['check']=='outlier'] for s in ('sensitive','normal','loose')]
    self.assertEqual(ks,[[4.25],[4.5],[6.0]])
@@ -434,8 +439,8 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call('POST','/api/baselines/remove',{'name':'bom'}),(200,{'removed':'bom'}))
    self.assertEqual(call('GET','/api/baselines')[1]['baselines'],[])
    self.assertEqual(oversize('/api/baselines/remove',2049),413)
-   self.assertEqual(oversize('/api/baselines/compare',1400001),413)
-   self.assertEqual(oversize('/api/baselines/save',7200001),413)
+   self.assertEqual(oversize('/api/baselines/compare',7000001),413)
+   self.assertEqual(oversize('/api/baselines/save',36000001),413)
   finally:server.shutdown();server.server_close();thread.join()
  def test_http_baselines_investigate_mirrors_compare(self):
   import base64,json
@@ -469,7 +474,7 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call('/api/baselines/investigate',{'name':'plant','csv':current.decode()})[0],422)
    self.assertEqual(call('/api/baselines/investigate',b'not json')[0],400)
    self.assertEqual(call('/api/baselines/investigate',[1])[0],400)
-   self.assertEqual(oversize(1400001),413)
+   self.assertEqual(oversize(7000001),413)
    status,answer=call('/api/baselines/investigate',body)
    self.assertEqual((status,set(answer),answer['name']),(200,{'name','investigation'},'plant'))
    result=answer['investigation']
@@ -488,8 +493,10 @@ class WorkflowTests(unittest.TestCase):
  def test_baseline_body_caps_fit_base64_files_at_the_csv_limit(self):
   import base64,json
   from workbench import BASELINE_BODY_LIMITS
-  self.assertEqual(BASELINE_BODY_LIMITS,{'save':7200000,'compare':1400000,'investigate':1400000,'remove':2048})
-  csv=b'"' * 1000000
+  from aegisflow_dr.profiling import MAX_BYTES
+  self.assertEqual(BASELINE_BODY_LIMITS,{'save':36000000,'compare':7000000,'investigate':7000000,'remove':2048})
+  self.assertEqual(MAX_BYTES,5000000)
+  csv=b'"' * MAX_BYTES
   compare=json.dumps({'name':'x'*80,'csv_b64':base64.b64encode(csv).decode(),'as_of':'2026-01-01T00:00:00.000+00:00'}).encode()
   self.assertLessEqual(len(compare),BASELINE_BODY_LIMITS['compare'])
   save=json.dumps({'name':'x'*80,'references_b64':[base64.b64encode(csv).decode()]*5,'freshness_sla_seconds':999999999,'replace':True}).encode()
