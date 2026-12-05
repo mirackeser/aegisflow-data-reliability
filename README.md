@@ -32,8 +32,10 @@ python3 apps/local/workbench.py --state-dir /tmp/aegis-local-private --open
 The page opens at `http://127.0.0.1:8765/analyze`. The local model is optional: with [Ollama](https://ollama.com) and
 `qwen3:4b` installed, the page adds the model's advisory comment.
 
-Each file may have at most 20,000 data rows and 40 columns, at most 1 MB once converted to CSV and at most 5 MB as
-uploaded. The page shows these limits under the upload area.
+Each file may have at most 100,000 data rows and 40 columns, and at most 5 MB both as uploaded and once converted to
+CSV. The page shows these limits under the upload area. In the largest case measured (five references and a new file
+of 5 MB each, 40 columns), the result took 17 seconds, the agent workflow 30 seconds, and the workbench used at most
+835 MB of memory; the measurements are in [docs/delivery/status.md](docs/delivery/status.md), increment 92.
 
 Tests (each suite on its own):
 

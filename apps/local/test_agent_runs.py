@@ -132,6 +132,14 @@ class RunManagerTests(unittest.TestCase):
         for team, references in (('other', ()), ('sensor', 'x'), ('sensor', [ORDERS] * 6), ('sensor', [b''])):
             with self.assertRaises(InputRejected):
                 manager.start(ORDERS, team=team, references=references)
+        # A sensor analysis takes files up to the engine's 5 MB; an order-data run keeps the tool's own 1 MB.
+        for payload, team, references, message in (
+                (b'x' * 1_000_001, 'catalog', (), 'The file must be a CSV file of 1 byte to 1 MB'),
+                (b'x' * 5_000_001, 'sensor', (), 'The file must be a CSV file of 1 byte to 5 MB'),
+                (ORDERS, 'sensor', [b'x' * 5_000_001], 'The reference file must be a CSV file of 1 byte to 5 MB')):
+            with self.assertRaises(InputRejected) as caught:
+                manager.start(payload, team=team, references=references)
+            self.assertEqual(str(caught.exception), message)
         self.assertEqual(runner.calls, [])
         with TemporaryDirectory() as directory:
             store = BaselineStore(directory)
@@ -162,6 +170,14 @@ class RunManagerTests(unittest.TestCase):
         case = runner.calls[0]['case']
         self.assertEqual((case.team, case.references), ('sensor', (ORDERS,)))
         self.assertEqual((detail['input']['team'], detail['input']['references']), ('sensor', 1))
+
+    def test_a_sensor_run_takes_files_up_to_the_engines_5_mb(self):
+        manager, runner = self.manager()
+        big = b'v\n' + b'1\n' * 2_499_999  # 5,000,000 bytes, over the order tool's 1 MB
+        run_id = manager.start(big, team='sensor', references=[big] * 5)
+        runner.release.set()
+        detail = finish(manager, run_id)
+        self.assertEqual((len(runner.calls[0]['case'].references), detail['input']['bytes']), (5, 5_000_000))
 
     def test_a_decision_is_recorded_beside_the_record_and_executes_nothing(self):
         items = [{'agent': 'A29', 'text_key': 'a29.option', 'params': {}}]
@@ -351,10 +367,11 @@ class AgentHttpTests(unittest.TestCase):
                                                         'Content-Length': str(AGENT_RUN_BODY_LIMIT + 1)}, b'{}')[0]
         self.assertEqual(status, 413)
         self.assertEqual(self.runner.calls, [])
-        # Two files at the 1 MB limit fit the body cap.
-        big = base64.b64encode(b'a' * 1_000_000).decode()
-        self.assertLess(len(json.dumps({'csv_b64': big, 'second_csv_b64': big, 'baseline': 'x' * 80,
-                                        'as_of': 'x' * 64, 'name': 'x' * 80})), AGENT_RUN_BODY_LIMIT)
+        # Seven files at the 5 MB limit (the file, a second file, five references) fit the body cap.
+        big = base64.b64encode(b'a' * 5_000_000).decode()
+        self.assertLess(len(json.dumps({'csv_b64': big, 'second_csv_b64': big, 'references_b64': [big] * 5,
+                                        'baseline': 'x' * 80, 'as_of': 'x' * 64, 'name': 'x' * 80,
+                                        'team': 'sensor'})), AGENT_RUN_BODY_LIMIT)
 
     def test_approval_records_a_decision_only(self):
         run_id = self.start()

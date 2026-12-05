@@ -42,13 +42,16 @@ class UploadLimitTests(unittest.TestCase):
         self.assertEqual(len(patterns), 8)
         rows = b"v\n" + b"1\n" * (profiling.MAX_ROWS + 1)
         wide = (",".join("c%d" % i for i in range(profiling.MAX_COLUMNS + 1)) + "\n" + ",".join(["1"] * 41) + "\n").encode()
+        # Under the upload limit, but quoting every "a,b" cell makes the converted CSV larger than the CSV limit.
+        grows = (";".join("c%d" % i for i in range(20)) + "\n" + (";".join(["a,b"] * 20) + "\n") * 50_000).encode()
+        self.assertLess(len(grows), tabular.MAX_INPUT_BYTES)
         messages = [
             _message(tabular.normalize, b""),
             _message(tabular.normalize, b"x" * (tabular.MAX_INPUT_BYTES + 1)),
             _message(tabular.normalize, b"v\n"),
             _message(tabular.normalize, rows),
             _message(tabular.normalize, wide),
-            _message(tabular.normalize, b"v\n" + (b"9" * 60 + b"\n") * 17_000),
+            _message(tabular.normalize, grows),
             _message(profiling.read_table, b"x" * (profiling.MAX_BYTES + 1)),
             _message(profiling.read_table, rows),
             _message(profiling.read_table, b""),
@@ -56,7 +59,8 @@ class UploadLimitTests(unittest.TestCase):
             _message(profiling.read_table, b"v\n"),
         ]
         self.assertEqual(messages[0], "The file is empty")
-        self.assertEqual(messages[3], "The table exceeds 20000 data records")
+        self.assertEqual(messages[3], "The table exceeds 100000 data records")
+        self.assertEqual(messages[5], "The converted table exceeds the 5000000-byte limit")
         for message in messages:
             self.assertTrue(any(p.match(message) for p in patterns), message)
 

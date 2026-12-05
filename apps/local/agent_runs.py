@@ -36,7 +36,8 @@ HISTORY = 50
 STORE_FILE, STORE_REJECTED, STORE_FORMAT = "agent-runs.json", "agent-runs.rejected.json", "1"
 MAX_STORE_BYTES = 64_000_000
 HEARTBEAT_S = 15.0
-MAX_FILE_BYTES = 1_000_000
+MAX_FILE_BYTES = 5_000_000  # a sensor analysis: the engine's CSV limit
+CATALOG_FILE_BYTES = 1_000_000  # the order-data tool keeps its own 1 MB limit
 MAX_REFERENCE_FILES = 5  # a sensor analysis may pass its reference files for the cross-sensor check (A21)
 MAX_AS_OF_CHARS = 64
 MAX_NAME_CHARS = 80
@@ -53,11 +54,11 @@ def _now():
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def _file(value, label, required):
+def _file(value, label, required, limit):
     if value is None and not required:
         return None
-    if type(value) is not bytes or not 1 <= len(value) <= MAX_FILE_BYTES:
-        raise InputRejected("The %s must be a CSV file of 1 byte to 1 MB" % label)
+    if type(value) is not bytes or not 1 <= len(value) <= limit:
+        raise InputRejected("The %s must be a CSV file of 1 byte to %d MB" % (label, limit // 1_000_000))
     return value
 
 
@@ -193,11 +194,12 @@ class RunManager:
         A caller that holds a baseline record itself (the simulated plant) passes it as ``baseline_record`` with a
         display ``baseline_label`` instead of a saved baseline's name; the record is verified before use.
         """
-        payload = _file(payload, "file", True)
-        second = _file(second, "second file", False)
+        limit = MAX_FILE_BYTES if team == "sensor" else CATALOG_FILE_BYTES
+        payload = _file(payload, "file", True, limit)
+        second = _file(second, "second file", False, limit)
         if team not in ("catalog", "sensor") or type(references) not in (list, tuple) or len(references) > MAX_REFERENCE_FILES:
             raise InputRejected("A run is a catalog or a sensor analysis with at most %d reference files" % MAX_REFERENCE_FILES)
-        references = tuple(_file(r, "reference file", True) for r in references)
+        references = tuple(_file(r, "reference file", True, limit) for r in references)
         if as_of is not None and (type(as_of) is not str or not 1 <= len(as_of) <= MAX_AS_OF_CHARS
                                   or not as_of.isprintable()):
             raise InputRejected("The as-of time must be 1 to %d printable characters" % MAX_AS_OF_CHARS)

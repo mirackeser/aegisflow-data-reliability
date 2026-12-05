@@ -12,7 +12,7 @@ if(typeof module!=='undefined'&&typeof incCandidates==='undefined')Object.assign
 const SA_BASELINE='_analysis',SA_MAX_REFS=5,SA_MAX_BYTES=5000000,SA_AS_OF='2026-01-02T02:40:00';
 // The engine's limits per file, shown under the drop zones (profiling.MAX_ROWS, MAX_COLUMNS, MAX_BYTES and
 // tabular.MAX_INPUT_BYTES; a test keeps them equal).
-const SA_LIMITS={rows:20000,columns:40,csvBytes:1000000,fileBytes:SA_MAX_BYTES};
+const SA_LIMITS={rows:100000,columns:40,csvBytes:5000000,fileBytes:SA_MAX_BYTES};
 const SA_EXAMPLES=[{key:'unit',file:'unit_error.csv'},{key:'offset',file:'calibration_offset.csv'},{key:'values',file:'missing_values.csv'},
  {key:'rows',file:'missing_rows.csv'},{key:'healthy',file:'healthy.csv'}];
 const SA_POLL_MS=1000,SA_POLL_MAX=120;

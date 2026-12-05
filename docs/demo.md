@@ -58,8 +58,9 @@ Bu bölüm, 2026-12-05'te boş bir durum klasörüyle yukarıdaki adımlar uygul
 dili Türkçeydi. Sonuç, **Analiz et**'e tıkladıktan sonra 1 saniyeden kısa sürede geldi (ölçülen 0,2 s). Ajan iş akışı
 ve model yorumu 6,3 saniyede tamamlandı.
 
-- **Yükleme alanının altı:** "Sınırlar: her dosya en fazla 20.000 veri satırı ve 40 sütun; CSV'ye çevrildiğinde en fazla
-  1 MB, yüklenen dosya en fazla 5 MB."
+- **Yükleme alanının altı:** "Sınırlar: her dosya en fazla 100.000 veri satırı ve 40 sütun; CSV'ye çevrildiğinde en
+  fazla 5 MB, yüklenen dosya en fazla 5 MB." (Sınırlar aynı gün yükseltildi; bu satır yükseltmeden sonra ekranda yeniden
+  okundu.)
 - **Başlık:** "2 sorun bulundu". Altında "Referanstan 1 fark · dosya içinde 1 bulgu" yazar.
 - **Öneri:** "Ne yapmalısın: Sensörün birimini ve kalibrasyonunu referans dönemle karşılaştır."
 - **Kutucuklar:**

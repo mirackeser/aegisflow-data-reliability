@@ -84,7 +84,9 @@ class TextTableTests(unittest.TestCase):
                  b"a,b\n\x81\x8d,1\n": "encoding", b"a,b\n1,\x00\n": "NUL", b'a,b\n"1"x,2\n': "could not be read",
                  b"a,b\n": "header row", b"a\n" + b"1\n" * (tb.MAX_ROWS + 1): "data records",
                  (",".join("c%d" % i for i in range(tb.MAX_COLUMNS + 1)) + "\n" + ",".join("1" * (tb.MAX_COLUMNS + 1)) + "\n").encode(): "columns",
-                 b"a\n" + (b"x" * 900 + b"\n") * 1200: "converted table"}
+                 # under the upload limit, but quoting every "a,b" cell makes the converted CSV larger than MAX_BYTES
+                 (";".join("c%d" % i for i in range(20)) + "\n" + (";".join(["a,b"] * 20) + "\n") * 50_000).encode():
+                     "converted table"}
         for payload, message in cases.items():
             with self.assertRaises(InputRejected, msg=message) as caught:
                 tb.normalize(payload)

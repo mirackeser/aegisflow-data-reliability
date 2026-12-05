@@ -9,7 +9,7 @@ async function runProfile(){
  profileBusy=false;render();
 }
 function profileButton(){
- return h('button',{type:'button',class:'secondary',disabled:!selectedFile||selectedFile.size>1000000||profileBusy,onclick:runProfile},t('pf.button'));
+ return h('button',{type:'button',class:'secondary',disabled:!selectedFile||selectedFile.size>5000000||profileBusy,onclick:runProfile},t('pf.button'));
 }
 function pfNum(v){return v===undefined?'':N(Math.round(v*1000)/1000);}
 function pfDetail(f){
