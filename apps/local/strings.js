@@ -117,7 +117,21 @@ const STRINGS={
 'state.ok':['Available','Kullanılabilir'],'state.info':['Example only','Yalnızca örnek'],'state.muted':['Not connected','Bağlı değil'],'state.warn':['Needs attention','Dikkat gerekiyor'],
 'origin.file':['Your file','Sizin dosyanız'],'origin.connected':['Connected source','Bağlı kaynak'],'origin.sample':['Synthetic sample','Sentetik örnek'],'origin.example':['PostgreSQL example','PostgreSQL örneği'],'origin.none':['No data selected','Veri seçilmedi'],
 'err.busy':['An investigation is already running.','Bir inceleme zaten çalışıyor.'],'err.size':['The file exceeds the 1 MB limit.','Dosya 1 MB sınırını aşıyor.'],
-'err.rejected':['The file was rejected: {reason}','Dosya reddedildi: {reason}'],'err.unavailable':['Workspace unavailable. Check your token and connection.','Çalışma alanına ulaşılamıyor. Anahtarı ve bağlantıyı kontrol edin.'],
+'err.rejected':['The file was rejected: {reason}','Dosya reddedildi: {reason}'],
+'rej.rows':['the file has more than {n} data records.','dosyada {n} veri kaydından fazlası var.'],
+'rej.columns':['the file has more than {n} columns.','dosyada {n} sütundan fazlası var.'],
+'rej.header':['the header needs 1 to {n} unique, non-empty column names.','başlık satırında 1 ile {n} arasında, boş olmayan ve birbirinden farklı sütun adı olmalı.'],
+'rej.bytes':['the file is larger than {size}.','dosya {size} sınırından büyük.'],
+'rej.converted':['converted to CSV, the file is larger than {size}.','CSV\'ye çevrildiğinde dosya {size} sınırından büyük.'],
+'rej.empty':['the file is empty.','dosya boş.'],
+'rej.norows':['the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.'],
+'sa.mismatch.title':['The file\'s structure does not match the reference','Dosya yapısı referansla uyuşmuyor'],
+'sa.mismatch.x':['None of the new file\'s data columns is in the reference, so the two cannot be compared column by column. Reference: {ref}. New file: {file}.','Yeni dosyanın veri sütunlarından hiçbiri referansta yok; bu yüzden iki dosya sütun sütun karşılaştırılamaz. Referans: {ref}. Yeni dosya: {file}.'],
+'sa.mismatch.do':['Check that you chose the right reference and that the file comes from the same device and export format.','Doğru referansı seçtiğinizi ve dosyanın aynı cihazdan, aynı dışa aktarma biçimiyle geldiğini kontrol edin.'],
+'sa.code':['Possible error code: {list}. Devices often write such a value for "no reading", but it can also be a real measurement; check the device\'s documentation.','Olası hata kodu: {list}. Cihazlar "ölçüm yok" için sık sık böyle bir değer yazar, ancak gerçek bir ölçüm de olabilir; cihazın belgesine bakın.'],
+'sa.code.item':['{value} ({n} times)','{value} ({n} kez)'],
+'sa.codes.other':['Possible error codes in columns without a finding: {list}. They can also be real measurements.','Bulgu olmayan sütunlarda olası hata kodu: {list}. Gerçek ölçüm de olabilirler.'],
+'sa.filelimits':['Limits: each file at most {rows} data rows and {columns} columns; at most {csv} once converted to CSV, and at most {file} as uploaded.','Sınırlar: her dosya en fazla {rows} veri satırı ve {columns} sütun; CSV\'ye çevrildiğinde en fazla {csv}, yüklenen dosya en fazla {file}.'],'err.unavailable':['Workspace unavailable. Check your token and connection.','Çalışma alanına ulaşılamıyor. Anahtarı ve bağlantıyı kontrol edin.'],
 'notice.running':['Inspection running…','İnceleme çalışıyor…'],'notice.done':['Inspection finished. Review the findings below.','İnceleme tamamlandı. Aşağıdaki bulguları inceleyin.'],
 'notice.failed':['The inspection failed. No data was changed.','İnceleme başarısız oldu. Hiçbir veri değiştirilmedi.'],'notice.token':['Enter the access token first.','Önce erişim anahtarını girin.'],
 'notice.connected':['Connected to the local workspace.','Yerel çalışma alanına bağlanıldı.'],
@@ -1351,7 +1365,8 @@ const STRINGS={
 'brief.analyze.purpose':['Check a new sensor file against a known-good reference before it reaches a report or a decision.','Yeni bir sensör dosyasını, bir rapora ya da karara girmeden önce sağlam bir referansla karşılaştırır.'],
 'brief.analyze.can':['Choose a reference and a new CSV file, or try a synthetic example. Read the inconsistencies, the candidate explanations and the AI comment, then save a PDF.','Bir referans ve yeni bir CSV dosyası seç ya da sentetik bir örnek dene. Tutarsızlıkları, aday açıklamaları ve yapay zekâ yorumunu oku, sonra PDF kaydet.'],
 'sa.brief.connect':['Not connected yet.','Henüz bağlanılmadı.'],'sa.brief.none':['No analysis yet.','Henüz analiz yapılmadı.'],
-'sa.brief.found':['{n} inconsistencies found.','{n} tutarsızlık bulundu.'],'sa.brief.found.one':['{n} inconsistency found.','{n} tutarsızlık bulundu.'],
+'sa.brief.mismatch':['The file\'s structure does not match the reference.','Dosya yapısı referansla uyuşmuyor.'],'sa.next.mismatch':['Choose the right reference or the right file, then analyse again.','Doğru referansı veya doğru dosyayı seçip yeniden analiz edin.'],
+'sa.brief.found':['{n} inconsistencies found.','{n} tutarsızlık bulundu.'],'sa.brief.changes':['{n} changes need review.','İncelenmesi gereken {n} değişim var.'],'sa.brief.changes.one':['{n} change needs review.','İncelenmesi gereken {n} değişim var.'],'sa.brief.found.one':['{n} inconsistency found.','{n} tutarsızlık bulundu.'],
 'sa.brief.ok':['The new file is consistent with the reference.','Yeni dosya referansla tutarlı.'],
 'sa.brief.partial':['No inconsistency in the checks that ran; some checks could not run.','Çalışan kontrollerde tutarsızlık yok; bazı kontroller çalışamadı.'],
 'sa.next.connect':['Open the local session with the access token.','Erişim anahtarıyla yerel oturumu aç.'],
@@ -1462,7 +1477,7 @@ const STRINGS={
 'sa.cov.all':['All {ran} checks ran.','{ran} kontrolün hepsi çalıştı.'],'sa.cov.some':['{ran} checks ran; {n} could not run:','{ran} kontrol çalıştı; {n} kontrol çalışamadı:'],
 'sa.findings.more':['Show {n} more findings','{n} bulgu daha göster'],
 'sa.fold.matrix':['Every check by column','Sütun sütun tüm kontroller'],'sa.fold.profile':['Data profile','Veri profili'],'sa.fold.names':['Sensor names, units and physical limits','Sensör adları, birimleri ve fiziksel sınırları'],
-'sa.split':['{diff} differences from the reference · {file} problems inside the file','Referanstan {diff} fark · dosya içinde {file} sorun'],
+'sa.split':['{diff} differences from the reference · {file} findings inside the file','Referanstan {diff} fark · dosya içinde {file} bulgu'],
 'sa.do.title':['What to do:','Ne yapmalısın:'],
 'sa.do.clean':['These checks raised nothing that blocks the data. Look at a few records yourself before an important decision, and keep the reference up to date.','Bu kontrollerde engel çıkmadı. Önemli bir karardan önce birkaç kaydı kendin de gözden geçir ve referansı güncel tut.'],
 'sa.do.clean_partial':['Before using the data, run the checks that could not run (for example, enter the check time).','Veriyi kullanmadan önce çalışamayan kontrolleri tamamla (örneğin kontrol zamanını gir).'],
@@ -1505,6 +1520,7 @@ const STRINGS={
 'sa.if.physical_limit':['{column}: {n} readings outside {range} (seen {low} … {high})','{column}: {n} okuma {range} aralığının dışında (görülen {low} … {high})'],
 'sa.verdict.kicker':['Result','Sonuç'],
 'sa.verdict.inconsistent.x':['The new file has the problems listed below: differences from the reference and problems inside the file itself. Check them before the data is used in a report or a decision.','Yeni dosyada aşağıdaki sorunlar var: referanstan farklar ve dosyanın kendi içindeki sorunlar. Veri bir rapora veya karara girmeden önce bunları kontrol edin.'],
+'sa.verdict.changes.x':['No definite check failed, but the new file differs from the reference in the ways listed below. They are not necessarily faults; check them against the process or the device log before the data is used in a report or a decision.','Kesin kontrollerin hiçbiri başarısız olmadı, ancak yeni dosya aşağıdaki değişimlerle referanstan farklı. Bunlar her zaman arıza değildir; veri bir rapora veya karara girmeden önce süreç veya cihaz günlüğüyle karşılaştırın.'],
 'sa.verdict.consistent.x':['None of the checks that ran found a difference from the reference. This does not prove the data is right; it means these checks found nothing.','Çalışan kontrollerin hiçbiri referanstan fark bulmadı. Bu, verinin doğru olduğunu kanıtlamaz; bu kontrollerde bulgu çıkmadığını gösterir.'],
 'sa.verdict.consistent.usual.x':['No difference counts as a problem. Some spikes or level shifts were found but not counted, because the reference has them too, at up to half the rate and size; both files\' numbers are below.','Sorun sayılan bir fark yok. Bazı sıçrama veya seviye kaymaları bulundu, ancak referansta da en az yarı sıklıkta ve yarı büyüklükte olduğu için sayılmadı; iki dosyanın sayıları aşağıda.'],
 'sa.verdict.consistent_partial.usual.x':['No difference counts as a problem, but some checks could not run. Some spikes or level shifts were not counted, because the reference has them too, at up to half the rate and size.','Sorun sayılan bir fark yok, ancak bazı kontroller çalışamadı. Bazı sıçrama veya seviye kaymaları referansta da en az yarı sıklıkta ve yarı büyüklükte olduğu için sayılmadı.'],
@@ -1514,7 +1530,8 @@ const STRINGS={
 'sa.changes.title':['Changes to review ({n})','İncelenecek değişimler ({n})'],
 'sa.changes.list':['— {list}','— {list}'],
 'sa.changes.more':['and {n} more','ve {n} tane daha'],
-'sa.changes.x':['Shifts in a distribution or level and spikes, each within the reference\'s range. They are real differences from the reference but not necessarily faults: on real hourly data, weather and season cause many of them. Check them against the process or the device log.','Referansın aralığı içinde kalan dağılım veya seviye kaymaları ve sıçramalar. Referanstan gerçek farklardır ama her zaman arıza değildir: gerçek saatlik veride birçoğunu hava ve mevsim üretir. Süreç veya cihaz günlüğüyle karşılaştırın.'],
+'sa.changes.x':['Shifts in a distribution or level and spikes, none larger than the reference\'s whole range: the mean moved, or the biggest jump was, at most the reference\'s highest minus lowest value. They are real differences from the reference but not necessarily faults: on real hourly data, weather and season cause many of them. Check them against the process or the device log.','Dağılım veya seviye kaymaları ve sıçramalar; hiçbiri referansın tüm aralığından büyük değil: ortalamanın kayması ya da en büyük atlama, referansın en yüksek ve en düşük değeri arasındaki farkı aşmıyor. Referanstan gerçek farklardır ama her zaman arıza değildir: gerçek saatlik veride birçoğunu hava ve mevsim üretir. Süreç veya cihaz günlüğüyle karşılaştırın.'],
+'sa.changes.x.unknown':['Shifts in a distribution or level and spikes. Their size could not be compared with the reference\'s range for every card. They are real differences from the reference but not necessarily faults: on real hourly data, weather and season cause many of them. Check them against the process or the device log.','Dağılım veya seviye kaymaları ve sıçramalar. Büyüklükleri her kart için referansın aralığıyla karşılaştırılamadı. Referanstan gerçek farklardır ama her zaman arıza değildir: gerçek saatlik veride birçoğunu hava ve mevsim üretir. Süreç veya cihaz günlüğüyle karşılaştırın.'],
 'sa.title.problems':['{n} problems','{n} sorun'],'sa.title.problems.one':['{n} problem','{n} sorun'],
 'sa.title.onlychanges':['{n} changes need review','İncelenmesi gereken {n} değişim var'],'sa.title.onlychanges.one':['{n} change needs review','İncelenmesi gereken {n} değişim var'],
 'sa.title.changes':['{n} changes to review','{n} incelenecek değişim'],'sa.title.changes.one':['{n} change to review','{n} incelenecek değişim'],
@@ -1524,7 +1541,9 @@ const STRINGS={
 'sa.usual.item.old':['{name}: {n} in the new file (this view was saved before the reference counts were kept)','{name}: yeni dosyada {n} (bu görünüm referans sayıları tutulmadan önce kaydedildi)'],
 'sa.usual.size':['; largest {peak} against {ref} in the reference','; en büyüğü {peak}, referansta {ref}'],
 'sa.verdict.consistent_partial.x':['No check found a difference, but some checks could not run. They are listed with the reason.','Hiçbir kontrol fark bulmadı, ancak bazı kontroller çalışamadı. Nedenleriyle birlikte listelenmiştir.'],
-'sa.tile.findings':['Problems','Sorun'],'sa.tile.findings.x':['reference differences and in-file problems','referans farkı ve dosya içi sorun'],'sa.tile.findings.none':['none in the checks that ran','çalışan kontrollerde yok'],
+'sa.tile.findings':['Problems','Sorun'],'sa.tile.findings.x':['reference differences and in-file problems','referans farkı ve dosya içi sorun'],
+'sa.tile.findings.more':['and {n} changes to review','ayrıca {n} incelenecek değişim'],'sa.tile.findings.more.one':['and {n} change to review','ayrıca {n} incelenecek değişim'],
+'sa.tile.changes':['Changes to review','İncelenecek değişim'],'sa.tile.changes.x':['check them against the process or the device log','süreçle veya cihaz günlüğüyle karşılaştırın'],'sa.tile.findings.none':['none in the checks that ran','çalışan kontrollerde yok'],
 'sa.tile.checks':['Reference checks matched','Referansla uyan kontrol'],'sa.tile.checks.v':['{ok} / {run}','{ok} / {run}'],
 'sa.tile.checks.x':['{n} could not run','{n} kontrol çalışamadı'],'sa.tile.checks.all':['all checks ran','tüm kontroller çalıştı'],
 'sa.tile.records':['Records','Kayıt'],'sa.tile.records.x':['reference → new file','referans → yeni dosya'],
@@ -1739,7 +1758,8 @@ const STRINGS={
 'sv.new':['New analysis','Yeni analiz'],'sv.open':['Open','Aç'],'sv.remove':['Delete','Sil'],
 'sv.remove.confirm':['Delete the saved analysis of {file} ({at}) from history? This cannot be undone.','{file} için kaydedilen analiz ({at}) geçmişten silinsin mi? Bu geri alınamaz.'],
 'sv.removed':['The analysis was deleted from history.','Analiz geçmişten silindi.'],
-'sv.state.inconsistent':['{n} problems found','{n} sorun bulundu'],'sv.state.consistent':['No finding in the checks that ran','Çalışan kontrollerde bulgu yok'],
+'sv.state.inconsistent':['{n} problems found','{n} sorun bulundu'],'sv.state.changes':['{n} changes need review','İncelenmesi gereken {n} değişim var'],'sv.state.changes.one':['{n} change needs review','İncelenmesi gereken {n} değişim var'],
+'sv.state.both':['{p} problems · {c} changes to review','{p} sorun · {c} incelenecek değişim'],'sv.state.consistent':['No finding in the checks that ran','Çalışan kontrollerde bulgu yok'],
 'sv.state.consistent_partial':['No finding in the checks that ran; some skipped','Çalışan kontrollerde bulgu yok; bazıları yapılamadı'],
 'sv.changed':['Changed sensors:','Değişen sensörler:'],'sv.more':['and {n} more','ve {n} tane daha'],
 'sv.page.more':['Show {n} more ({left} not shown)','{n} tane daha göster ({left} gösterilmiyor)'],'sv.list.title':['Saved analyses','Kayıtlı analizler'],'sv.list.keep':['The newest 100 are kept on this computer','Bu bilgisayarda son 100 analiz saklanır'],
@@ -1789,6 +1809,7 @@ const STRINGS={
 'sv.period.today':['Today','Bugün'],'sv.period.7d':['Last 7 days','Son 7 gün'],'sv.period.30d':['Last 30 days','Son 30 gün'],'sv.period.all':['All','Tümü'],
 'sv.sum.title':['Summary of the period','Dönem özeti'],
 'sv.sum.count':['{n} analyses · {bad} with problems · {clean} without','{n} analiz · {bad} sorunlu · {clean} sorunsuz'],
+'sv.sum.count.review':['{n} analyses · {bad} with problems · {review} with only changes to review · {clean} without','{n} analiz · {bad} sorunlu · {review} yalnızca incelenecek değişimli · {clean} sorunsuz'],
 'sv.sum.count.one':['{n} analysis · {bad} with problems · {clean} without','{n} analiz · {bad} sorunlu · {clean} sorunsuz'],
 'sv.sum.sensors':['Changed most often: {list}','En sık değişen: {list}'],
 'sv.sum.sensor':['{name} ({n})','{name} ({n})'],'sv.sum.sensor.one':['{name} ({n})','{name} ({n})'],
@@ -1817,6 +1838,9 @@ const STRINGS={
 'rv.filter.all':['All ({n})','Tümü ({n})'],'rv.filter.awaiting':['Waiting for a verdict ({n})','Karar bekleyenler ({n})'],
 'rv.filter.none':['No inconsistent result is waiting for a verdict in this period.','Bu dönemde karar bekleyen tutarsız sonuç yok.'],
 'sv.sum.latest.inconsistent':['Latest: {file}, {at} — {n} problems','Son: {file}, {at} — {n} sorun'],
+'sv.sum.latest.both':['Latest: {file}, {at} — {p} problems · {c} changes to review','Son: {file}, {at} — {p} sorun · {c} incelenecek değişim'],
+'sv.sum.latest.mismatch':['Latest: {file}, {at} — the file\'s structure does not match the reference','Son: {file}, {at} — dosya yapısı referansla uyuşmuyor'],
+'sv.sum.latest.changes':['Latest: {file}, {at} — {n} changes to review','Son: {file}, {at} — {n} incelenecek değişim'],'sv.sum.latest.changes.one':['Latest: {file}, {at} — {n} change to review','Son: {file}, {at} — {n} incelenecek değişim'],
 'sv.sum.latest.inconsistent.one':['Latest: {file}, {at} — {n} problem','Son: {file}, {at} — {n} sorun'],
 'sv.sum.latest.consistent':['Latest: {file}, {at} — no problem','Son: {file}, {at} — sorun yok'],
 'sv.sum.latest.consistent_partial':['Latest: {file}, {at} — no problem, some checks did not run','Son: {file}, {at} — sorun yok, bazı kontroller çalışmadı'],
@@ -1889,6 +1913,23 @@ const STRINGS={
 'sn.saved':['Saved. The names are now used on every page.','Kaydedildi. Adlar artık her sayfada kullanılıyor.'],'sa.alert.title.one':['{file}: {n} inconsistency','{file}: {n} tutarsızlık']
 };
 function tt(key,fallback){return STRINGS[key]?t(key):fallback;}
+// The engine's file rejections (rows, columns, size, empty file) arrive in English; they are shown in the page's
+// language. Any other reason is shown as it came.
+const REJECTIONS=[[/^(?:The table|CSV) exceeds (\d+) data records$/,'rej.rows','n'],[/^The table exceeds (\d+) columns$/,'rej.columns','n'],
+ [/^Header needs 1 to (\d+) unique, non-empty column names$/,'rej.header','n'],[/^The file exceeds the (\d+)-byte limit$/,'rej.bytes','size'],
+ [/^CSV exceeds the (\d+)-byte input budget$/,'rej.bytes','size'],[/^The converted table exceeds the (\d+)-byte limit$/,'rej.converted','size'],
+ [/^(?:The file|CSV) is empty$/,'rej.empty',null],[/^(?:The table needs a header row and at least one data row|CSV has no data records)$/,'rej.norows',null]];
+function rejectReason(detail){
+ const loc=language==='tr'?'tr-TR':'en-US';
+ for(const [pattern,key,param] of REJECTIONS){
+  const m=String(detail||'').match(pattern);
+  if(!m)continue;
+  if(!param)return t(key);
+  const v=Number(m[1]);
+  return t(key,{[param]:param==='size'?(v/1e6).toLocaleString(loc)+' MB':v.toLocaleString(loc)});
+ }
+ return detail;
+}
 function t(key,params){
  // A count of exactly one uses the key's ".one" variant when there is one ("1 finding", not "1 findings").
  const entry=(params&&String(params.n)==='1'&&STRINGS[key+'.one'])||STRINGS[key];
@@ -1896,4 +1937,4 @@ function t(key,params){
  const text=language==='tr'?entry[1]:entry[0];
  return params?text.replace(/\{(\w+)\}/g,(m,name)=>name in params?String(params[name]):m):text;
 }
-if(typeof module!=="undefined")module.exports={STRINGS,t,tt};
+if(typeof module!=="undefined")module.exports={STRINGS,t,tt,rejectReason};

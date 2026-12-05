@@ -95,12 +95,12 @@ const sum=V.svSummary(timeline);
 assert.deepEqual([sum.count,sum.bad,sum.ok+sum.partial,sum.ok,sum.from,sum.to,sum.latest.id],[4,2,2,1,'2026-10-01T08:00:00Z','2026-12-10T08:00:00Z','p1']);
 // At most three short lines (sixth review): counts with the verdicts, sensors changed most often, the latest one.
 assert.deepEqual(sum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors','sv.sum.latest.consistent']);
-assert.deepEqual(sum.sentences[0].params,{n:4,bad:2,clean:2});
+assert.deepEqual(sum.sentences[0].params,{n:4,bad:2,review:0,clean:2});
 assert.deepEqual(sum.sentences[0].extra,[{key:'sv.sum.reviews_none',params:{n:2}}]);
 assert.deepEqual(sum.sentences[1].params.list,[['temp',2],['flow',1]]);
 const cleanSum=V.svSummary(timeline.filter(a=>a.summary.state!=='inconsistent'));
 assert.deepEqual(cleanSum.sentences.map(s=>s.key),['sv.sum.count','sv.sum.sensors_none','sv.sum.latest.consistent']);
-assert.deepEqual([cleanSum.sentences[0].params,cleanSum.sentences[0].extra],[{n:2,bad:0,clean:2},[]]);
+assert.deepEqual([cleanSum.sentences[0].params,cleanSum.sentences[0].extra],[{n:2,bad:0,review:0,clean:2},[]]);
 // Only the three sensors changed most often are named.
 const many=['a','b','c','d','e'].map((c,i)=>analysis('m'+i,'2026-12-0'+(i+1)+'T08:00:00Z',[col(c,1,'changed'),col('z',2,'changed')]));
 assert.equal(V.svSummary(many).sentences[1].params.list.length,3);
@@ -119,3 +119,35 @@ for(const key of ['sv.sum.reviews','sv.sum.reviews_none','rv.title','rv.x','rv.y
 for(const key of ['sv.sum.count','sv.sum.sensors','sv.sum.sensors_none','sv.sum.none','sv.sum.latest.inconsistent',
  'sv.sum.latest.consistent','sv.sum.latest.consistent_partial',...V.SV_PERIODS.map(p=>'sv.period.'+p)])assert.ok(STRINGS[key],key);
 console.log('history and saved-analysis core verified.');
+
+// Final round: the history titles use the analysis page's words. Only changes never read as problems; problems and
+// changes are counted apart; a file with no column in common with the reference gets the single mismatch message.
+{
+ const {t}=require('./strings.js');
+ const with_=(id,at,summary)=>({id,saved_at:at,file:id+'.csv',references:['r.csv'],summary:{state:'inconsistent',records:10,columns:[],...summary}});
+ assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:0}),{key:'sv.state.changes',params:{n:2}});
+ assert.deepEqual(V.svStateText({state:'inconsistent',findings:5,problems:2}),{key:'sv.state.both',params:{p:2,c:3}});
+ assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:2}),{key:'sv.state.inconsistent',params:{n:2}});
+ assert.deepEqual(V.svStateText({state:'inconsistent',findings:2}),{key:'sv.state.inconsistent',params:{n:2}});  // saved before
+ assert.deepEqual(V.svStateText({state:'inconsistent',findings:6,problems:6,mismatch:true}),{key:'sa.mismatch.title',params:{}});
+ global.language='tr';
+ assert.equal(t('sv.state.changes',{n:2}),'İncelenmesi gereken 2 değişim var');
+ assert.equal(t('sv.state.both',{p:2,c:3}),'2 sorun · 3 incelenecek değişim');
+ global.language='en';
+ const runs=[with_('a','2026-12-01T08:00:00Z',{findings:2,problems:0}),with_('b','2026-12-02T08:00:00Z',{findings:3,problems:1}),
+  with_('c','2026-12-03T08:00:00Z',{findings:1,problems:1})];
+ const s=V.svSummary(runs);
+ assert.deepEqual([s.sentences[0].key,s.sentences[0].params,s.bad,s.review],['sv.sum.count.review',{n:3,bad:2,review:1,clean:0},2,1]);
+ assert.equal(V.svOnlyChanges(runs[0]),true);assert.equal(V.svOnlyChanges(runs[1]),false);
+ assert.deepEqual([s.sentences[2].key,s.sentences[2].params.n],['sv.sum.latest.inconsistent',1]);
+ const latest=(summary)=>V.svSummary([with_('z','2026-12-04T08:00:00Z',summary)]).sentences[2];
+ assert.deepEqual([latest({findings:2,problems:0}).key,latest({findings:2,problems:0}).params.n],['sv.sum.latest.changes',2]);
+ const mixed=latest({findings:5,problems:2});assert.deepEqual([mixed.key,mixed.params.p,mixed.params.c],['sv.sum.latest.both',2,3]);
+ assert.equal(latest({findings:6,problems:6,mismatch:true}).key,'sv.sum.latest.mismatch');
+ for(const key of ['sv.sum.latest.both','sv.sum.latest.mismatch','sv.sum.latest.changes','sv.sum.count.review'])assert.ok(STRINGS[key],key);
+ global.language='tr';
+ assert.equal(t('sv.sum.latest.both',{file:'f',at:'x',p:2,c:3}),'Son: f, x — 2 sorun · 3 incelenecek değişim');
+ assert.ok(!/sorun/.test(t('sv.sum.latest.changes',{file:'f',at:'x',n:2})));
+ global.language='en';
+ console.log('history titles in the analysis page\'s words verified.');
+}

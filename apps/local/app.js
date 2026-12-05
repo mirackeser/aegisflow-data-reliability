@@ -1,6 +1,6 @@
 'use strict';
 // Core: state, routing, shell, overview, execution flow, reports and references.
-let passages=null,retrieval=null,platform=null,capabilities=null,capabilitiesLoading=false,roleFilter='all',evaluation=null,driftKey=null,token='',polling=null,state=null,viewId=null,connected=false,route='/overview';
+let passages=null,retrieval=null,platform=null,capabilities=null,capabilitiesLoading=false,roleFilter='all',evaluation=null,driftKey=null,token='',polling=null,state=null,viewId=null,connected=false,route='/analyze';
 const $=id=>document.getElementById(id);
 function h(tag,attrs={},...kids){
  const n=document.createElement(tag);
@@ -16,6 +16,10 @@ const A=value=>formatAmount(value,language),P=ratio=>percent(ratio,language),N=n
 const when=iso=>iso?new Date(iso).toLocaleString(locale(),{dateStyle:'medium',timeStyle:'short'}):'—';
 const PAGES={
  '/analyze':'analyze','/office':'office','/saved':'saved','/overview':'overview','/investigations':'investigations','/sources':'sources','/activity':'activity','/history':'history','/knowledge':'knowledge','/quality':'quality','/agents':'agents','/flow':'flow','/incident':'incident','/report':'report'};
+// Earlier pages that are no longer in the menu (the order-CSV workspace, the simulated-plant command centre, the
+// capability map). Their code stays; opening their address shows the analysis page instead. /flow, /incident and
+// /report stay reachable because other pages link to them.
+const RETIRED=new Set(['/overview','/investigations','/sources','/activity','/history','/knowledge','/agents']);
 const WAITING_PLAN=[['contract_check','A09',[]],['profiling','A10',['contract_check']],['reconciliation','A19',['contract_check']],['impact','A13',['contract_check']],
  ['evidence','A26',['contract_check','profiling']],['verification','A27',['evidence']],['human_review','A33',['verification']],['root_cause','A23',['verification']],['remediation','A29',['human_review']]]
  .map(([id,role,depends_on])=>({id,role,depends_on,status:'waiting',reason:null,capability:id}));
@@ -41,14 +45,15 @@ async function request(path,method='GET',body,headers={}){
  const response=await fetch(path,options);
  if(!response.ok){
   let detail='',payload=null;try{payload=await response.json();detail=payload?.message||'';}catch{}
-  const error=new Error(response.status===409?t('err.busy'):response.status===413?t('err.size'):response.status===422?t('err.rejected',{reason:detail}):t('err.unavailable'));
+  const error=new Error(response.status===409?t('err.busy'):response.status===413?t('err.size'):response.status===422?t('err.rejected',{reason:rejectReason(detail)}):t('err.unavailable'));
   error.status=response.status;error.body=payload;throw error;
  }
  return response.json();
 }
 function navigate(path,push=true){
  if(path==='/evidence'){path='/quality';if(!push)history.replaceState({},'','/quality');}  // the earlier "Check accuracy" address
- route=PAGES[path]?path:'/analyze';
+ route=PAGES[path]&&!RETIRED.has(path)?path:'/analyze';
+ if(!push&&location.pathname!==route)history.replaceState({},'',route+location.hash);  // keeps a one-click #access= start
  document.querySelector('.nav-more')?.removeAttribute('open');
  if(push)setNotice('');
  if(push&&location.pathname!==route)history.pushState({},'',route);
@@ -88,7 +93,7 @@ function briefTexts(screen,run){
  if(screen==='report'){const b=reportBrief();return {happened:b.happened,next:{text:b.next,href:null}};}
  if(screen==='office')return {happened:'',next:{text:'',href:null}};
  if(screen==='saved')return {happened:t('sv.brief'),next:{text:t('sv.brief.next'),href:null}};
- if(screen==='analyze'){const b=saBrief({connected,model:saResult?.model||null});return {happened:t(b.happened.key,b.happened.params),next:{text:t(b.next.key),href:null}};}
+ if(screen==='analyze'){const b=saBrief({connected,model:saResult?.model||null,mismatch:!!saResult&&saNoCommon(saResult)});return {happened:t(b.happened.key,b.happened.params),next:{text:t(b.next.key),href:null}};}
  const next=screen==='quality'?{text:t('next.quality'),href:null}:screen==='agents'?{text:t('next.agents'),href:null}:nextStep(run);
  return {happened:screen==='quality'?quaHappened():screen==='agents'?agentsHappened(run):happened(run),next};
 }

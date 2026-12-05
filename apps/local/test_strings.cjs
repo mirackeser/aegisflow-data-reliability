@@ -104,3 +104,30 @@ console.log(`${checked} UI strings verified: both languages present, placeholder
  }
  console.log('singular forms verified.');
 }
+
+// Final round: the engine's rejection messages (rows, columns, size, empty file) read in the page's language. The
+// messages below are the engine's own (tabular.py, profiling.py); test_rejections.py checks that every message the
+// engine raises there is one of these patterns.
+{
+ const {t,rejectReason}=require('./strings.js');
+ const cases=[['The table exceeds 20000 data records','the file has more than 20,000 data records.','dosyada 20.000 veri kaydından fazlası var.'],
+  ['CSV exceeds 20000 data records','the file has more than 20,000 data records.','dosyada 20.000 veri kaydından fazlası var.'],
+  ['The table exceeds 40 columns','the file has more than 40 columns.','dosyada 40 sütundan fazlası var.'],
+  ['Header needs 1 to 40 unique, non-empty column names','the header needs 1 to 40 unique, non-empty column names.','başlık satırında 1 ile 40 arasında, boş olmayan ve birbirinden farklı sütun adı olmalı.'],
+  ['The file exceeds the 5000000-byte limit','the file is larger than 5 MB.','dosya 5 MB sınırından büyük.'],
+  ['CSV exceeds the 1000000-byte input budget','the file is larger than 1 MB.','dosya 1 MB sınırından büyük.'],
+  ['The converted table exceeds the 1000000-byte limit','converted to CSV, the file is larger than 1 MB.','CSV\'ye çevrildiğinde dosya 1 MB sınırından büyük.'],
+  ['The file is empty','the file is empty.','dosya boş.'],['CSV is empty','the file is empty.','dosya boş.'],
+  ['The table needs a header row and at least one data row','the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.'],
+  ['CSV has no data records','the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.']];
+ for(const [detail,en,tr] of cases){
+  global.language='en';assert.equal(rejectReason(detail),en,detail);
+  global.language='tr';assert.equal(rejectReason(detail),tr,detail);
+ }
+ global.language='tr';
+ assert.equal(t('err.rejected',{reason:rejectReason('The table exceeds 40 columns')}),'Dosya reddedildi: dosyada 40 sütundan fazlası var.');
+ assert.equal(rejectReason('Something else'),'Something else');   // an unknown message is shown as it is, never hidden
+ assert.equal(rejectReason(''),'');
+ global.language='en';
+ console.log('rejection messages in both languages verified.');
+}
