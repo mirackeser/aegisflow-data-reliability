@@ -16,7 +16,7 @@ K was fixed before the held-out split was scored, from a design target of about 
 
 | K | large spikes found | small spikes found | extra flagged records on large / small / clean tables |
 |---|---|---|---|
-| 3.5 | 93/93 | 60/93 | 1 / 1 / 1 |
+| 3.5 | 93/93 | 61/93 | 1 / 1 / 1 |
 | 4.0 | 93/93 | 44/93 | 0 / 0 / 0 |
 | 4.5 | 93/93 | 29/93 | 0 / 0 / 0 |
 | 5.0 | 93/93 | 21/93 | 0 / 0 / 0 |
@@ -27,7 +27,7 @@ K was fixed before the held-out split was scored, from a design target of about 
 | Fault kind | Record recall | Cases detected | Cases with an unexpected finding |
 |---|---|---|---|
 | spike_large | 93/93 = 100.0% [96.0–100.0] | 31/31 = 100.0% [89.0–100.0] | 0/31 = 0.0% [0.0–11.0] |
-| spike_small | 29/93 = 31.2% [22.7–41.2] | 21/31 = 67.7% [50.1–81.4] | 1/31 = 3.2% [0.6–16.2] |
+| spike_small | 29/93 = 31.2% [22.7–41.2] | 21/31 = 67.7% [50.1–81.4] | 0/31 = 0.0% [0.0–11.0] |
 | level_shift_large | 31/31 = 100.0% [89.0–100.0] | 31/31 = 100.0% [89.0–100.0] | 0/31 = 0.0% [0.0–11.0] |
 | level_shift_small | 1/31 = 3.2% [0.6–16.2] | 1/31 = 3.2% [0.6–16.2] | 1/31 = 3.2% [0.6–16.2] |
 | flatline | 372/372 = 100.0% [99.0–100.0] | 31/31 = 100.0% [89.0–100.0] | 0/31 = 0.0% [0.0–11.0] |
@@ -44,7 +44,7 @@ Clean-series false alarms in this split: 0/27900 = 0% [0–0.01].
 |---|---|
 | empty_rate | 620/620 = 100.0% [99.4–100.0] |
 | flatline | 372/372 = 100.0% [99.0–100.0] |
-| level_shift | 32/33 = 97.0% [84.7–99.5] |
+| level_shift | 32/32 = 100.0% [89.3–100.0] |
 | outlier | 122/123 = 99.2% [95.5–99.9] |
 | timestamp_duplicate | 93/93 = 100.0% [96.0–100.0] |
 | timestamp_gap | 31/31 = 100.0% [89.0–100.0] |
@@ -113,5 +113,6 @@ Clean-series false alarms in this split: 1/15300 = 0.0065% [0–0.04].
 
 - Small spikes (4 to 6 noise units) and small level shifts (3 to 5 noise units) are only partly found by design; the first and last value of a series are never flagged as outliers.
 - A level shift is a persistent step (for example a recalibrated or replaced sensor). Before the `level_shift` check existed, 43 of 60 series with a large step were misread as an isolated jump, often on the wrong record; that is why these kinds were added. Held-out had already been scored for the other kinds when they were added, so the level-shift rows are the first and only look at held-out for those two kinds, and no threshold was changed for them (the step check reuses K and a partner ratio fixed in advance).
+- On 2026-12-05 the step check gained a persistence condition: the medians of the 5 values before and after the jump must differ by at least 0.5 of the jump, in its direction. It was added for a reported false level shift (a swing of about 7 noise units that came back to the same level), with the window and the ratio set from that case and not tuned on any split. Held-out had been looked at before, so the held-out rows are no longer a first look for this rule. The change removed one false level shift from the development split and changed no validation or held-out number.
 - `null_burst` is scored per column, not per record, because the finding lists at most 20 records.
 - Every fault was injected by the same authors who wrote the checks, into one family of generated series (trend, one seasonal wave, Gaussian noise). High scores here mean the checks do what they were written to do on that family. They are not evidence about real sensors, heavier-tailed noise, other fault kinds, or any language model.

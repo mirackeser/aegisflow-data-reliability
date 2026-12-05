@@ -1060,3 +1060,40 @@ The user approved raising the upload limits after the cost measured in increment
   a real file under the upload limit that grows past 5 MB when converted. The engine's noise-only test built its files
   from the row limit; it keeps its 20,000-row sample and its bound of 6 flagged values. At 100,000 rows the same three
   noise files gave 9 flagged values in 600,000 (0.0015 %).
+
+## Increment 93 — closing round (2026-12-05)
+
+The last code round. Every item was first reproduced; nothing was added as a new feature, agent or page.
+
+- **False level shift (A1).** A level shift must now also move the level: the median of the 5 records after the jump
+  differs from the median of the 5 before it by at least half the jump, in the jump's direction (`STEP_WINDOW`,
+  `STEP_KEEP` in `profiling.py`). The reported case, a swing that came back to the same level, no longer shows one.
+  Re-measured with the rule (details in [thesis-summary.md](../evaluation/thesis-summary.md), section 5):
+  - profiling, development split: false level shifts on small-spike series 1 / 31 → 0 / 31;
+  - simulated plant: false alarms in 20 fault-free hours 5 / 6 / 1 → 1 / 3 / 0 (development / validation / held-out);
+    noise on `temp_c` opened an incident less often, 18 / 17 / 15 → 16 / 16 / 14 of 20. The plant cases and report
+    were regenerated;
+  - real data (UCI Air Quality): planted faults found at normal 104 (93) → 106 (93) of 120; sensitive 107 (95), loose
+    109 (96); unmodified pairs still all have findings, problems median 3 (largest 16 → 15).
+  - Held-out had been looked at before; its rows are not a first look for this rule.
+- **PDF (A2, B5).** In print, the analysis and history pages have no dark fills, so text is readable with background
+  graphics on or off; chart legend keys keep their colour. The decision buttons, the note box and the agent list are
+  left out; the saved decision stays. The browser's own print command gets the same version.
+- **No check time (B4).** Freshness shows as "optional, not done" in the coverage box, the tile and the technical
+  table, and a clean result reads "No inconsistency found". Any other check that cannot run is unchanged.
+- **Chance warnings in long healthy files (B3).** `tools/pure_noise_trial.py` profiles 40 seeded pure-noise files (a
+  time column and one value column) per length. Files with a finding at normal: 0, 6, 21 and 22 of 40 at 1,000,
+  20,000, 90,000 and 100,000 rows; all are spikes. Before the persistence rule: 0, 7, 25 and 25. The threshold was not
+  changed. The numbers are in the limits sections of the README, the thesis summary and the demo.
+- **Quality page (B6, B7).** It opens with the real-data result, read from the committed report: 106 of 120 planted
+  faults found (93 under "Problems"), 0 of 26 unmodified pairs clean, precision unknown. The simulated and synthetic
+  sections and the retrieval measurements are folded. The order-file checks are labelled "not sensor analysis" and
+  left out of the section links.
+- **Model limits in the documents (C8–C10).** The core is rule-based and the model only suggests; small and slow
+  shifts may appear only as changes; on real data precision is unknown and the reference decides the result. All three
+  are in the README, the thesis summary and the demo; the last two also in the real-data report.
+- **Demo re-checked on screen (D11).** docs/demo.md was run again from an empty state folder with the local model on
+  and off. Everything matched except the coverage line, now "13 kontrolün hepsi çalıştı." and "Güncellik kontrolü:
+  isteğe bağlı, yapılmadı"; the section was updated to what the screen showed, with the PDF content added.
+- **Tests.** New or updated tests for the persistence rule (including a mutant), the print rules and print event, the
+  optional freshness state, the pure-noise tool, the real-data card and the quality page's real-data panel and links.

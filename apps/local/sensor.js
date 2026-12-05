@@ -184,6 +184,8 @@ function saUsualText(u){
  const size=u.refPeak===null||u.peak===null?'':t('sa.usual.size',{peak:saNum(u.peak),ref:saNum(u.refPeak)});
  return t('sa.usual.item',{name,ref:N(u.refCount),refRecords:N(u.refRecords),n:N(u.count),records:N(u.records)})+size;
 }
+// The check time is optional: without it the freshness check is not done, and that alone does not make a result partial.
+function saOptional(n){return n.check==='freshness'&&n.reason==='no_as_of';}
 function saModel(comparison,record,profile=null,limitHits=[],refRates=null){
  const baseline=record.observations.filter(o=>o.source==='baseline');
  const findings=record.observations.map(o=>{
@@ -197,10 +199,11 @@ function saModel(comparison,record,profile=null,limitHits=[],refRates=null){
  const usual=(profile?.findings||[]).filter(f=>saUsual(f,profile.records,refRates)).map(f=>{const key=f.check+'|'+f.column;
   return {check:f.check,column:f.column,count:f.count,records:profile.records,refCount:refRates['count|'+key]??null,refRecords:refRates['records|'+key]??null,
    peak:f.detail?.peak??null,refPeak:refRates._peaks?refRates['peak|'+key]??0:null};});
- const state=count?'inconsistent':comparison.not_evaluated.length?'consistent_partial':'consistent';
+ const skipped=comparison.not_evaluated.filter(n=>!saOptional(n)),optional=comparison.not_evaluated.filter(saOptional);
+ const state=count?'inconsistent':skipped.length?'consistent_partial':'consistent';
  const changes=[...findings,...inFile].filter(saIsChange).length;
  return {state,count,problems:count-changes,changes,differences:findings.length,records:comparison.records,asOf:comparison.as_of,sha:comparison.source_sha256,
-  baselineDigest:comparison.baseline_digest,findings,inFile,limitHits,usual,refRates,skipped:comparison.not_evaluated};
+  baselineDigest:comparison.baseline_digest,findings,inFile,limitHits,usual,refRates,skipped,optional};
 }
 // The advisory comment from an agent run's detail (GET /api/agents/runs/<id>). With ``expect`` ({sha, baselineDigest,
 // asOf} of the shown analysis) a run on other inputs, e.g. after another analysis replaced the reference, is 'changed'.
@@ -339,9 +342,9 @@ function saHealth(comparison,refHeader,curHeader){
   return {name,schema,empty:cell(found('empty_rate_change',name)?'changed':'ok'),
    distribution:found('distribution_shift',name)?cell('changed'):skip?cell('skipped',skip.reason):name in psi?cell('ok'):cell('na')};
  });
- const fileCell=check=>{const skip=skipped(check);return found(check)?cell('changed'):skip?cell('skipped',skip.reason):cell('ok');};
+ const fileCell=check=>{const skip=skipped(check);return found(check)?cell('changed'):skip?cell(saOptional(skip)?'optional':'skipped',skip.reason):cell('ok');};
  const file={volume:fileCell('volume_change'),sampling:fileCell('sampling_interval_change'),freshness:fileCell('freshness')};
- const counts={ok:0,changed:0,skipped:0};
+ const counts={ok:0,changed:0,skipped:0,optional:0};
  for(const c of columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(file)))if(c.state in counts)counts[c.state]++;
  return {columns,file,counts};
 }
@@ -350,7 +353,8 @@ function saHealth(comparison,refHeader,curHeader){
 const SA_TOP=3;
 function saCoverage(model,health){
  const c=health.counts;
- return {records:model.records,ran:c.ok+c.changed,skipped:model.skipped.map(n=>({check:n.check,column:n.column||null,reason:n.reason}))};
+ return {records:model.records,ran:c.ok+c.changed,skipped:model.skipped.map(n=>({check:n.check,column:n.column||null,reason:n.reason})),
+  optional:(model.optional||[]).map(n=>({check:n.check,column:n.column||null,reason:n.reason}))};
 }
 // The history summary: per current column its mean (numeric cells only) and whether any check marked it changed.
 function saSummary(model,health,curTable,curHeader){
@@ -416,7 +420,10 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={saNoCommon,saCodes,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+// The browser's own print command (Ctrl/Cmd+P) gets the same paper version as the PDF button: the saved decision
+// instead of the decision form. The PDF button has already set it up, so the event then changes nothing.
+function saPrintOnEvent(screen,hasResult,printing){return screen==='analyze'&&!!hasResult&&!printing;}
+if(typeof module!=='undefined')module.exports={saOptional,saPrintOnEvent,saNoCommon,saCodes,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1104,7 +1111,7 @@ function saVerdict(r){
     saSavedNote(r))),
   h('dl',{class:'sa-tiles'},
    (ft=>saTile(t(ft.label),N(ft.value),ft.tone,t(ft.note.key,Object.fromEntries(Object.entries(ft.note.params).map(([k,v])=>[k,N(v)])))))(saFindingsTile(m)),
-   saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):t('sa.tile.checks.all')),
+   saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):c.optional?t('sa.tile.checks.optional'):t('sa.tile.checks.all')),
    saTile(t('sa.tile.records'),`${saRange(vol.baseline_min,vol.baseline_max)} → ${N(m.records)}`,'',t('sa.tile.records.x')),
    saTile(t('sa.tile.columns'),`${N(r.refHeader.length)} → ${N(r.curHeader.length)}`,'',t('sa.tile.columns.x'))),
   saCoverageBox(r),
@@ -1120,7 +1127,8 @@ function saCoverageBox(r){
   h('p',{},saIcon('check'),h('span',{text:t('sa.cov.records',{n:N(cov.records)})})),
   h('p',{},saIcon(cov.skipped.length?'skip':'check'),h('span',{text:t(cov.skipped.length?'sa.cov.some':'sa.cov.all',{ran:N(cov.ran),n:N(cov.skipped.length)})})),
   cov.skipped.length?h('ul',{class:'sa-cov-skipped'},cov.skipped.map(n=>h('li',{},
-   h('strong',{text:t('bl.check.'+n.check)+(n.column?' · '+snName(n.column):'')}),h('span',{text:' — '+blReason(n)})))):null);
+   h('strong',{text:t('bl.check.'+n.check)+(n.column?' · '+snName(n.column):'')}),h('span',{text:' — '+blReason(n)})))):null,
+  cov.optional.length?h('p',{},saIcon('skip'),h('span',{text:t('sa.cov.optional')})):null);
 }
 // What the file reader converted, in one sentence per file.
 function saNoteText(n){
@@ -1129,12 +1137,12 @@ function saNoteText(n){
  return n.name+': '+parts.join('; ');
 }
 // ---------- health matrix ----------
-const SA_CELL_ICON={ok:'ok',changed:'warn',skipped:'skip'};
+const SA_CELL_ICON={ok:'ok',changed:'warn',skipped:'skip',optional:'skip'};
 function saCellBody(c,check){
  if(c.state==='na')return [h('span',{class:'sa-na','aria-hidden':'true',text:'—'}),h('span',{class:'sr-only',text:t('sa.cell.na')})];
  const label=c.state==='changed'&&c.reason?t('sa.cell.'+c.reason):t('sa.cell.'+c.state);
  return [saIcon(SA_CELL_ICON[c.state]),h('span',{class:'sa-cell-t',text:label}),
-  c.state==='skipped'?h('small',{class:'sa-cell-why',text:blReason({check,reason:c.reason})}):null];
+  c.state==='skipped'?h('small',{class:'sa-cell-why',text:blReason({check,reason:c.reason})}):c.state==='optional'?h('small',{class:'sa-cell-why',text:t('sa.optional.why')}):null];
 }
 function saMatrix(r){
  const hm=r.health,cell=(c,check)=>h('td',{class:'sa-cell '+c.state},saCellBody(c,check));
@@ -1394,7 +1402,7 @@ function saPrintHead(r){
   r?h('p',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}):null);
 }
 // A file dropped outside a zone would make the browser open it; on this page the drop is ignored instead.
-let saDropGuard=false;
+let saDropGuard=false,saPrintEvent=false;
 function renderSensor(){
  const root=$('screen-analyze'),r=saResult;
  snLoad();
@@ -1403,6 +1411,9 @@ function renderSensor(){
   for(const type of ['dragover','drop'])addEventListener(type,e=>{if(document.body.dataset.screen==='analyze'&&!e.defaultPrevented)e.preventDefault();});
   // Crossing the narrow breakpoint redraws the charts at the other size.
   matchMedia('(min-width:700px)').addEventListener('change',()=>{if(document.body.dataset.screen==='analyze'&&saResult)render();});
+  addEventListener('beforeprint',()=>{if(!saPrintOnEvent(document.body.dataset.screen,saResult,saPrinting))return;
+   saPrintEvent=true;saPrinted=new Date().toISOString();saPrinting=true;render();});
+  addEventListener('afterprint',()=>{if(!saPrintEvent)return;saPrintEvent=false;saPrinting=false;render();});
  }
  $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},saIcon('print'),h('span',{text:t('sa.print')}))]:[]));
  if(!connected){root.replaceChildren(saHero(),saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}

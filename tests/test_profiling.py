@@ -178,6 +178,20 @@ class ChecksTests(unittest.TestCase):
         self.assertEqual(self.shifted(1, 3)[("level_shift", "v")]["records"], [2])
         self.assertEqual(self.shifted(99, 3)[("level_shift", "v")]["records"], [100])
 
+    def test_a_swing_that_returns_to_the_same_level_is_not_a_level_shift(self):
+        # The reported case: a steady series around 68 (sd 0.9) with 67.33, 64.67, 71.33, 69.51 in a row. The jump of
+        # 6.66 has no opposite partner, but the level before and after it is the same (68.00 and 68.05).
+        rng = Random(7)
+        values = [round(rng.gauss(68, 0.9), 2) for _ in range(1000)]
+        values[500:504] = [67.33, 64.67, 71.33, 69.51]
+        rows = [["2026-01-01T%02d:%02d:00" % (i // 60, i % 60), "%.2f" % v] for i, v in enumerate(values)]
+        self.assertNotIn(("level_shift", "v"), checks(pr.profile_csv(csv(["ts", "v"], rows))))
+        # The same jump that stays: everything from record 503 on is 6.66 higher.
+        moved = [[ts, "%.2f" % (float(v) + (6.66 if i >= 502 else 0))] for i, (ts, v) in enumerate(rows)]
+        moved[502][1] = "%.2f" % (64.67 + 6.66 + 0.0)
+        found = checks(pr.profile_csv(csv(["ts", "v"], moved)))
+        self.assertIn(503, found[("level_shift", "v")]["records"])
+
     def test_spike_is_not_a_level_shift(self):
         rows = series(100)
         rows[50][1] = "%.3f" % (float(rows[50][1]) + 3)

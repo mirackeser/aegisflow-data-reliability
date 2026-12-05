@@ -63,15 +63,20 @@ Measured numbers only; the details and how to re-run them are in
 | Measurement | Result |
 | --- | --- |
 | 30 generated healthy file pairs, normal sensitivity | 0 / 30 with any finding |
-| 120 faults planted into real data (UCI Air Quality, 6 kinds × 20), normal | 104 found; 93 of them under "Problems" |
+| 120 faults planted into real data (UCI Air Quality, 6 kinds × 20), normal | 106 found; 93 of them under "Problems" |
 | 26 unmodified real two-week pairs, normal | none clean; per pair a median of 3 problems and 10 changes to review |
 
 ## Limits
 
+- **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
+  suggestion that the Judge checks; with the model off the findings are the same.
 - **Precision on real data is unknown.** Real data has no fault labels, so detection was measured only on planted
   faults, and the share of warnings that are real faults cannot be computed.
 - **One real dataset.** One device, one city, one year.
-- **Small shifts may stay "changes to review".** 9 of the 13 calibration offsets found on real data are there.
+- **Small and slow shifts may appear only as "changes to review".** 9 of the 13 calibration offsets found on real
+  data are there, and a slow +3 °C drift over 1,000 rows gave only a change.
+- **Long healthy files get more chance warnings.** In 40 files of pure noise, 0 had a spike at 1,000 rows and 22 at
+  100,000 rows. The threshold was not changed.
 - **The reference decides the result.** It must come from comparable conditions; a reference with the same fault
   hides it.
 - **No root cause, no production use.** Explanations are candidates supported by fixed probes, not proven causes. The

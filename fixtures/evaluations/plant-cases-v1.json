@@ -2406,8 +2406,8 @@
     "noise_increase/temp_c": [
      {
       "detected": true,
-      "delay_s": 9,
-      "onset_error_s": -4,
+      "delay_s": 744,
+      "onset_error_s": 519,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
@@ -2417,7 +2417,7 @@
      },
      {
       "detected": true,
-      "delay_s": 30,
+      "delay_s": 165,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [],
@@ -2494,7 +2494,7 @@
      },
      {
       "detected": true,
-      "delay_s": 16,
+      "delay_s": 31,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -2505,7 +2505,7 @@
      },
      {
       "detected": true,
-      "delay_s": 27,
+      "delay_s": 282,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -2515,15 +2515,15 @@
       "step1_supported": []
      },
      {
-      "detected": true,
-      "delay_s": 32,
-      "onset_error_s": 1,
-      "evidence": "ready",
-      "supported": [],
+      "detected": false,
+      "delay_s": null,
+      "onset_error_s": null,
+      "evidence": null,
+      "supported": null,
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": null
      },
      {
       "detected": true,
@@ -2549,7 +2549,7 @@
      },
      {
       "detected": true,
-      "delay_s": 91,
+      "delay_s": 226,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -2571,7 +2571,7 @@
      },
      {
       "detected": true,
-      "delay_s": 11,
+      "delay_s": 41,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -2592,19 +2592,19 @@
       "step1_supported": []
      },
      {
-      "detected": true,
-      "delay_s": 52,
-      "onset_error_s": 1,
-      "evidence": "ready",
-      "supported": [],
+      "detected": false,
+      "delay_s": null,
+      "onset_error_s": null,
+      "evidence": null,
+      "supported": null,
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": null
      },
      {
       "detected": true,
-      "delay_s": 28,
+      "delay_s": 283,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -2615,7 +2615,7 @@
      },
      {
       "detected": true,
-      "delay_s": 87,
+      "delay_s": 252,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -2658,7 +2658,7 @@
      },
      {
       "detected": true,
-      "delay_s": 29,
+      "delay_s": 44,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -2671,7 +2671,7 @@
      },
      {
       "detected": true,
-      "delay_s": 22,
+      "delay_s": 37,
       "onset_error_s": -1,
       "evidence": "ready",
       "supported": [
@@ -2727,7 +2727,7 @@
      },
      {
       "detected": true,
-      "delay_s": 56,
+      "delay_s": 71,
       "onset_error_s": 2,
       "evidence": "ready",
       "supported": [
@@ -2735,8 +2735,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -2796,7 +2798,7 @@
      },
      {
       "detected": true,
-      "delay_s": 38,
+      "delay_s": 68,
       "onset_error_s": 3,
       "evidence": "ready",
       "supported": [
@@ -2824,7 +2826,7 @@
      },
      {
       "detected": true,
-      "delay_s": 24,
+      "delay_s": 39,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [
@@ -2908,7 +2910,7 @@
     "noise_increase/flow_lpm": [
      {
       "detected": true,
-      "delay_s": 7,
+      "delay_s": 82,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [
@@ -2916,8 +2918,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -2951,7 +2955,7 @@
      },
      {
       "detected": true,
-      "delay_s": 5,
+      "delay_s": 95,
       "onset_error_s": -1,
       "evidence": "ready",
       "supported": [
@@ -2959,12 +2963,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 10,
+      "delay_s": 100,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -2972,8 +2978,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -3005,7 +3013,7 @@
      },
      {
       "detected": true,
-      "delay_s": 43,
+      "delay_s": 118,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -3013,8 +3021,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -3031,7 +3041,7 @@
      },
      {
       "detected": true,
-      "delay_s": 35,
+      "delay_s": 125,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -3039,8 +3049,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -3113,7 +3125,7 @@
      },
      {
       "detected": true,
-      "delay_s": 12,
+      "delay_s": 87,
       "onset_error_s": -1,
       "evidence": "ready",
       "supported": [
@@ -3121,12 +3133,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 9,
+      "delay_s": 69,
       "onset_error_s": -5,
       "evidence": "ready",
       "supported": [
@@ -3972,18 +3986,18 @@
     0,
     0,
     0,
-    2,
-    0,
-    0,
-    0,
-    1,
-    0,
-    1,
     0,
     0,
     0,
     0,
     1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
     0
    ]
   },
@@ -4196,15 +4210,17 @@
       ]
      },
      {
-      "detected": false,
-      "delay_s": null,
-      "onset_error_s": null,
-      "evidence": null,
-      "supported": null,
-      "sole_supported": false,
+      "detected": true,
+      "delay_s": 12,
+      "onset_error_s": 0,
+      "evidence": "ready",
+      "supported": [
+       "calibration_offset"
+      ],
+      "sole_supported": true,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": null
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -5348,7 +5364,7 @@
     "unit_change/flow_lpm": [
      {
       "detected": true,
-      "delay_s": 10,
+      "delay_s": 25,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6396,7 +6412,7 @@
     "noise_increase/temp_c": [
      {
       "detected": true,
-      "delay_s": 5,
+      "delay_s": 20,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
@@ -6450,15 +6466,15 @@
       "step1_supported": null
      },
      {
-      "detected": true,
-      "delay_s": 9,
-      "onset_error_s": 1,
-      "evidence": "ready",
-      "supported": [],
+      "detected": false,
+      "delay_s": null,
+      "onset_error_s": null,
+      "evidence": null,
+      "supported": null,
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": null
      },
      {
       "detected": true,
@@ -6550,8 +6566,8 @@
      },
      {
       "detected": true,
-      "delay_s": 28,
-      "onset_error_s": 0,
+      "delay_s": 778,
+      "onset_error_s": 404,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
@@ -6561,7 +6577,7 @@
      },
      {
       "detected": true,
-      "delay_s": 3,
+      "delay_s": 33,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [],
@@ -6583,8 +6599,8 @@
      },
      {
       "detected": true,
-      "delay_s": 40,
-      "onset_error_s": 0,
+      "delay_s": 805,
+      "onset_error_s": 670,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
@@ -6605,8 +6621,8 @@
      },
      {
       "detected": true,
-      "delay_s": 100,
-      "onset_error_s": 1,
+      "delay_s": 460,
+      "onset_error_s": 617,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
@@ -6618,7 +6634,7 @@
     "noise_increase/pressure_kpa": [
      {
       "detected": true,
-      "delay_s": 19,
+      "delay_s": 94,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6626,8 +6642,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -6644,7 +6662,7 @@
      },
      {
       "detected": true,
-      "delay_s": 53,
+      "delay_s": 113,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6652,8 +6670,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -6683,7 +6703,7 @@
      },
      {
       "detected": true,
-      "delay_s": 27,
+      "delay_s": 72,
       "onset_error_s": 3,
       "evidence": "ready",
       "supported": [
@@ -6691,12 +6711,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 34,
+      "delay_s": 79,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [
@@ -6704,12 +6726,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 36,
+      "delay_s": 111,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6717,12 +6741,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 43,
+      "delay_s": 103,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6730,8 +6756,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -6750,7 +6778,7 @@
      },
      {
       "detected": true,
-      "delay_s": 15,
+      "delay_s": 60,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [
@@ -6778,7 +6806,7 @@
      },
      {
       "detected": true,
-      "delay_s": 68,
+      "delay_s": 98,
       "onset_error_s": 2,
       "evidence": "ready",
       "supported": [
@@ -6786,8 +6814,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -6806,7 +6836,7 @@
      },
      {
       "detected": true,
-      "delay_s": 35,
+      "delay_s": 95,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6814,12 +6844,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 41,
+      "delay_s": 86,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6827,8 +6859,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -6905,7 +6939,7 @@
      },
      {
       "detected": true,
-      "delay_s": 58,
+      "delay_s": 118,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [
@@ -6913,12 +6947,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 37,
+      "delay_s": 112,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -6926,8 +6962,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -6946,7 +6984,7 @@
      },
      {
       "detected": true,
-      "delay_s": 58,
+      "delay_s": 103,
       "onset_error_s": -2,
       "evidence": "ready",
       "supported": [
@@ -6954,8 +6992,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -7015,16 +7055,18 @@
      },
      {
       "detected": true,
-      "delay_s": 51,
-      "onset_error_s": -1,
+      "delay_s": 111,
+      "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
        "noise_increase"
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -7054,7 +7096,7 @@
      },
      {
       "detected": true,
-      "delay_s": 65,
+      "delay_s": 95,
       "onset_error_s": -2,
       "evidence": "ready",
       "supported": [
@@ -7062,8 +7104,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -7082,7 +7126,7 @@
      },
      {
       "detected": true,
-      "delay_s": 58,
+      "delay_s": 73,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -7090,8 +7134,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -7121,7 +7167,7 @@
      },
      {
       "detected": true,
-      "delay_s": 76,
+      "delay_s": 91,
       "onset_error_s": -4,
       "evidence": "ready",
       "supported": [
@@ -7149,7 +7195,7 @@
      },
      {
       "detected": true,
-      "delay_s": 24,
+      "delay_s": 39,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -7951,20 +7997,20 @@
    "clean": [
     0,
     0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
     1,
-    0,
-    0,
-    0,
     0,
     0,
     2,
     0,
     0,
-    2,
     0,
     0,
-    0,
-    1,
     0,
     0,
     0,
@@ -10433,8 +10479,8 @@
      },
      {
       "detected": true,
-      "delay_s": 101,
-      "onset_error_s": 2,
+      "delay_s": 476,
+      "onset_error_s": 100,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
@@ -10466,7 +10512,7 @@
      },
      {
       "detected": true,
-      "delay_s": 36,
+      "delay_s": 336,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [],
@@ -10477,7 +10523,7 @@
      },
      {
       "detected": true,
-      "delay_s": 14,
+      "delay_s": 29,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [],
@@ -10532,7 +10578,7 @@
      },
      {
       "detected": true,
-      "delay_s": 9,
+      "delay_s": 24,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [],
@@ -10554,8 +10600,8 @@
      },
      {
       "detected": true,
-      "delay_s": 42,
-      "onset_error_s": 3,
+      "delay_s": 687,
+      "onset_error_s": 359,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
@@ -10575,15 +10621,15 @@
       "step1_supported": []
      },
      {
-      "detected": true,
-      "delay_s": 118,
-      "onset_error_s": 1,
-      "evidence": "ready",
-      "supported": [],
+      "detected": false,
+      "delay_s": null,
+      "onset_error_s": null,
+      "evidence": null,
+      "supported": null,
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": null
      },
      {
       "detected": false,
@@ -10600,7 +10646,7 @@
     "noise_increase/pressure_kpa": [
      {
       "detected": true,
-      "delay_s": 12,
+      "delay_s": 57,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -10628,14 +10674,16 @@
      },
      {
       "detected": true,
-      "delay_s": 50,
+      "delay_s": 110,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -10652,7 +10700,7 @@
      },
      {
       "detected": true,
-      "delay_s": 38,
+      "delay_s": 113,
       "onset_error_s": -1,
       "evidence": "ready",
       "supported": [
@@ -10660,8 +10708,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -10693,7 +10743,7 @@
      },
      {
       "detected": true,
-      "delay_s": 67,
+      "delay_s": 97,
       "onset_error_s": 1,
       "evidence": "ready",
       "supported": [
@@ -10701,12 +10751,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 15,
+      "delay_s": 90,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -10714,8 +10766,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -10773,7 +10827,7 @@
      },
      {
       "detected": true,
-      "delay_s": 15,
+      "delay_s": 120,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -10781,12 +10835,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 26,
+      "delay_s": 86,
       "onset_error_s": 2,
       "evidence": "ready",
       "supported": [
@@ -10794,19 +10850,23 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 27,
+      "delay_s": 87,
       "onset_error_s": -10,
       "evidence": "ready",
       "supported": [],
       "sole_supported": false,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -10825,7 +10885,7 @@
      },
      {
       "detected": true,
-      "delay_s": 66,
+      "delay_s": 96,
       "onset_error_s": 5,
       "evidence": "ready",
       "supported": [
@@ -10833,12 +10893,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 48,
+      "delay_s": 78,
       "onset_error_s": 3,
       "evidence": "ready",
       "supported": [
@@ -10846,8 +10908,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -10924,7 +10988,7 @@
      },
      {
       "detected": true,
-      "delay_s": 14,
+      "delay_s": 59,
       "onset_error_s": 2,
       "evidence": "ready",
       "supported": [
@@ -10952,7 +11016,7 @@
      },
      {
       "detected": true,
-      "delay_s": 41,
+      "delay_s": 86,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -10960,12 +11024,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 10,
+      "delay_s": 40,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -10991,7 +11057,7 @@
      },
      {
       "detected": true,
-      "delay_s": 29,
+      "delay_s": 89,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -10999,12 +11065,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 20,
+      "delay_s": 125,
       "onset_error_s": -2,
       "evidence": "ready",
       "supported": [
@@ -11012,12 +11080,14 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
-      "delay_s": 60,
+      "delay_s": 105,
       "onset_error_s": 5,
       "evidence": "ready",
       "supported": [
@@ -11025,8 +11095,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -11043,7 +11115,7 @@
      },
      {
       "detected": true,
-      "delay_s": 15,
+      "delay_s": 30,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -11056,7 +11128,7 @@
      },
      {
       "detected": true,
-      "delay_s": 15,
+      "delay_s": 45,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -11097,7 +11169,7 @@
      },
      {
       "detected": true,
-      "delay_s": 54,
+      "delay_s": 84,
       "onset_error_s": 0,
       "evidence": "ready",
       "supported": [
@@ -11105,8 +11177,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      },
      {
       "detected": true,
@@ -11125,7 +11199,7 @@
      },
      {
       "detected": true,
-      "delay_s": 41,
+      "delay_s": 101,
       "onset_error_s": 2,
       "evidence": "ready",
       "supported": [
@@ -11133,8 +11207,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "noise_increase"
+      ]
      }
     ],
     "sampling_slowdown": [
@@ -11942,7 +12018,7 @@
     0,
     0,
     0,
-    1,
+    0,
     0,
     0
    ]
