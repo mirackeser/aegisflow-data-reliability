@@ -27,7 +27,12 @@ const obsFlat={id:'obs-2',source:'profile',check:'flatline',column:'temp_c'};
 const hyp=(id,mechanism,status,explains=['obs-1'])=>({id,mechanism,column:'pressure_kpa',status,explains,competitors:[]});
 const supportedUnit=hyp('hyp-1','unit_change','supported'),openGenuine=hyp('hyp-2','genuine_change','open'),refutedNoise=hyp('hyp-3','noise_increase','refuted');
 assert.equal(S.saModel(cmp([],[]),rec([],[])).state,'consistent');
-assert.equal(S.saModel(cmp([],[{check:'freshness',column:'ts',reason:'no_as_of'}]),rec([],[])).state,'consistent_partial');
+// B4: no check time leaves only the optional freshness check undone: the result is clean, the check listed as optional.
+{const o=S.saModel(cmp([],[{check:'freshness',column:'ts',reason:'no_as_of'}]),rec([],[]));
+ assert.deepEqual([o.state,o.skipped,o.optional.map(n=>n.check)],['consistent',[],['freshness']]);}
+assert.equal(S.saModel(cmp([],[{check:'distribution_shift',column:'temp',reason:'too_few_values'}]),rec([],[])).state,'consistent_partial');
+assert.equal(S.saModel(cmp([],[{check:'freshness',column:'ts',reason:'no_as_of'},{check:'volume_change',reason:'x'}]),rec([],[])).state,'consistent_partial');
+assert.equal(S.saOptional({check:'freshness',reason:'no_timestamp'}),false);
 const m=S.saModel(cmp([shift],[]),rec([obsShift,obsFlat],[supportedUnit,openGenuine,refutedNoise]));
 assert.deepEqual([m.state,m.count,m.records,m.asOf,m.sha,m.baselineDigest],['inconsistent',2,400,'2026-01-02T02:40:00',SHA('a'),SHA('b')]);
 assert.deepEqual(m.findings[0].finding,shift);assert.equal(m.findings[1].finding,null);
@@ -133,10 +138,11 @@ for(const x of texts)assert.ok(STRINGS[x.happened.key]&&STRINGS[x.next.key],`${x
  assert.deepEqual([row('z').schema.state,row('z').empty.state,row('z').distribution.state],['changed','na','na']);
  assert.equal(row('q').schema.reason,'column_missing');assert.equal(row('z').schema.reason,'column_added');
  assert.deepEqual(row('r').distribution,{state:'skipped',reason:'too_few_values'});
- assert.deepEqual([hm.file.volume.state,hm.file.sampling.state,hm.file.freshness.state],['changed','ok','skipped']);
+ // B4: freshness without a check time is optional, not done, and is not counted as a check that could not run.
+ assert.deepEqual([hm.file.volume.state,hm.file.sampling.state,hm.file.freshness.state],['changed','ok','optional']);
  assert.equal(hm.file.freshness.reason,'no_as_of');
  const cells=hm.columns.flatMap(c=>[c.schema,c.empty,c.distribution]).concat(Object.values(hm.file));
- assert.deepEqual(hm.counts,{ok:cells.filter(c=>c.state==='ok').length,changed:4,skipped:2});
+ assert.deepEqual(hm.counts,{ok:cells.filter(c=>c.state==='ok').length,changed:4,skipped:1,optional:1});
  const role={findings:[{check:'role_change',column:'t',detail:{}},{check:'empty_rate_change',column:'label',detail:{}},{check:'sampling_interval_change',column:'ts',detail:{}},{check:'freshness',column:'ts',detail:{}}],
   not_evaluated:[{check:'distribution_shift',column:'t',reason:'role_changed'}],measurements:{psi:{}}};
  const h2=S.saHealth(role,['t','label'],['t','label']);
@@ -173,7 +179,7 @@ for(const x of texts)assert.ok(STRINGS[x.happened.key]&&STRINGS[x.next.key],`${x
   values:{key:'sa.h.empty',params:{column:'flow_lpm',a:0,b:0.25}},rows:{key:'sa.h.rows_drop',params:{n:160,lo:400,hi:400}}};
  for(const [name,c] of Object.entries(real)){
   const hm=S.saHealth({...c,not_evaluated:[],measurements:{psi}},header,header);
-  assert.deepEqual(hm.counts,{ok:14-c.findings.length,changed:c.findings.length,skipped:0},name);
+  assert.deepEqual(hm.counts,{ok:14-c.findings.length,changed:c.findings.length,skipped:0,optional:0},name);
   if(c.findings.length)assert.deepEqual(S.saHeadline(c.findings[0]),headline[name],name);
  }
 }
@@ -199,8 +205,8 @@ assert.equal(S.SA_MAX_BATCH,20);
 // The coverage line: the whole file, the checks that ran and each check that could not, with its reason.
 assert.deepEqual(S.saCoverage({records:400,skipped:[{check:'freshness',reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}]},
  {counts:{ok:11,changed:2,skipped:2}}),
- {records:400,ran:13,skipped:[{check:'freshness',column:null,reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}]});
-assert.deepEqual(S.saCoverage({records:5,skipped:[]},{counts:{ok:14,changed:0,skipped:0}}),{records:5,ran:14,skipped:[]});
+ {records:400,ran:13,skipped:[{check:'freshness',column:null,reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}],optional:[]});
+assert.deepEqual(S.saCoverage({records:5,skipped:[]},{counts:{ok:14,changed:0,skipped:0}}),{records:5,ran:14,skipped:[],optional:[]});
 assert.equal(S.SA_TOP,3);
 // Problems inside the file count in the verdict: a clean comparison with a broken file is not "consistent".
 {
@@ -345,7 +351,7 @@ console.log('sensor analysis core verified.');
  const eight={records:720,findings:[{check:'outlier',column:'flow',count:8,records:[2],detail:{peak:3.2}}]};
  const d=S.saModel({...comparison,findings:[]},{observations:[],hypotheses:[]},eight,[],rates);
  assert.deepEqual([d.state,d.usual.length],['consistent',1]);
- assert.equal(S.saTitle(d),'No inconsistency in the checks that ran · check the reference');
+ assert.equal(S.saTitle(d),'No inconsistency found · check the reference');
  assert.equal(S.saUsualText(d.usual[0]),'flow (Isolated jump): reference 4 in 720 records, new file 8 in 720 records; largest 3.2 against 3 in the reference');
  global.language='tr';
  assert.equal(S.saUsualText(d.usual[0]),'flow (Yalıtılmış sıçrama): referansta 720 kayıtta 4, yeni dosyada 720 kayıtta 8; en büyüğü 3,2, referansta 3');
@@ -474,4 +480,25 @@ console.log('sensor analysis core verified.');
  assert.deepEqual([mb.happened.key,mb.next.key],['sa.brief.mismatch','sa.next.mismatch']);
  assert.deepEqual(both('sa.mismatch.title',x=>x),['The file\'s structure does not match the reference','Dosya yapısı referansla uyuşmuyor']);
  console.log('final-round review items verified.');
+}
+
+// ---------- closing round: paper version ----------
+{
+ // A2/B5: the browser's own print command gets the paper version too; the PDF button has already set it up.
+ assert.equal(S.saPrintOnEvent('analyze',{},false),true);
+ assert.equal(S.saPrintOnEvent('analyze',{},true),false);
+ assert.equal(S.saPrintOnEvent('analyze',null,false),false);
+ assert.equal(S.saPrintOnEvent('saved',{},false),false);
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'style.css'),'utf8');
+ const printBlock=screen=>{const at=css.indexOf('@media print{\n body[data-screen='+screen+']{');assert.ok(at>=0,screen);return css.slice(at,css.indexOf('\n}\n',at));};
+ for(const screen of ['analyze','saved']){
+  // No dark fill survives on paper, so black text stays readable with background graphics on; legend keys keep their colour.
+  assert.match(printBlock(screen),new RegExp('#screen-'+screen+' \\*:not\\(\\.sa-key\\)\\{background-color:transparent!important;background-image:none!important'));
+ }
+ const analyze=printBlock('analyze');
+ for(const hidden of ['.rv-form','.af-panel .af-flow','.af-panel .af-more','.af-panel .af-tip','.af-panel .af-notrun'])
+  assert.ok(analyze.includes('body[data-screen=analyze] '+hidden+',')||analyze.includes('body[data-screen=analyze] '+hidden+'{display:none!important}'),hidden);
+ // The table head keeps its tint: its rule outranks the blanket one.
+ assert.match(analyze,/#screen-analyze \.sa-table thead th\{background-color:#eee!important/);
+ console.log('closing-round paper version verified.');
 }

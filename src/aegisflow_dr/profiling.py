@@ -19,6 +19,9 @@ from .pipeline import InputRejected
 MAX_BYTES, MAX_ROWS, MAX_COLUMNS, MAX_RECORDS_LISTED = 5_000_000, 100_000, 40, 20
 EMPTY_RATE = 0.2
 OUTLIER_K, MIN_NUMERIC, EDGE_PARTNER, STEP_PARTNER = 4.5, 20, 0.4, 0.5
+# A level shift must also move the level: the medians of the STEP_WINDOW records before and after the jump differ by at
+# least STEP_KEEP of the jump, so a large swing that returns to the same level is not a new level.
+STEP_WINDOW, STEP_KEEP = 5, 0.5
 # The user's sensitivity choice: the jump threshold in robust standard deviations. "normal" is the evaluated default.
 SENSITIVITY = {"sensitive": 4.25, "normal": None, "loose": 6.0}  # None: OUTLIER_K, read at call time
 FLAT_RUN, FLAT_DISTINCT = 8, 0.3
@@ -148,7 +151,9 @@ def _steps(numbers, k=None):
     """Indices (into ``numbers``) of the first value after a persistent jump in level.
 
     A one-off spike shows up in the first differences as a large step followed at once by an
-    opposite one; a level shift is a single large first difference with no such partner.
+    opposite one; a level shift is a single large first difference with no such partner, after
+    which the level stays moved: the median of the next STEP_WINDOW values differs from the median
+    of the previous STEP_WINDOW by at least STEP_KEEP of the jump.
     """
     if len(numbers) < MIN_NUMERIC:
         return []
@@ -160,7 +165,9 @@ def _steps(numbers, k=None):
     for j, d in enumerate(diffs):
         if abs(d) > (OUTLIER_K if k is None else k) * scale:
             partners = [diffs[k] for k in (j - 1, j + 1) if 0 <= k < len(diffs)]
-            if not any(p * d < 0 and abs(p) >= STEP_PARTNER * abs(d) for p in partners):
+            moved = median(numbers[j + 1:j + 1 + STEP_WINDOW]) - median(numbers[max(0, j + 1 - STEP_WINDOW):j + 1])
+            if (not any(p * d < 0 and abs(p) >= STEP_PARTNER * abs(d) for p in partners)
+                    and moved * d > 0 and abs(moved) >= STEP_KEEP * abs(d)):
                 found.append(j + 1)
     return found
 

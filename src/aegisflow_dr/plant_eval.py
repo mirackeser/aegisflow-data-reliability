@@ -250,6 +250,13 @@ def render_markdown(report):
             "- **Stuck sensor.** Its onset is one second before the injection: the stuck value is the previous reading.",
             "- **Ingestion pause.** Its onset is the second after the last reading (`data_stopped`), not a change point.",
             "- \"Supported\" means consistent with fixed probes and inconsistent with none. It never means the cause.",
+            "- **Level-shift persistence (2026-12-05).** The profiling step check now also needs the level to stay moved "
+            "(see [profiling.md](profiling.md)). The rule was set on a reported false level shift, not tuned here, and "
+            "held-out had been looked at before. Measured against the previous rule: fewer false alarms in the fault-free "
+            "plant (development 5 to 1, validation 6 to 3, held-out 1 to 0); noise increase on `temp_c` opened an "
+            "incident less often (development 18 to 16, validation 17 to 16, held-out 15 to 14 of 20) and later; noise "
+            "increase on `pressure_kpa` and `flow_lpm` opened incidents later, and their step-1 sole-supported rates "
+            "rose in all three splits.",
             "- Seeds are independent plants. Scenarios of one seed share the plant's noise stream up to the warm-up, so "
             "rates across scenarios are not fully independent."]
     return "\n".join(out)

@@ -192,9 +192,18 @@ class MutantTests(unittest.TestCase):
             self.assertEqual(development_counts("level_shift_large")[0], 0)
 
     def test_step_check_without_the_spike_partner_rule_is_exposed(self):
-        with mock.patch.object(profiling, "STEP_PARTNER", 1e9):
+        # Two rules keep a spike from being read as a step: the opposite partner and the level staying moved
+        # (STEP_KEEP); with both broken, spikes become steps.
+        with mock.patch.object(profiling, "STEP_PARTNER", 1e9), mock.patch.object(profiling, "STEP_KEEP", 0):
             found, extra = development_counts("spike_large")
             self.assertGreater(extra, 20)
+
+    def test_step_check_without_the_persistence_rule_is_exposed(self):
+        # Without STEP_KEEP the development split gets back the false level shift on a swing that returns to the
+        # same level (one extra record on a small-spike series).
+        self.assertEqual(development_counts("spike_small")[1], 0)
+        with mock.patch.object(profiling, "STEP_KEEP", 0):
+            self.assertGreaterEqual(development_counts("spike_small")[1], 1)
 
     def test_without_the_step_exclusion_steps_are_misread_as_spikes(self):
         with mock.patch.object(profiling, "_steps", lambda numbers: []):
