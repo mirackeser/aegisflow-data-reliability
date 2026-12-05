@@ -105,7 +105,7 @@ console.log(`${checked} UI strings verified: both languages present, placeholder
  console.log('singular forms verified.');
 }
 
-// Final round: the engine's rejection messages (rows, columns, size, empty file) read in the page's language. The
+// Final round: the engine's rejection messages (rows, columns, size, empty file, invalid workbook) read in the page's language. The
 // messages below are the engine's own (tabular.py, profiling.py); test_rejections.py checks that every message the
 // engine raises there is one of these patterns.
 {
@@ -119,7 +119,8 @@ console.log(`${checked} UI strings verified: both languages present, placeholder
   ['The converted table exceeds the 5000000-byte limit','converted to CSV, the file is larger than 5 MB.','CSV\'ye çevrildiğinde dosya 5 MB sınırından büyük.'],
   ['The file is empty','the file is empty.','dosya boş.'],['CSV is empty','the file is empty.','dosya boş.'],
   ['The table needs a header row and at least one data row','the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.'],
-  ['CSV has no data records','the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.']];
+  ['CSV has no data records','the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.'],
+  ['The file is not a valid .xlsx workbook','the file is not a readable Excel (.xlsx) workbook; it may be damaged.','dosya okunabilir bir Excel (.xlsx) çalışma kitabı değil; bozuk olabilir.']];
  for(const [detail,en,tr] of cases){
   global.language='en';assert.equal(rejectReason(detail),en,detail);
   global.language='tr';assert.equal(rejectReason(detail),tr,detail);
