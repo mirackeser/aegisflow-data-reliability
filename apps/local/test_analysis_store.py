@@ -1,16 +1,28 @@
 # SPDX-License-Identifier: Apache-2.0
 import base64
 from http.client import HTTPConnection
+import io
 import json
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+import zipfile
 
 from aegisflow_dr.pipeline import InputRejected
 from analysis_store import FILE, MAX_RECORD_BYTES, REJECTED, AnalysisStore
 from workbench import Workbench, make_server, start_link
+
+
+def damaged_workbook():
+    """A one-part .xlsx stored uncompressed with its first stored byte changed, so reading the part fails its CRC."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_STORED) as archive:
+        archive.writestr("xl/workbook.xml", "<workbook/>")
+    payload = bytearray(buffer.getvalue())
+    payload[30 + len("xl/workbook.xml")] ^= 1
+    return bytes(payload)
 
 
 def analysis(**changes):
@@ -188,6 +200,9 @@ class AnalysisHttpTests(unittest.TestCase):
         self.assertEqual(base64.b64decode(table["csv_b64"]).decode(), "zaman,sıcaklık\n2026-01-01T00:00:00,21.5\n")
         self.assertEqual((table["delimiter"], table["encoding"], table["decimal_comma"]), (";", "cp1254", ["sıcaklık"]))
         self.assertEqual(self.call("/api/convert", {"data_b64": base64.b64encode(b"\xd0\xcf\x11\xe0").decode()})[0], 422)
+        # A damaged workbook (here a bad CRC) is refused with the message; it once dropped the connection unanswered.
+        status, refused = self.call("/api/convert", {"data_b64": base64.b64encode(damaged_workbook()).decode()})
+        self.assertEqual((status, refused), (422, {"error": "INPUT_REJECTED", "message": "The file is not a valid .xlsx workbook"}))
         self.assertEqual(self.call("/api/convert", {"data_b64": "%%%"})[0], 422)
         self.assertEqual(self.call("/api/convert", {"data": "x"})[0], 400)
 

@@ -1097,3 +1097,21 @@ The last code round. Every item was first reproduced; nothing was added as a new
   isteğe bağlı, yapılmadı"; the section was updated to what the screen showed, with the PDF content added.
 - **Tests.** New or updated tests for the persistence rule (including a mutant), the print rules and print event, the
   optional freshness state, the pure-noise tool, the real-data card and the quality page's real-data panel and links.
+
+## Increment 94 — damaged Excel files get a clear refusal (2026-12-05)
+
+Found in a security review of the whole repository; no other code changed.
+
+- **The problem.** A damaged or unusual `.xlsx` (a bad CRC, damaged deflate, bzip2 or LZMA data, an entry marked
+  encrypted, an unknown compression method, a directory offset past the data, a file name that is not UTF-8) raised a
+  raw error inside the converter. The workbench closed the connection without an answer, the page showed the browser's
+  "Failed to fetch" in English, and the server console printed a traceback. The server itself kept running.
+- **The fix.** `tabular.py` turns these errors, while the archive is opened or a part is read, into the existing
+  refusal "The file is not a valid .xlsx workbook". The page translates it like the other file rejections: "Dosya
+  reddedildi: dosya okunabilir bir Excel (.xlsx) çalışma kitabı değil; bozuk olabilir."
+- **Measured.** Before the fix, 13,099 of 20,000 randomly damaged workbooks let a raw error escape (8 kinds). After it,
+  0 of 60,000 (three seeds of 20,000) did; every one was converted or refused with a message. The four damaged files
+  from the review now get a 422 with the message, and a valid workbook still converts. Checked on the page in Turkish
+  and English.
+- **Tests.** One damaged workbook per error kind in `tests/test_tabular.py`; the HTTP answer in
+  `apps/local/test_analysis_store.py`; the translation in `apps/local/test_rejections.py` and `test_strings.cjs`.

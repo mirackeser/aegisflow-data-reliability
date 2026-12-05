@@ -125,6 +125,7 @@ const STRINGS={
 'rej.converted':['converted to CSV, the file is larger than {size}.','CSV\'ye çevrildiğinde dosya {size} sınırından büyük.'],
 'rej.empty':['the file is empty.','dosya boş.'],
 'rej.norows':['the file needs a header row and at least one data row.','dosyada bir başlık satırı ve en az bir veri satırı olmalı.'],
+'rej.xlsx':['the file is not a readable Excel (.xlsx) workbook; it may be damaged.','dosya okunabilir bir Excel (.xlsx) çalışma kitabı değil; bozuk olabilir.'],
 'sa.mismatch.title':['The file\'s structure does not match the reference','Dosya yapısı referansla uyuşmuyor'],
 'sa.mismatch.x':['None of the new file\'s data columns is in the reference, so the two cannot be compared column by column. Reference: {ref}. New file: {file}.','Yeni dosyanın veri sütunlarından hiçbiri referansta yok; bu yüzden iki dosya sütun sütun karşılaştırılamaz. Referans: {ref}. Yeni dosya: {file}.'],
 'sa.mismatch.do':['Check that you chose the right reference and that the file comes from the same device and export format.','Doğru referansı seçtiğinizi ve dosyanın aynı cihazdan, aynı dışa aktarma biçimiyle geldiğini kontrol edin.'],
@@ -1925,12 +1926,13 @@ const STRINGS={
 'sn.saved':['Saved. The names are now used on every page.','Kaydedildi. Adlar artık her sayfada kullanılıyor.'],'sa.alert.title.one':['{file}: {n} inconsistency','{file}: {n} tutarsızlık']
 };
 function tt(key,fallback){return STRINGS[key]?t(key):fallback;}
-// The engine's file rejections (rows, columns, size, empty file) arrive in English; they are shown in the page's
+// The engine's file rejections (rows, columns, size, empty file, invalid workbook) arrive in English; they are shown in the page's
 // language. Any other reason is shown as it came.
 const REJECTIONS=[[/^(?:The table|CSV) exceeds (\d+) data records$/,'rej.rows','n'],[/^The table exceeds (\d+) columns$/,'rej.columns','n'],
  [/^Header needs 1 to (\d+) unique, non-empty column names$/,'rej.header','n'],[/^The file exceeds the (\d+)-byte limit$/,'rej.bytes','size'],
  [/^CSV exceeds the (\d+)-byte input budget$/,'rej.bytes','size'],[/^The converted table exceeds the (\d+)-byte limit$/,'rej.converted','size'],
- [/^(?:The file|CSV) is empty$/,'rej.empty',null],[/^(?:The table needs a header row and at least one data row|CSV has no data records)$/,'rej.norows',null]];
+ [/^(?:The file|CSV) is empty$/,'rej.empty',null],[/^(?:The table needs a header row and at least one data row|CSV has no data records)$/,'rej.norows',null],
+ [/^The file is not a valid \.xlsx workbook$/,'rej.xlsx',null]];
 function rejectReason(detail){
  const loc=language==='tr'?'tr-TR':'en-US';
  for(const [pattern,key,param] of REJECTIONS){

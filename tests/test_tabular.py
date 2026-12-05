@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 import io
+import struct
 import unittest
 import zipfile
 
@@ -33,6 +34,38 @@ def workbook(sheet_xml, *, shared=None, styles=None, book=None, rels=None, extra
 
 def row(number, *cells):
     return '<row r="%d">%s</row>' % (number, "".join(cells))
+
+
+SHEET = "xl/worksheets/sheet1.xml"
+
+
+def damaged(method, *, data=None, flags=0, method_id=None, last_name_byte=None, directory_offset=None):
+    """A valid workbook stored with ``method``, then damaged in one way: ``data(bytes, start)`` edits the worksheet's
+    stored bytes; ``flags``, ``method_id`` and ``last_name_byte`` edit its central-directory entry; ``directory_offset``
+    edits where the end record says the directory starts."""
+    original = zipfile.ZipFile(io.BytesIO(workbook(row(1, '<c r="A1"><v>1</v></c>') * 40)))
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", method) as archive:
+        for item in original.infolist():
+            archive.writestr(item.filename, original.read(item))
+    payload = bytearray(buffer.getvalue())
+    info = zipfile.ZipFile(io.BytesIO(bytes(payload))).getinfo(SHEET)
+    if data is not None:
+        name_length, extra_length = struct.unpack("<HH", payload[info.header_offset + 26:info.header_offset + 30])
+        data(payload, info.header_offset + 30 + name_length + extra_length)
+    entry = payload.find(b"PK\x01\x02")
+    while bytes(payload[entry + 46:entry + 46 + len(SHEET)]) != SHEET.encode():
+        entry = payload.find(b"PK\x01\x02", entry + 4)
+    if flags:
+        payload[entry + 8:entry + 10] = struct.pack("<H", struct.unpack("<H", payload[entry + 8:entry + 10])[0] | flags)
+    if method_id is not None:
+        payload[entry + 10:entry + 12] = struct.pack("<H", method_id)
+    if last_name_byte is not None:
+        payload[entry + 46 + len(SHEET) - 1] = last_name_byte
+    if directory_offset is not None:
+        end = payload.rfind(b"PK\x05\x06")
+        payload[end + 16:end + 20] = struct.pack("<I", directory_offset)
+    return bytes(payload)
 
 
 def lines(result):
@@ -170,6 +203,23 @@ class WorkbookTests(unittest.TestCase):
             with self.assertRaises(InputRejected, msg=message) as caught:
                 tb.normalize(payload)
             self.assertIn(message, str(caught.exception))
+
+    def test_damaged_or_unusual_archives_are_refused_as_invalid_workbooks(self):
+        # Each case once escaped the reader as a raw error (named after it) and the page got no answer at all.
+        cases = {
+            "BadZipFile (bad CRC)": damaged(zipfile.ZIP_STORED, data=lambda d, s: d.__setitem__(s + 10, d[s + 10] ^ 1)),
+            "zlib.error": damaged(zipfile.ZIP_DEFLATED, data=lambda d, s: d.__setitem__(slice(s + 3, s + 13), b"\xff" * 10)),
+            "OSError (bzip2)": damaged(zipfile.ZIP_BZIP2, data=lambda d, s: d.__setitem__(slice(s + 4, s + 14), bytes(10))),
+            "LZMAError": damaged(zipfile.ZIP_LZMA, data=lambda d, s: d.__setitem__(slice(s + 9, s + 19), b"\xff" * 10)),
+            "RuntimeError (encrypted)": damaged(zipfile.ZIP_DEFLATED, flags=0x1),
+            "NotImplementedError (method)": damaged(zipfile.ZIP_DEFLATED, method_id=99),
+            "UnicodeDecodeError (name)": damaged(zipfile.ZIP_DEFLATED, flags=0x800, last_name_byte=0xFF),
+            "ValueError (negative seek)": damaged(zipfile.ZIP_DEFLATED, directory_offset=10 ** 6),
+        }
+        for label, payload in cases.items():
+            with self.assertRaises(InputRejected, msg=label) as caught:
+                tb.normalize(payload)
+            self.assertEqual(str(caught.exception), "The file is not a valid .xlsx workbook", label)
 
     def test_parts_share_one_size_budget(self):
         original = tb.MAX_XML_BYTES

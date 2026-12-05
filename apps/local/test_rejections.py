@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-"""The upload limits the analysis page shows are the engine's, and every size, row, column or empty-file rejection the
-engine raises has a translation on the page (strings.js ``REJECTIONS``). The messages are produced by the engine here,
+"""The upload limits the analysis page shows are the engine's, and every size, row, column, empty-file or invalid-workbook
+rejection the engine raises has a translation on the page (strings.js ``REJECTIONS``). The messages are produced by the engine here,
 not copied, so a reworded message fails this test instead of reaching a Turkish page in English."""
 from pathlib import Path
 import re
@@ -39,7 +39,7 @@ class UploadLimitTests(unittest.TestCase):
 
     def test_every_size_row_column_and_empty_rejection_is_translated(self):
         patterns = _js_patterns()
-        self.assertEqual(len(patterns), 8)
+        self.assertEqual(len(patterns), 9)
         rows = b"v\n" + b"1\n" * (profiling.MAX_ROWS + 1)
         wide = (",".join("c%d" % i for i in range(profiling.MAX_COLUMNS + 1)) + "\n" + ",".join(["1"] * 41) + "\n").encode()
         # Under the upload limit, but quoting every "a,b" cell makes the converted CSV larger than the CSV limit.
@@ -57,10 +57,12 @@ class UploadLimitTests(unittest.TestCase):
             _message(profiling.read_table, b""),
             _message(profiling.read_table, wide),
             _message(profiling.read_table, b"v\n"),
+            _message(tabular.normalize, b"PK\x03\x04broken"),
         ]
         self.assertEqual(messages[0], "The file is empty")
         self.assertEqual(messages[3], "The table exceeds 100000 data records")
         self.assertEqual(messages[5], "The converted table exceeds the 5000000-byte limit")
+        self.assertEqual(messages[11], "The file is not a valid .xlsx workbook")
         for message in messages:
             self.assertTrue(any(p.match(message) for p in patterns), message)
 

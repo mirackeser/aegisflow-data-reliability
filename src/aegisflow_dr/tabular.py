@@ -18,9 +18,11 @@ import csv
 from datetime import datetime, timedelta
 from decimal import Decimal
 import io
+import lzma
 import posixpath
 import re
 import zipfile
+import zlib
 from xml.etree import ElementTree
 
 from .pipeline import InputRejected
@@ -28,6 +30,12 @@ from .profiling import MAX_BYTES, MAX_COLUMNS, MAX_ROWS
 
 MAX_INPUT_BYTES = 5_000_000
 MAX_XML_BYTES = 30_000_000
+NOT_A_WORKBOOK = "The file is not a valid .xlsx workbook"
+# What the standard library raises for a damaged or unusual archive while opening it or reading a part: a bad CRC or
+# header (BadZipFile), damaged deflate, bzip2 or LZMA data (zlib.error, OSError, LZMAError), an encrypted entry
+# (RuntimeError), an unknown compression method (NotImplementedError), a directory offset past the data or a name
+# that is not UTF-8 (ValueError). Each is found by fuzzing and means the same thing: not a readable workbook.
+ARCHIVE_ERRORS = (zipfile.BadZipFile, zlib.error, OSError, lzma.LZMAError, RuntimeError, NotImplementedError, ValueError)
 SAMPLE_LINES = 20
 DELIMITERS = (";", "\t", ",")
 MAIN = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -144,7 +152,10 @@ class _Parts:
             return None
         if info.file_size > self.left:
             raise InputRejected("The workbook is too large to read")
-        data = self.archive.read(info)
+        try:
+            data = self.archive.read(info)
+        except ARCHIVE_ERRORS as error:
+            raise InputRejected(NOT_A_WORKBOOK) from error
         self.left -= len(data)
         if b"<!DOCTYPE" in data.upper():
             raise InputRejected("The workbook contains a document type declaration")
@@ -157,8 +168,8 @@ class _Parts:
 def _workbook_rows(payload):
     try:
         archive = zipfile.ZipFile(io.BytesIO(payload))
-    except zipfile.BadZipFile as error:
-        raise InputRejected("The file is not a valid .xlsx workbook") from error
+    except ARCHIVE_ERRORS as error:
+        raise InputRejected(NOT_A_WORKBOOK) from error
     with archive:
         parts = _Parts(archive)
         workbook = parts.xml("xl/workbook.xml")
