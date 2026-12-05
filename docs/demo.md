@@ -37,7 +37,8 @@ python3 apps/local/workbench.py --state-dir /tmp/aegis-demo --open
 - **Adres:** Sayfa `http://127.0.0.1:8765/analyze` adresinde açılır.
 - **Durum klasörü:** Boş bir `--state-dir` kullan. Böylece geçmiş, kayıtlı referanslar ve sensör adları boş başlar.
 - **Yerel model:** "Yapay zekâ yorumu" için Ollama'da `qwen3:4b` modeli gerekir. Sunumdan önce `ollama list` ile
-  kontrol et. Bu deneme model açıkken yapıldı; model kapalıyken bu senaryo denenmedi.
+  kontrol et. Model kapalıyken de demo çalışır; ekranda neyin değiştiği aşağıda,
+  [Model kapalıyken](#model-kapalıyken) bölümündedir.
 
 ## Adımlar
 
@@ -46,20 +47,23 @@ python3 apps/local/workbench.py --state-dir /tmp/aegis-demo --open
 | 0:00–0:30 | Analiz sayfası açık. | Sağlam bir dönemin dosyası referanstır; yeni dosya onunla karşılaştırılır. |
 | 0:30–1:00 | `reference.csv` dosyasını **Referans dosyalar (sağlam)** alanına bırak. `sentetik_yeni_dosya.csv` dosyasını **Kontrol edilecek yeni dosya** alanına bırak. Hassasiyet **Normal (önerilen)** kalsın, kontrol zamanı boş kalsın. **Analiz et**'e tıkla. | Dosyanın tamamı incelenir, örnekleme yapılmaz. |
 | 1:00–2:30 | Sonucu ve iki bulguyu göster. | Araç bir neden kanıtlamaz; ölçümle desteklenen açıklamayı gösterir. Çalışmayan kontrolü de saklamaz. |
-| 2:30–3:15 | **Yapay zekâ yorumu** ve **Ajan iş akışı** kutularını göster. İstersen **Ajan ofisinde izle →** bağlantısına tıkla. | Model yalnızca öneri verir; Hakem denetler. |
+| 2:30–3:15 | **Yapay zekâ yorumu** ve **Ajan iş akışı** kutularını göster. İstersen **Ajan ofisinde izle →** bağlantısına tıkla. | Çekirdek kurallara dayalı kontrollerdir. Model yalnızca öneri verir; Hakem denetler. Model kapalı olsa da bulgular aynıdır. |
 | 3:15–4:00 | **Senin kararın** altında **Gerçek sorun**'u seç, ardından **Kararı kaydet**'e tıkla. | Son karar kişinindir. |
 | 4:00–4:30 | **PDF olarak kaydet**'e tıkla. | Tarayıcının yazdırma penceresi açılır; hedef olarak PDF seçilir. |
 | 4:30–5:00 | Üst menüden **Geçmiş**'e geç. | Her analiz bu bilgisayarda saklanır. |
 
 ## Ekranda beklenen sonuç
 
-Bu bölüm, 2026-12-04'te boş bir durum klasörüyle yukarıdaki adımlar uygulanarak ekranda görüldüğü gibi yazıldı. Sayfa
-dili Türkçeydi. Sonuç yaklaşık 3 saniyede geldi. Ajan iş akışı ve model yorumu yaklaşık 9 saniyede tamamlandı.
+Bu bölüm, 2026-12-05'te boş bir durum klasörüyle yukarıdaki adımlar uygulanarak ekranda görüldüğü gibi yazıldı. Sayfa
+dili Türkçeydi. Sonuç, **Analiz et**'e tıkladıktan sonra 1 saniyeden kısa sürede geldi (ölçülen 0,2 s). Ajan iş akışı
+ve model yorumu 6,3 saniyede tamamlandı.
 
-- **Başlık:** "2 sorun bulundu". Altında "Referanstan 1 fark · dosya içinde 1 sorun" yazar.
+- **Yükleme alanının altı:** "Sınırlar: her dosya en fazla 20.000 veri satırı ve 40 sütun; CSV'ye çevrildiğinde en fazla
+  1 MB, yüklenen dosya en fazla 5 MB."
+- **Başlık:** "2 sorun bulundu". Altında "Referanstan 1 fark · dosya içinde 1 bulgu" yazar.
 - **Öneri:** "Ne yapmalısın: Sensörün birimini ve kalibrasyonunu referans dönemle karşılaştır."
 - **Kutucuklar:**
-  - SORUN 2;
+  - SORUN 2 ("referans farkı ve dosya içi sorun");
   - REFERANSLA UYAN KONTROL 12 / 13;
   - KAYIT 400 → 400;
   - SÜTUN 4 → 4.
@@ -80,9 +84,28 @@ dili Türkçeydi. Sonuç yaklaşık 3 saniyede geldi. Ajan iş akışı ve model
   - Ajan ofisinde 36 ajan tamamlandı, 0 ajan başarısız görünür.
 - **Karar:** **Kararı kaydet**'ten sonra "Karar kaydedildi" yazar ve düğme "Kararı güncelle" olur.
 - **Geçmiş:**
-  - "1 analiz · 1 sorunlu · 0 sorunsuz".
-  - Liste satırında "2 sorun bulundu · Referans: reference.csv · Yeni dosya: sentetik_yeni_dosya.csv" görünür.
+  - Özet: "1 analiz · 1 sorunlu · 0 sorunsuz · kararların: 1 gerçek, 0 yanlış alarm, 0 inceleniyor, 0 bekliyor".
+  - Son satırda: "Son: sentetik_yeni_dosya.csv, (tarih) — 2 sorun".
+  - Liste satırında "2 sorun bulundu", "Referans: reference.csv · Yeni dosya: sentetik_yeni_dosya.csv" ve
+    "Kararın: Gerçek sorun" görünür.
   - Değişen sensör olarak `pressure_kpa` gösterilir.
+
+## Model kapalıyken
+
+Aynı adımlar 2026-12-05'te, modele ulaşamayan ikinci bir çalışma alanıyla ve boş bir durum klasörüyle denendi. Ollama
+durdurulmadı; bu çalışma alanı modeli boş bir bağlantı noktasında aradı. Sonuç 0,3 saniyede, ajan iş akışı 1,3 saniyede
+tamamlandı.
+
+- **Aynı kalanlar:** başlık, kutucuklar, iki bulgu, olası açıklama (Birim değişikliği, ortanca oranı 9,988), karar ve
+  geçmiş. Kurallara dayalı sonuç modele bağlı değildir.
+- **Yapay zekâ yorumu:** "Model cevap vermedi (model kullanılamıyor). Yukarıdaki bulgular bundan bağımsız geçerli."
+  Altında **Yeniden sor** düğmesi çıkar.
+- **Ajan iş akışı:** "Tamamlandı. Görevi Planlayıcı aldı; Yönlendirici işi 19 uzmana yönlendirdi." ve "36 ajanın 34
+  tanesi bu dosyada görev aldı."
+- **Ajan ofisi:** 34 tamamlandı, 2 girdi yok, 0 başarısız. Girdi alamayan iki ajan **YZ önerici** ve **Düzeltme
+  planlayıcı**dır (A23 ve A29). İkisi de yerel modeli kullanan rollerdendir; model cevap vermeyince girdileri olmaz.
+
+Sunumda söylenecek: "Model kapalı olsa da kontroller ve sonuç aynıdır; yalnızca öneri kutusu boş kalır."
 
 ## Sınırlar
 

@@ -790,6 +790,10 @@ svg.fl-icon{width:14px;height:14px;flex:0 0 auto}.fl-icon .fl-solid{fill:current
 
 /* ---------- sensor analysis (/analyze) ---------- */
 body[data-screen=analyze] .sidebar,body[data-screen=saved] .sidebar{display:none}
+/* The order-CSV sidebar (sources, pipeline, recent order investigations) belongs to the retired pages: the pages the
+   menu and the analysis link to do not show it. */
+body[data-screen=office] .sidebar,body[data-screen=quality] .sidebar,body[data-screen=flow] .sidebar{display:none}
+body[data-screen=office] main,body[data-screen=quality] main,body[data-screen=flow] main{margin-left:0}
 body[data-screen=analyze] main,body[data-screen=saved] main{margin-left:0;margin-inline:auto;max-width:1100px}
 #screen-analyze,#screen-saved{display:grid;gap:16px}
 body[data-screen=analyze] .page-brief,body[data-screen=saved] .page-brief{display:none}
@@ -1208,6 +1212,9 @@ main{margin:0 auto}
 .sa-more-findings>summary{cursor:pointer;color:var(--teal);font-weight:600;margin-top:10px}
 /* in-file problems and the next action */
 .sa-split{margin-top:6px;color:var(--muted);font-size:.9rem}
+/* a possible error code (-999, -9999, 9999): a note on the column's card, never a verdict */
+.sa-code{display:flex;gap:8px;align-items:flex-start;margin:10px 0 0;color:var(--muted);font-size:.9rem;line-height:1.45}
+.sa-code .sa-ico{width:16px;height:16px;margin-top:2px;color:var(--info)}
 .sa-do{margin-top:12px;padding:10px 14px;border-radius:10px;background:rgba(46,196,182,.08);border:1px solid rgba(46,196,182,.3);font-size:.95rem;line-height:1.45}
 .sa-do strong{color:var(--teal);margin-right:2px}
 .sa-infile{border-left:3px solid var(--warn)}

@@ -59,13 +59,19 @@ def _number(value):
 
 
 def _summary(value):
-    if type(value) is not dict or set(value) != {"state", "findings", "records", "columns"}:
+    # ``problems`` (definite problems, the rest being changes to review) and ``mismatch`` (no data column in common with
+    # the reference) are optional: analyses saved before them lack them.
+    if type(value) is not dict or set(value) - {"problems", "mismatch"} != {"state", "findings", "records", "columns"}:
         raise InputRejected("The summary is malformed")
     if value["state"] not in STATES:
         raise InputRejected("Unknown analysis state")
     for key in ("findings", "records"):
         if type(value[key]) is not int or not 0 <= value[key] <= 10_000_000:
             raise InputRejected("The summary counts are malformed")
+    if "problems" in value and (type(value["problems"]) is not int or not 0 <= value["problems"] <= value["findings"]):
+        raise InputRejected("The summary counts are malformed")
+    if "mismatch" in value and (value["mismatch"] is not True or value["state"] != "inconsistent"):
+        raise InputRejected("The summary is malformed")
     columns = value["columns"]
     if type(columns) is not list or len(columns) > MAX_COLUMNS:
         raise InputRejected("The summary columns are malformed")
@@ -74,7 +80,11 @@ def _summary(value):
         if type(column) is not dict or set(column) != {"name", "mean", "status"} or column["status"] not in STATUSES:
             raise InputRejected("A summary column is malformed")
         out.append({"name": _name(column["name"]), "mean": _number(column["mean"]), "status": column["status"]})
-    return {"state": value["state"], "findings": value["findings"], "records": value["records"], "columns": out}
+    summary = {"state": value["state"], "findings": value["findings"], "records": value["records"], "columns": out}
+    for key in ("problems", "mismatch"):
+        if key in value:
+            summary[key] = value[key]
+    return summary
 
 
 def _run_id(value):

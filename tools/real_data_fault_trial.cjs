@@ -62,6 +62,11 @@ const FAULTS={
   for(const f of m.findings)for(const c of [f.observation.check,...(f.also||[])])out.add(c+'|'+(f.observation.column||''));
   for(const p of m.inFile)for(const c of [p.check,...(p.also||[])])out.add(c+'|'+(p.column||''));return out;};
  const pairs=[],results=Object.fromEntries(Object.keys(FAULTS).map(k=>[k,{planted:0,found:0,missed:[]}]));
+ // Each distribution shift's size against the reference column's whole range (saShiftSeverity), on the unmodified
+ // pairs and for the planted faults, with whether it stayed a change: the data behind the threshold 1 (SA_SEVERE).
+ const shifts={unmodified:[],planted:{}};
+ const shiftCards=m=>m.findings.filter(f=>f.observation.check==='distribution_shift')
+  .map(f=>({column:f.observation.column,ratio:S.saShiftSeverity(f.finding,m.refRates),change:S.saIsChange(f)}));
  for(let w=1;w<windows.length;w++){
   const ref=Buffer.from(csv(windows[w-1])),rows=windows[w];
   await post('/api/baselines/save',JSON.stringify({name:'_analysis',references_b64:[ref.toString('base64')],analysis:true}));
@@ -70,7 +75,7 @@ const FAULTS={
    const [comparison,inv,profile]=await Promise.all([post('/api/baselines/compare',body),post('/api/baselines/investigate',body),
     post('/api/profile',cur,'text/csv',{'X-Sensitivity':sens})]);
    return S.saModel(comparison,inv.investigation,profile,S.saLimitHits(S.saParseCsv(cur.toString('utf8')),LIMITS),refRates);};
-  const plain=await run(rows),before=keys(plain);
+  const plain=await run(rows),before=keys(plain);shifts.unmodified.push(...shiftCards(plain));
   // One entry per problem card, by its main check; in-file spikes and shifts also say whether they count for being
   // more frequent or larger than the reference's.
   const cards=[...plain.findings.map(f=>f.observation.check),...plain.inFile.map(p=>S.SA_RELATIVE.includes(p.check)?
@@ -82,6 +87,7 @@ const FAULTS={
   for(const [kind,plant] of Object.entries(FAULTS)){
    const col=pick(usable),{rows:bad}=plant(rows,col,stats(rows,col)),m=await run(bad),name=NAMES[col-1];
    const fresh=[...keys(m)].filter(k=>!before.has(k));
+   if(!before.has('distribution_shift|'+name))(shifts.planted[kind]??=[]).push(...shiftCards(m).filter(c=>c.column===name));
    // Which group shows the planted fault: a new card on the column among the problems, or only among the changes.
    const inProblems=[...m.findings,...m.inFile].filter(c=>!S.saIsChange(c)).some(c=>{const ck=c.observation?.check??c.check,col=c.observation?.column??c.column??'';
     return !before.has(ck+'|'+col)&&(kind==='duplicate'||col===name);});
@@ -91,10 +97,14 @@ const FAULTS={
   }
  }
  const counts=pairs.map(p=>p.problems).sort((a,b)=>a-b),tally={};
+ const round=x=>x===null?null:Math.round(x*100)/100;
+ const shiftSummary=v=>{const r=v.map(c=>c.ratio).filter(x=>x!==null);
+  return {cards:v.length,changes:v.filter(c=>c.change).length,min:r.length?round(Math.min(...r)):null,max:r.length?round(Math.max(...r)):null};};
  const med=k=>{const v=pairs.map(p=>p[k]).sort((a,b)=>a-b);return {median:v[Math.floor(v.length/2)],max:v[v.length-1],zero:v.filter(x=>!x).length};};
  for(const p of pairs)for(const c of p.checks)tally[c]=(tally[c]||0)+1;
  const byCard={};for(const p of pairs)for(const c of p.cards)byCard[c]=(byCard[c]||0)+1;
  console.log(JSON.stringify({sensitivity:sens,windows:windows.length,pairs:pairs.length,
   unmodified:{zero:counts.filter(c=>!c).length,median:counts[Math.floor(counts.length/2)],max:counts[counts.length-1],definite:med('definite'),review:med('review'),pairs_with_check:tally,cards_by_check:byCard,per_pair:pairs},
-  faults:results},null,1));
+  faults:results,shift_sizes:{unmodified:shiftSummary(shifts.unmodified),
+   planted:Object.fromEntries(Object.entries(shifts.planted).map(([k,v])=>[k,shiftSummary(v)]))}},null,1));
 })().catch(e=>{console.error(e.message);process.exit(1);});

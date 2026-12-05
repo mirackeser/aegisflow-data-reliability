@@ -10,6 +10,9 @@ if(typeof module!=='undefined'&&typeof incCandidates==='undefined')Object.assign
 
 // ---------- pure core (also used by test_sensor.cjs) ----------
 const SA_BASELINE='_analysis',SA_MAX_REFS=5,SA_MAX_BYTES=5000000,SA_AS_OF='2026-01-02T02:40:00';
+// The engine's limits per file, shown under the drop zones (profiling.MAX_ROWS, MAX_COLUMNS, MAX_BYTES and
+// tabular.MAX_INPUT_BYTES; a test keeps them equal).
+const SA_LIMITS={rows:20000,columns:40,csvBytes:1000000,fileBytes:SA_MAX_BYTES};
 const SA_EXAMPLES=[{key:'unit',file:'unit_error.csv'},{key:'offset',file:'calibration_offset.csv'},{key:'values',file:'missing_values.csv'},
  {key:'rows',file:'missing_rows.csv'},{key:'healthy',file:'healthy.csv'}];
 const SA_POLL_MS=1000,SA_POLL_MAX=120;
@@ -70,6 +73,16 @@ function saSeverity(f,refRates){
  return range>0?peak/range:peak>0?Infinity:0;
 }
 const saSevere=(f,refRates)=>SA_RELATIVE.includes(f.check)&&(saSeverity(f,refRates)??0)>SA_SEVERE;
+// The same rule for a distribution shift: how far the column's mean moved against the reference column's whole
+// observed range, or null when either is unknown. Measured on UCI at normal (26 fortnight pairs): the 132 unmodified
+// shifts reach at most 0.96; the shifts of planted ×10 unit errors at least 1.03. Swapped or halved columns go far above.
+function saShiftSeverity(finding,refRates){
+ const d=finding?.detail,range=refRates?.['range|'+finding?.column];
+ if(!refRates?._ranges||typeof d?.current_mean!=='number'||typeof d?.baseline_mean!=='number'||typeof range!=='number')return null;
+ const shift=Math.abs(d.current_mean-d.baseline_mean);
+ return range>0?shift/range:shift>0?Infinity:0;
+}
+const saShiftSevere=(finding,refRates)=>finding?.check==='distribution_shift'&&(saShiftSeverity(finding,refRates)??0)>SA_SEVERE;
 function saInFile(record,profile,limitHits=[],refRates=null){
  const flagged=new Set(record.observations.filter(o=>o.check==='empty_rate_change').map(o=>o.column));
  const fromProfile=(profile?.findings||[]).filter(f=>!SA_OBSERVED.includes(f.check)&&!(f.check==='empty_rate'&&flagged.has(f.column))&&!saUsual(f,profile.records,refRates))
@@ -94,7 +107,9 @@ function saLimitHits(table,labels){
  return out;
 }
 // The sentence under the verdict title. A clean verdict with spikes left uncounted must not say no check found anything.
-const saVerdictKey=m=>'sa.verdict.'+m.state+(m.state!=='inconsistent'&&m.usual?.length?'.usual':'')+'.x';
+// Only changes to review: the sentence says no definite check failed, in the title's words, never "problems".
+const saOnlyChanges=m=>m.state==='inconsistent'&&!m.problems&&m.changes>0;
+const saVerdictKey=m=>saOnlyChanges(m)?'sa.verdict.changes.x':'sa.verdict.'+m.state+(m.state!=='inconsistent'&&m.usual?.length?'.usual':'')+'.x';
 // The one sentence "what to do next": for the first problem shown, else for a clean result (with or without skipped
 // checks). Each is a fixed key per check (sa.do.*); nothing is inferred about the cause.
 const SA_DO=['column_missing','column_added','role_change','sampling_interval_change','volume_change','freshness','empty_rate_change',
@@ -130,13 +145,27 @@ function saGroup(findings,inFile,profile){
 // Two groups on the result page. "Problems" are definite: missing or wrong-type values, repeated records, values out of
 // limits, a stuck or constant sensor, columns or rows that changed. "Changes to review" are statistical: a shifted
 // distribution, a level shift or spikes. On unmodified real data (UCI, 26 fortnight pairs) these made 286 of 368 cards.
-// A change card stays a problem when the same records also break a definite check, or when a fixed probe supports a
-// fault mechanism for it (e.g. a unit change). Nothing is dropped: both groups are counted and shown.
+// A change card stays a problem when the same records also break a definite check, when a fixed probe supports a
+// fault mechanism for it (e.g. a unit change), or when it is larger than the reference column's whole observed range
+// (the biggest jump, or for a distribution shift the move of the mean). Nothing is dropped: both groups are counted.
 const SA_CHANGES=['distribution_shift','level_shift','outlier'];
 function saIsChange(card){
  const check=card.observation?.check??card.check;
  return !card.severe&&SA_CHANGES.includes(check)&&(card.also||[]).every(c=>SA_CHANGES.includes(c))&&
   !(card.supported||[]).some(hp=>hp.mechanism!=='genuine_change');
+}
+// The changes group's sentence claims "none larger than the reference's whole range" only when every change card's size
+// was compared with that range (null for views saved before ranges were kept, or a column the reference lacks).
+function saChangesKey(m,cards){
+ const size=c=>c.observation?saShiftSeverity(c.finding,m.refRates):saSeverity(c,m.refRates);
+ return cards.every(c=>size(c)!==null)?'sa.changes.x':'sa.changes.x.unknown';
+}
+// The first summary tile, in the title's numbers and words: problems (with the changes beside them), or only changes.
+function saFindingsTile(m){
+ if(saOnlyChanges(m))return {label:'sa.tile.changes',value:m.changes,tone:'warn',note:{key:'sa.tile.changes.x',params:{}}};
+ const problems=m.problems??m.count;
+ return {label:'sa.tile.findings',value:problems,tone:problems||m.changes?'warn':'ok',
+  note:m.changes?{key:'sa.tile.findings.more',params:{n:m.changes}}:{key:problems?'sa.tile.findings.x':'sa.tile.findings.none',params:{}}};
 }
 // The verdict title: the two groups' numbers apart, and a request to check the reference when spikes or shifts were
 // left uncounted because the reference has them too.
@@ -158,8 +187,8 @@ function saUsualText(u){
 function saModel(comparison,record,profile=null,limitHits=[],refRates=null){
  const baseline=record.observations.filter(o=>o.source==='baseline');
  const findings=record.observations.map(o=>{
-  const mine=record.hypotheses.filter(hp=>hp.explains.includes(o.id));
-  return {observation:o,finding:o.source==='baseline'?comparison.findings[baseline.indexOf(o)]||null:null,
+  const mine=record.hypotheses.filter(hp=>hp.explains.includes(o.id)),finding=o.source==='baseline'?comparison.findings[baseline.indexOf(o)]||null:null;
+  return {observation:o,finding,severe:saShiftSevere(finding,refRates),
    supported:mine.filter(hp=>hp.status==='supported'),open:mine.filter(hp=>hp.status==='open').length,
    genuineOpen:mine.some(hp=>hp.mechanism==='genuine_change'&&hp.status==='open')};
  });
@@ -197,9 +226,27 @@ function saBrief(c){
  const out=(hk,hp,nk)=>({happened:{key:hk,params:hp},next:{key:nk,params:{}}});
  if(!c.connected)return out('sa.brief.connect',{},'sa.next.connect');
  if(!c.model)return out('sa.brief.none',{},'sa.next.start');
+ if(c.mismatch)return out('sa.brief.mismatch',{},'sa.next.mismatch');
+ if(saOnlyChanges(c.model))return out('sa.brief.changes',{n:c.model.changes},'sa.next.read');
  if(c.model.state==='inconsistent')return out('sa.brief.found',{n:c.model.count},'sa.next.read');
  return out(c.model.state==='consistent'?'sa.brief.ok':'sa.brief.partial',{},'sa.next.print');
 }
+
+// Values such as -999, -9999 or 9999 that repeat in a column: devices often write them for "no reading". They are
+// named as a possible error code on the column's card, never as a verdict: such a value can be a real reading. Nothing is
+// counted differently because of them.
+const SA_CODE=/^(?:-999|-9999|9999)(?:\.0+)?$/;  // exactly the codes the review named
+function saCodes(table){
+ const out=[];
+ table.header.forEach((name,i)=>{
+  const counts={};
+  for(const row of table.rows){const v=String(row[i]??'').trim();if(SA_CODE.test(v)){const k=String(Number(v));counts[k]=(counts[k]||0)+1;}}
+  for(const [value,count] of Object.entries(counts))if(count>=2)out.push({column:name.trim(),value,count});
+ });
+ return out;
+}
+// Columns with a possible error code but no card of their own, for the line under the verdict.
+const saCodesWithoutCard=(codes,m)=>(codes||[]).filter(c=>![...m.findings.map(f=>f.observation.column),...m.inFile.map(p=>p.column)].includes(c.column));
 
 // ---------- drawing data (pure): the charts read the uploaded files in the browser, nothing is sent again ----------
 // RFC 4180 CSV: quoted cells, doubled quotes, CRLF and a leading byte-order mark; blank lines are skipped.
@@ -313,7 +360,8 @@ function saSummary(model,health,curTable,curHeader){
   const status=cells.some(c=>c.state==='changed')?'changed':cells.some(c=>c.state==='skipped')?'skipped':'ok';
   return {name,mean:st.n?Number(st.mean.toPrecision(6)):null,status};
  });
- return {state:model.state,findings:model.count,records:model.records,columns};
+ // ``problems`` (definite problems among the findings) lets the history page tell "only changes to review" apart.
+ return {state:model.state,findings:model.count,...(Number.isInteger(model.problems)?{problems:model.problems}:{}),records:model.records,columns};
 }
 // A numeric column's chart data, computed once from the files and saved with the analysis, so a reopened result draws
 // the same chart without the files.
@@ -368,7 +416,7 @@ function saAlert(r){
  return {file:r.fileName,n:r.summary.findings,headline:first?saHeadline(first.finding,first.observation):null};
 }
 
-if(typeof module!=='undefined')module.exports={saSeverity,saSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saNoCommon,saCodes,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -434,10 +482,11 @@ async function saAnalyse(refs,file,asOf,example=null){
   // The files are read again here only to draw them; every judgement above came from the server's checks.
   const [refTables,curTable]=await Promise.all([Promise.all(refs.map(async f=>saParseCsv(await f.text()))),file.text().then(saParseCsv)]);
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
-  const model=saModel(comparison,record,profile,saLimitHits(curTable,saLabels),refRates),health=saHealth(comparison,refHeader,curHeader);
+  const model=saModel(comparison,record,profile,saLimitHits(curTable,saLabels),refRates),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
-   comparison,refHeader,curHeader,health,series,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
+   comparison,refHeader,curHeader,health,series,codes,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
+  if(saNoCommon(result))result.summary.mismatch=true;  // the history then shows the same single message
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
  saBusy=false;saResult=result;saError=error;
@@ -752,7 +801,7 @@ function saWatchPanel(){
 async function saSave(seq){
  const r=saResult;
  const view={comparison:r.comparison,record:r.record,profile:r.profile,refHeader:r.refHeader,curHeader:r.curHeader,health:r.health,
-  series:r.series,example:r.example,notes:r.notes,limits:r.model.limitHits,refRates:r.model.refRates};
+  series:r.series,example:r.example,notes:r.notes,limits:r.model.limitHits,refRates:r.model.refRates,codes:r.codes||[]};
  try{
   const saved=await request('/api/analyses/save','POST',JSON.stringify({file:r.fileName,references:r.refNames,as_of:r.body.as_of??null,
    summary:r.summary,run_id:null,view}),JSON_HEADERS);
@@ -837,7 +886,7 @@ async function saOpenSaved(id){
   const v=item.view;
   saResult={model:saModel(v.comparison,v.record,v.profile,v.limits||[],v.refRates||null),record:v.record,profile:v.profile,body:{as_of:item.as_of},example:v.example||null,
    refNames:item.references,fileName:item.file,notes:v.notes||[],comparison:v.comparison,refHeader:v.refHeader,curHeader:v.curHeader,
-   health:v.health,series:v.series||{},summary:item.summary,savedId:item.id,savedAt:item.saved_at,review:item.review||null,reopened:true};
+   health:v.health,series:v.series||{},codes:v.codes||[],summary:item.summary,savedId:item.id,savedAt:item.saved_at,review:item.review||null,reopened:true};
   saAi=item.ai||{state:'not_asked'};
   navigate('/analyze');
   if(item.run_id){
@@ -982,11 +1031,16 @@ function saZone(kind){
  };
  return zone;
 }
+function saFileLimitsText(){
+ const mb=b=>N(b/1e6)+' MB';
+ return t('sa.filelimits',{rows:N(SA_LIMITS.rows),columns:N(SA_LIMITS.columns),csv:mb(SA_LIMITS.csvBytes),file:mb(SA_LIMITS.fileBytes)});
+}
 function saFilesPanel(){
  const f=saFields();
  return h('section',{class:'panel sa-files','aria-labelledby':'sa-files-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')}),h('small',{text:t('sa.files.local')})),
   h('div',{class:'sa-zones'},saZone('refs'),h('span',{class:'sa-vs','aria-hidden':'true',text:'vs'}),saZone('file')),
+  h('p',{class:'hint sa-file-limits',id:'sa-file-limits',text:saFileLimitsText()}),
   saLibraryRow(),
   h('div',{class:'sa-run-row'},
    h('div',{class:'bl-field sa-asof'},h('label',{for:f.asOf.id,text:t('sa.asof.label')}),f.asOf,h('small',{text:t('sa.asof.x')})),
@@ -1011,7 +1065,27 @@ const SA_TONE={inconsistent:'warn',consistent:'ok',consistent_partial:'info'};
 function saTile(label,value,tone,note){
  return h('div',{class:'sa-tile '+(tone||'')},h('dt',{text:label}),h('dd',{},h('span',{class:'sa-tile-v',text:value}),note?h('small',{text:note}):null));
 }
+// No data column of the new file is in the reference (the time column aside): the file is from another device or in
+// another layout, so the page says that once instead of a missing and an added card for every column.
+function saNoCommon(r){
+ const time=new Set((r.profile?.columns||[]).filter(c=>c.role==='timestamp').map(c=>c.name));
+ const ref=new Set(r.refHeader||[]),data=(r.curHeader||[]).filter(n=>!time.has(n));
+ return ref.size>0&&data.length>0&&!data.some(n=>ref.has(n));
+}
+function saMismatch(r){
+ return h('section',{class:'panel sa-verdict inconsistent',id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
+  h('div',{class:'sa-verdict-top'},
+   h('span',{class:'sa-mark warn'},saIcon('warn')),
+   h('div',{class:'sa-verdict-copy'},
+    h('p',{class:'sa-kicker',text:t('sa.verdict.kicker')}),
+    h('h2',{id:'sa-verdict-title',text:t('sa.mismatch.title')}),
+    h('p',{class:'sa-verdict-x',text:t('sa.mismatch.x',{ref:r.refHeader.join(', '),file:r.curHeader.join(', ')})}),
+    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.mismatch.do')})),
+    h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})})),
+    saSavedNote(r))));
+}
 function saVerdict(r){
+ if(saNoCommon(r))return saMismatch(r);
  const m=r.model,c=r.health.counts,vol=r.comparison.measurements.volume,tone=SA_TONE[m.state];
  return h('section',{class:'panel sa-verdict '+m.state,id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
   h('div',{class:'sa-verdict-top'},
@@ -1023,12 +1097,13 @@ function saVerdict(r){
     m.inFile.length?h('p',{class:'sa-split',text:t('sa.split',{diff:N(m.differences),file:N(m.inFile.length)})}):null,
     m.usual?.length?h('div',{class:'sa-split sa-usual'},h('p',{text:t('sa.usual.rule')}),h('ul',{},m.usual.map(u=>h('li',{text:saUsualText(u)})))):null,
     saDirtyShown(m).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyShown(m).map(snName).join(', ')})}):null,
+    saCodesWithoutCard(r.codes,m).length?h('p',{class:'sa-split sa-code',text:t('sa.codes.other',{list:saCodesWithoutCard(r.codes,m).map(c=>snName(c.column)+': '+saCodeItems([c])).join('; ')})}):null,
     h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t(saNextAction(m))})),
     h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
     r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,
     saSavedNote(r))),
   h('dl',{class:'sa-tiles'},
-   saTile(t('sa.tile.findings'),N(m.count),m.count?'warn':'ok',t(m.count?'sa.tile.findings.x':'sa.tile.findings.none')),
+   (ft=>saTile(t(ft.label),N(ft.value),ft.tone,t(ft.note.key,Object.fromEntries(Object.entries(ft.note.params).map(([k,v])=>[k,N(v)])))))(saFindingsTile(m)),
    saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):t('sa.tile.checks.all')),
    saTile(t('sa.tile.records'),`${saRange(vol.baseline_min,vol.baseline_max)} → ${N(m.records)}`,'',t('sa.tile.records.x')),
    saTile(t('sa.tile.columns'),`${N(r.refHeader.length)} → ${N(r.curHeader.length)}`,'',t('sa.tile.columns.x'))),
@@ -1208,6 +1283,7 @@ function saFinding(item,i,r,byId,obsById){
   h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
    h('span',{class:'sa-check'},h('span',{text:name}),o.column?h('code',{text:snName(o.column)}):null)),
   h('h3',{class:'sa-headline',text:saHeadlineText(f,o)}),
+  saCodeNote(r.codes,o.column),
   saAlso(item.also),
   saMetrics(f),
   saChart(item,r),
@@ -1233,7 +1309,7 @@ function saFindings(r){
      h('ol',{class:'sa-finding-list',start:String(SA_TOP+1)},problems.slice(SA_TOP).map((c,i)=>c.make(i+SA_TOP)))):null,
     changes.length?h('details',{class:'sa-fold sa-changes',id:'sa-changes',open:saPrinting||null},
      h('summary',{},h('strong',{text:t('sa.changes.title',{n:N(changes.length)})}),h('span',{class:'sa-changes-list',text:' '+t('sa.changes.list',{list:saChangeNames(changes.map(c=>c.item))})})),
-     h('p',{class:'hint',text:t('sa.changes.x')}),
+     h('p',{class:'hint',text:t(saChangesKey(r.model,changes.map(c=>c.item)))}),
      h('ol',{class:'sa-finding-list',start:String(problems.length+1)},changes.map((c,i)=>c.make(problems.length+i)))):null];
   })());
 }
@@ -1255,6 +1331,11 @@ const SA_IF=['empty_rate','type_mismatch','duplicate_rows','constant_column','ou
 const saNum=v=>v===null||v===undefined?'—':Number(v).toLocaleString(locale(),{maximumFractionDigits:4});
 // The other checks that saw the same records (folded into this card, not counted again).
 const saAlso=also=>also?.length?h('p',{class:'sa-also',text:t('sa.if.also',{list:also.map(c=>c==='physical_limit'?t('sa.if.limit.name'):tt('pf.check.'+c,c)).join(', ')})}):null;
+const saCodeItems=codes=>codes.map(c=>t('sa.code.item',{value:c.value,n:N(c.count)})).join(', ');
+function saCodeNote(codes,column){
+ const mine=(codes||[]).filter(c=>c.column===column);
+ return mine.length?h('p',{class:'sa-code'},saIcon('info'),h('span',{text:t('sa.code',{list:saCodeItems(mine)})})):null;
+}
 function saInFileCard(p,i,r=null){
  return h('li',{class:'sa-finding sa-infile'},
   h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
@@ -1263,6 +1344,7 @@ function saInFileCard(p,i,r=null){
   h('h3',{class:'sa-headline',text:saInFileHeadline(p)}),
   h('p',{class:'hint',text:p.check==='physical_limit'?t('sa.if.limit.x'):tt('pf.explain.'+p.check,'')}),
   p.records.length?h('p',{class:'sa-records',text:t('sa.if.records',{list:p.records.slice(0,10).map(N).join(', ')})}):null,
+  saCodeNote(r?.codes,p.column),
   saAlso(p.also),
   r&&p.column&&SA_IF_CHART.includes(p.check)?saLineChart(p.column,r):null,
   h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.do.'+(SA_DO.includes(p.check)?p.check:'other'))})));
@@ -1331,11 +1413,11 @@ function renderSensor(){
   saBatchPanel(),
   saWatchPanel(),
   r?saVerdict(r):null,
-  r&&r.model.count?saFindings(r):null,
+  r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
   r?saComments():null,
   r?saReviewPanel(r):null,
   r&&(!r.reopened||afRun)?afPanel():null,
-  r?saFold('sa.fold.matrix',saMatrix(r)):null,
+  r&&!saNoCommon(r)?saFold('sa.fold.matrix',saMatrix(r)):null,
   r?saFold('sa.fold.profile',profilePanel(r.profile)):null,
   r?saFold('sa.fold.names',snPanel(r)):null,
   saLimits()].filter(Boolean));

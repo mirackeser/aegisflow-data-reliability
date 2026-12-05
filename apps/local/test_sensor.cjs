@@ -403,3 +403,75 @@ console.log('sensor analysis core verified.');
  global.language='tr';assert.match(t('sa.usual.rule'),/referansın tüm aralığı içinde/);global.language='en';
  console.log('severe changes verified.');
 }
+
+{
+ // Final round (fix/son-tur). Each block reproduces one review item.
+ const S=require('./sensor.js'),assert=require('assert');
+ const {t,tt,STRINGS}=require('./strings.js');
+ Object.assign(global,{t,tt,locale:()=>'en-GB',N:n=>Number(n).toLocaleString('en-GB')});global.language='en';
+ const both=(key,fn)=>{global.language='en';const en=fn(t(key));global.language='tr';const tr=fn(t(key));global.language='en';return [en,tr];};
+ // A1: a distribution shift larger than the reference column's whole range is a problem. The review's case: temp about
+ // 20 (range 3.4 in the reference), flow about 5 (range 6.2); the new file has the columns swapped.
+ const ref={records:1000,columns:[{name:'ts',role:'timestamp'},{name:'temp',role:'numeric',min:18.3,max:21.7},{name:'flow',role:'numeric',min:1.9,max:8.1}],findings:[]};
+ const rates=S.saRefRates([ref]);
+ const shift=(column,from,to)=>({check:'distribution_shift',column,detail:{baseline_mean:from,current_mean:to,psi:9}});
+ assert.ok(Math.abs(S.saShiftSeverity(shift('temp',20,5),rates)-15/3.4)<1e-9);
+ assert.equal(S.saShiftSeverity(shift('temp',20,5),{...rates,_ranges:undefined}),null);      // saved before ranges
+ assert.equal(S.saShiftSeverity({check:'distribution_shift',column:'temp',detail:{psi:9}},rates),null); // no means
+ assert.equal(S.saShiftSeverity(shift('x',1,2),{_ranges:true,'range|x':0}),Infinity);          // constant reference
+ assert.equal(S.saShiftSevere(shift('temp',20,5),rates),true);
+ assert.equal(S.saShiftSevere(shift('temp',20,23.3),rates),false);   // 3.3 of a 3.4 range: still a change
+ assert.equal(S.saShiftSevere({...shift('temp',20,5),check:'level_shift'},rates),false); // only distribution shifts
+ const cmp=findings=>({findings,not_evaluated:[],records:1000,as_of:null,source_sha256:'x',baseline_digest:'y'});
+ const obs=(i,column)=>({id:'obs-'+i,source:'baseline',check:'distribution_shift',column});
+ const swap=S.saModel(cmp([shift('temp',20,5),shift('flow',5,20)]),{observations:[obs(1,'temp'),obs(2,'flow')],hypotheses:[]},null,[],rates);
+ assert.deepEqual([swap.state,swap.problems,swap.changes],['inconsistent',2,0]);
+ assert.equal(S.saTitle(swap),'2 problems found');
+ const half=S.saModel(cmp([shift('temp',20,10)]),{observations:[obs(1,'temp')],hypotheses:[]},null,[],rates);
+ assert.deepEqual([half.problems,half.changes],[1,0]);
+ const mild=S.saModel(cmp([shift('temp',20,21)]),{observations:[obs(1,'temp')],hypotheses:[]},null,[],rates);
+ assert.deepEqual([mild.problems,mild.changes],[0,1]);
+ // A2: the changes panel's text says "within the range" only when every card's size was compared with it.
+ assert.equal(S.saChangesKey(mild,mild.findings),'sa.changes.x');
+ const old=S.saModel(cmp([shift('temp',20,21)]),{observations:[obs(1,'temp')],hypotheses:[]},null,[],{});
+ assert.equal(S.saChangesKey(old,old.findings),'sa.changes.x.unknown');
+ assert.equal(S.saChangesKey(mild,[{check:'outlier',column:'flow',detail:{peak:2}}]),'sa.changes.x');
+ assert.equal(S.saChangesKey(mild,[{check:'outlier',column:'flow',detail:{}}]),'sa.changes.x.unknown');
+ assert.deepEqual(both('sa.changes.x',x=>/whole range/.test(x)||/tüm aralığından büyük değil/.test(x)),[true,true]);
+ assert.deepEqual(both('sa.changes.x.unknown',x=>/within|içinde/.test(x)),[false,false]);
+ // A3: with only changes, neither the tile nor the summary text says "problem"; both use the title's number and words.
+ assert.equal(S.saOnlyChanges(mild),true);assert.equal(S.saOnlyChanges(swap),false);
+ const tile=S.saFindingsTile(mild);
+ assert.deepEqual([tile.label,tile.value,tile.note.key],['sa.tile.changes',1,'sa.tile.changes.x']);
+ assert.equal(S.saVerdictKey(mild),'sa.verdict.changes.x');
+ const brief=S.saBrief({connected:true,model:mild});
+ assert.deepEqual([brief.happened.key,brief.happened.params],['sa.brief.changes',{n:1}]);
+ for(const key of ['sa.tile.changes','sa.tile.changes.x','sa.verdict.changes.x','sa.brief.changes','sa.brief.changes.one','sa.title.onlychanges'])
+  assert.deepEqual(both(key,x=>/problem|sorun/i.test(x)),[false,false],key);
+ global.language='tr';assert.equal(S.saTitle(mild),'İncelenmesi gereken 1 değişim var');assert.equal(t('sa.brief.changes',{n:1}),'İncelenmesi gereken 1 değişim var.');global.language='en';
+ const mixedTile=S.saFindingsTile({...swap,changes:3});
+ assert.deepEqual([mixedTile.label,mixedTile.value,mixedTile.note],['sa.tile.findings',2,{key:'sa.tile.findings.more',params:{n:3}}]);
+ assert.deepEqual(S.saFindingsTile({state:'consistent',count:0,problems:0,changes:0}).note.key,'sa.tile.findings.none');
+ // The summary line under the title counts findings, not problems, in both languages.
+ assert.deepEqual(both('sa.split',x=>/problem|sorun/i.test(x)),[false,false]);
+ // The saved summary carries the problems so the history can tell "only changes" apart.
+ const sum=S.saSummary({...mild,records:1000},{columns:[]},S.saParseCsv('v\n1\n'),['v']);
+ assert.deepEqual([sum.findings,sum.problems],[1,0]);
+ // B5: the limits shown under the upload area are the engine's (the Python test checks them against the engine).
+ assert.deepEqual(S.SA_LIMITS,{rows:20000,columns:40,csvBytes:1000000,fileBytes:S.SA_MAX_BYTES});
+ // B6: repeated -999, -9999 and 9999 are named as possible error codes; a single one, or 999, is not.
+ const table=S.saParseCsv('ts,temp,flow,p\n1,-999,5,999\n2,-999.0,9999,999\n3,20,9999,1000\n4,-9999,5,999\n');
+ assert.deepEqual(S.saCodes(table),[{column:'temp',value:'-999',count:2},{column:'flow',value:'9999',count:2}]);
+ assert.deepEqual(S.saCodesWithoutCard(S.saCodes(table),{findings:[{observation:{column:'temp'}}],inFile:[]}),[{column:'flow',value:'9999',count:2}]);
+ assert.deepEqual(both('sa.code',x=>/possible error code|olası hata kodu/i.test(x)),[true,true]);
+ // B7: a file with no data column in common with the reference gets one message; a shared time column does not count.
+ const r=(refHeader,curHeader)=>({refHeader,curHeader,profile:{columns:curHeader.map(name=>({name,role:name==='ts'?'timestamp':'numeric'}))}});
+ assert.equal(S.saNoCommon(r(['ts','temp','flow'],['a','b'])),true);
+ assert.equal(S.saNoCommon(r(['ts','temp','flow'],['ts','a','b'])),true);
+ assert.equal(S.saNoCommon(r(['ts','temp','flow'],['ts','temp','b'])),false);
+ assert.equal(S.saNoCommon(r(['ts','temp'],['ts'])),false);
+ const mb=S.saBrief({connected:true,model:swap,mismatch:true});
+ assert.deepEqual([mb.happened.key,mb.next.key],['sa.brief.mismatch','sa.next.mismatch']);
+ assert.deepEqual(both('sa.mismatch.title',x=>x),['The file\'s structure does not match the reference','Dosya yapısı referansla uyuşmuyor']);
+ console.log('final-round review items verified.');
+}

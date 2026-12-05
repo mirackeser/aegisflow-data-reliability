@@ -1,8 +1,17 @@
 # Results in one page (for the thesis)
 
-This page uses only measured numbers. Sections 1–3 were re-measured on 2026-12-04 with the current code. Each section
-names the report or tool that produced its numbers, and every result can be re-run. Numbers in square brackets are 95 %
-Wilson intervals.
+**In three sentences.**
+1. The core of AegisFlow is rule-based: fixed checks compare a new sensor file with a reference and with itself, and
+   fixed probes test which candidate explanations the measurements support.
+2. Artificial intelligence only advises: a local model (`qwen3:4b`) adds a suggestion that the Judge checks, and the
+   result is the same without it (see the [demo](../demo.md), section "Model kapalıyken").
+3. Precision on real data is unknown: real data has no fault labels, so only planted faults were measured, and the
+   share of warnings that are real faults cannot be computed.
+
+This page uses only measured numbers. Sections 1–3 were re-measured on 2026-12-04 with the current code, and again on
+2026-12-05 after the distribution-shift rule in section 2; no number in sections 1–3 changed. Each section names the
+report or tool that produced its numbers, and every result can be re-run. Numbers in square brackets are 95 % Wilson
+intervals.
 
 ## 1. Synthetic data: false alarms
 
@@ -44,6 +53,18 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 - The threshold is therefore 1. Before this rule, 4 of the 16 spikes and 4 of the 18 unit errors found were under
   "Problems".
 
+**Rule for distribution shifts** (added 2026-12-05).
+- A distribution shift whose mean moved more than the reference column's whole observed range is a problem. The size
+  is |new mean − reference mean| ÷ (reference max − min), the same threshold of 1 as for spikes.
+- On the unmodified pairs the 132 distribution shifts measured at most 0.96. The 12 shifts of planted unit errors
+  measured 1.03 to 4.21, and the 11 of planted calibration offsets at most 0.32.
+- Before this rule all 12 unit-error shifts were changes to review; now none is. The counts in the table above did not
+  change, because each of those unit errors already had a problem card on its column.
+- The review's synthetic case (temperature about 20 °C with sd 0.5, flow about 5 with sd 1, 1000 rows) now gives
+  problems, not changes: with the two columns swapped, 2 problems; with temperature halved, 1 problem.
+- Source: `shift_sizes` in the output of [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fault_trial.cjs);
+  the synthetic case is in `apps/local/test_shift_severity_inputs.py` and `apps/local/test_sensor.cjs`.
+
 ## 3. Unmodified real data: how much the tool reports
 
 These are the same 26 pairs at normal, before any fault was planted. None came out clean.
@@ -75,6 +96,9 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 - **One real dataset.** The data comes from one device in one city over one year.
 - **Small offsets stay changes.** A calibration offset that no probe supports and that stays within the reference's
   range is a change to review: 9 of the 13 offsets found are there.
+- **Slow drifts stay changes.** A synthetic temperature rising slowly by 3 °C over 1000 rows (sd 0.5) gave one change
+  to review and no problem: its mean moved less than the reference's range (checked once on the analysis page,
+  2026-12-05).
 - **The reference matters.** On real data the tool needs a reference from comparable conditions (season, operating
   mode).
   - Against a March reference, November NOx jumps exceed March's whole range and count as problems.

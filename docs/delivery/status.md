@@ -980,3 +980,50 @@ No rule, threshold or screen changed.
   review, and 36 of 36 agents at work.
 - **Limits.** The demo lists five limits taken from `docs/evaluation` only.
 - **Setup.** The README install command was checked in a new virtual environment (Python 3.14.6).
+
+## Increment 91 — final round: severe distribution shifts, the page's words, a shorter menu
+
+Each item was reproduced before it was changed.
+
+- **Distribution shifts larger than the reference's range are problems.** Before, a shift whose mean moved more than
+  the reference column's whole range (columns swapped, a column halved) stayed a change to review. The size rule of
+  increment 89 now applies to distribution shifts too, with the same threshold of 1. On the 26 real fortnight pairs
+  the 132 unmodified shifts measured at most 0.96, and planted unit errors 1.03 to 4.21. Measured before and after
+  (the trial tool now reports `shift_sizes`):
+
+  | | Before | After |
+  | --- | --- | --- |
+  | Planted unit-error shifts that were only changes to review | 12 of 12 | 0 of 12 |
+  | Planted faults found (normal · sensitive · loose) | 104 · 106 · 108 | 104 · 106 · 108 |
+  | Of these under "Problems" | 93 · 94 · 95 | 93 · 94 · 95 |
+  | Unmodified pairs: problem median (largest), normal | 3 (16) | 3 (16) |
+  | 30 healthy generated pairs with a finding (normal · sensitive · loose) | 0 · 2 · 0 | 0 · 2 · 0 |
+
+- **Consistent words.** The text of "Changes to review" now says what was measured, and says so only when every card's
+  size could be compared with the reference's range. With only changes, the first tile reads "Changes to review" and
+  neither it nor the summary says "problem". The line under the title counts "findings". The history uses the same
+  titles, and its latest-analysis line keeps problems and changes apart.
+- **Turkish rejections.** Row, column, size and empty-file rejections are shown in the page's language. A test makes
+  the engine raise each one and checks that the page has a translation for it.
+- **Limits under the upload area.** 20,000 rows, 40 columns, 1 MB as CSV, 5 MB as uploaded. The limits were not
+  changed. Their cost was measured (engine steps of one analysis, two four-column files):
+
+  | Rows | Engine time | Peak memory added |
+  | --- | --- | --- |
+  | 20,000 | 0.6 s | 34 MB |
+  | 50,000 | 1.4 s | 82 MB |
+  | 100,000 | 2.7 s | 153 MB |
+  | 200,000 | 5.9 s | 312 MB |
+  | 500,000 | 16.1 s | 687 MB |
+
+- **Possible error codes.** A repeated -999, -9999 or 9999 is named on its column's card as a possible error code,
+  never as a verdict.
+- **No common column.** A file with no data column in common with the reference gets one message, "The file's
+  structure does not match the reference", on the page and in the history.
+- **Menu.** Analysis, History, Agent office and Quality. The order-CSV pages, the command centre and the capability
+  map are hidden, not deleted: their addresses open the analysis page. The agent flow, incident and report pages stay
+  reachable because other pages link to them. The order sidebar is hidden on the pages the menu keeps.
+- **Documents.** The README is five sections (goal, setup, demo, results, limits) with a screenshot of the analysis
+  page instead of the plant GIF. `docs/README.md` names five documents for the thesis. The demo records the run with
+  the local model unreachable: "Model cevap vermedi", 34 of 36 agents. The thesis summary opens with the rule-based
+  core, the advisory model and the unknown precision on real data.

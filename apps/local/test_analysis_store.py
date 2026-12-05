@@ -89,6 +89,23 @@ class AnalysisStoreTests(unittest.TestCase):
         ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]
         self.assertEqual([item["id"] for item in store.overview()["analyses"]], ids[:1:-1])
 
+    def test_optional_problem_count_and_structure_mismatch(self):
+        # Final round: the history tells "only changes to review" and "no column in common" apart. Both keys are optional
+        # so analyses saved before them still load and save unchanged.
+        store = AnalysisStore(self.tmp.name)
+        summary = analysis()["summary"]
+        plain = store.save(analysis())
+        self.assertNotIn("problems", store.get(plain["id"])["summary"])
+        changes = store.save(analysis(summary={**summary, "problems": 0}))
+        self.assertEqual(store.get(changes["id"])["summary"]["problems"], 0)
+        mismatch = store.save(analysis(summary={**summary, "problems": 2, "mismatch": True}))
+        self.assertEqual([store.get(mismatch["id"])["summary"][k] for k in ("problems", "mismatch")], [2, True])
+        for bad in ({**summary, "problems": 3}, {**summary, "problems": -1}, {**summary, "problems": True},
+                    {**summary, "problems": "1"}, {**summary, "mismatch": False}, {**summary, "mismatch": 1},
+                    {**summary, "state": "consistent", "mismatch": True}, {**summary, "other": 1}):
+            with self.assertRaises(InputRejected, msg=str(bad)):
+                store.save(analysis(summary=bad))
+
     def test_refusals(self):
         store = AnalysisStore(self.tmp.name)
         summary = analysis()["summary"]

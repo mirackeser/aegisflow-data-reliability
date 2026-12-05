@@ -34,8 +34,9 @@ The first run of the sensor analysis on data that was not generated for this pro
 
 ## Results
 
-All numbers below were measured on 2026-12-04 with the current code, at normal unless stated. "Without the reference
-rule" is the same analysis with in-file spikes and level shifts not judged against the reference.
+All numbers below were measured on 2026-12-04 with the current code, at normal unless stated, and re-measured on
+2026-12-05 after the distribution-shift rule below; none changed. "Without the reference rule" is the same analysis
+with in-file spikes and level shifts not judged against the reference.
 
 | New file | Without the reference rule | Now: problems · changes to review | What the problems are |
 | --- | --- | --- | --- |
@@ -44,7 +45,7 @@ rule" is the same analysis with in-file spikes and level shifts not judged again
 | April, `-200` blank | 23 | 4 · 4 | empty rate up in CO, NMHC, NO₂ and NOx (the April analyser outages) |
 | November, `-200` blank | 33 | 6 · 14 | NMHC empty all month (role and empty-rate change); distribution shifts in RH and S3_NOx with a fault mechanism a probe supports; a NOx spike group and level shift larger than March's whole range |
 
-The changes to review are distribution shifts, and spikes and level shifts within the reference's range.
+The changes to review are distribution shifts, spikes and level shifts, each within the reference's range.
 
 The faults the device produced on its own were all found, and all are under "Problems":
 - the dead NMHC analyser in November;
@@ -87,6 +88,20 @@ or level-shift group:
 
 A jump larger than everything the reference showed cannot come from the variation the reference showed. Above 1, all
 planted spikes and unit-error jumps become problems, against one group on unmodified data.
+
+## How distribution shifts are judged
+
+A distribution shift (a different mean or spread than the reference's) **is a problem** when the column's mean moved
+more than the reference column's whole observed range (max − min), and **a change to review** otherwise. The same
+threshold of 1 as above, measured at normal on the 26 pairs below (`shift_sizes` in the trial tool's output):
+
+| Distribution shifts | Mean shift ÷ reference range | Changes to review |
+| --- | --- | --- |
+| Unmodified: 132 | 0.02 to 0.96 | 99 (the other 33 have a probe-supported mechanism) |
+| Planted ×10 unit errors: 12 | 1.03 to 4.21 | 0 (before this rule: 12) |
+| Planted +2 SD offsets: 11 | 0.10 to 0.32 | 9 |
+
+No month file in the table at the top has a distribution shift above 1 against March.
 
 ## Planted faults on real data (measured)
 
