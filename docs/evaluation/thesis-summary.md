@@ -8,8 +8,8 @@
 3. Precision on real data is unknown: real data has no fault labels, so only planted faults were measured, and the
    share of warnings that are real faults cannot be computed.
 
-This page uses only measured numbers. Sections 1–3 were re-measured on 2026-12-04 with the current code, and again on
-2026-12-05 after the distribution-shift rule in section 2; no number in sections 1–3 changed. Each section names the
+This page uses only measured numbers. Sections 1–3 were last re-measured on 2026-12-05, after the level-shift
+persistence rule (a level shift must also move the level); section 5 lists what that rule changed. Each section names the
 report or tool that produced its numbers, and every result can be re-run. Numbers in square brackets are 95 % Wilson
 intervals.
 
@@ -33,22 +33,23 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 | Fault (20 planted each) | Found, normal | Of these, under "Problems" |
 | --- | --- | --- |
 | Spike (+10 standard deviations, 3 values) | 16 | 16 |
-| Stuck sensor (24 h) | 18 | 17 |
+| Stuck sensor (24 h) | 19 | 17 |
 | Calibration offset (+2 standard deviations, half the window) | 13 | 4 |
-| Unit error (×10, half the window) | 18 | 17 |
+| Unit error (×10, half the window) | 19 | 17 |
 | Dropout (48 h empty) | 19 | 19 |
 | Duplicate rows (5) | 20 | 20 |
-| **All** | **104 / 120** | **93** |
+| **All** | **106 / 120** | **93** |
 
-- **Other sensitivities.** Sensitive found 106 / 120 (94 under "Problems") and loose 108 / 120 (95).
+- **Other sensitivities.** Sensitive found 107 / 120 (95 under "Problems") and loose 109 / 120 (96).
 - **Counting rule.** A fault is found only when a new check appears on the planted column, compared with the same
   window unmodified. These counts are therefore a lower bound.
-- **Where the rest appear.** The other 11 found faults are under the folded "Changes to review".
+- **Where the rest appear.** The other 13 found faults are under the folded "Changes to review".
 
 **Rule for spikes and level shifts.**
 - A spike or level shift whose largest jump exceeds the reference column's whole observed range (max − min) is a
   problem.
-- On unmodified pairs the ratio was at most 0.94 for spikes and 0.96 for level shifts, except one level shift at 1.55.
+- On unmodified pairs the ratio was at most 0.94 for the 89 spike groups; of the 70 level-shift groups, one measured
+  1.16 and all others at most 1.
 - Planted spikes found were at least 1.12, and the jumps of planted unit errors at least 2.97.
 - The threshold is therefore 1. Before this rule, 4 of the 16 spikes and 4 of the 18 unit errors found were under
   "Problems".
@@ -71,16 +72,17 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 
 | | Median per pair | Largest |
 | --- | --- | --- |
-| All findings | 14 | 31 |
-| Problems | 3 | 16 |
-| Changes to review (folded) | 10 | 21 |
+| All findings | 14 | 32 |
+| Problems | 3 | 15 |
+| Changes to review (folded) | 10 | 23 |
 
 - **Effect of the spike rule.** Over the 26 pairs, problems went from 115 to 118 cards. The median stayed 3 and the
   largest went from 14 to 16.
-- **Cards by check.** Of the 369 cards:
+- **Effect of the persistence rule.** Problems went from 118 to 117 cards, and the largest per pair from 16 to 15.
+- **Cards by check.** Of the 373 cards:
   - distribution shift 132;
-  - spikes 88;
-  - level shift 67;
+  - spikes 89;
+  - level shift 70;
   - empty-rate change 48;
   - empty values 33;
   - role change 1.
@@ -91,19 +93,57 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 
 ## 4. Limits
 
-- **No natural fault labels.** Detection on real data was measured only on planted faults. Precision on real data
-  cannot be computed.
+- **The core is rule-based.** Fixed checks and fixed probes decide every finding and every "possible explanation".
+  The local model only adds an advisory suggestion, which the Judge checks; with the model off the findings are the
+  same (see the [demo](../demo.md), "Model kapalıyken").
+- **No natural fault labels, so precision is unknown.** Detection on real data was measured only on planted faults.
+  How many of the warnings on unmodified real data are real faults was not measured.
 - **One real dataset.** The data comes from one device in one city over one year.
-- **Small offsets stay changes.** A calibration offset that no probe supports and that stays within the reference's
-  range is a change to review: 9 of the 13 offsets found are there.
+- **Small and slow shifts may appear only as changes.** A calibration offset that no probe supports and that stays
+  within the reference's range is a change to review: 9 of the 13 offsets found are there.
 - **Slow drifts stay changes.** A synthetic temperature rising slowly by 3 °C over 1000 rows (sd 0.5) gave one change
   to review and no problem: its mean moved less than the reference's range (checked once on the analysis page,
   2026-12-05).
-- **The reference matters.** On real data the tool needs a reference from comparable conditions (season, operating
-  mode).
+- **Long healthy files get more chance warnings.** The spike threshold is fixed per value, so a longer file has more
+  chances to cross it. Measured on 40 seeded files of pure Gaussian noise (a time column and one value column), at
+  normal:
+
+  | Rows | Files with a spike or level shift | Before the persistence rule |
+  | --- | --- | --- |
+  | 1,000 | 0 / 40 | 0 / 40 |
+  | 20,000 | 6 / 40 | 7 / 40 (1 with a level shift) |
+  | 90,000 | 21 / 40 | 25 / 40 (5 with a level shift) |
+  | 100,000 | 22 / 40 | 25 / 40 (6 with a level shift) |
+
+  - All findings left are spikes.
+  - The tool profiles each file on its own. On the analysis page, a spike that the reference also has, about as often,
+    is left uncounted; that was checked on only one healthy 100,000-row pair (no finding).
+  - The threshold was not changed.
+  - Tool: [`tools/pure_noise_trial.py`](../../tools/pure_noise_trial.py).
+- **The reference decides the result.** On real data the tool needs a reference from comparable conditions (season,
+  operating mode).
   - Against a March reference, November NOx jumps exceed March's whole range and count as problems.
   - A reference that has the same fault hides it. The page names columns where the reference has spikes.
 - **Synthetic numbers are about synthetic data.** The generated series and pairs were built by the same authors as the
   checks.
 - **Model advice is advisory.** The local model's comment is advisory and checked by the Judge. No root cause, model
   accuracy on real incidents or production use is claimed.
+
+## 5. What the level-shift persistence rule changed (2026-12-05)
+
+A level shift must now also move the level: the medians of the 5 records before and after the jump differ by at least
+half the jump. It was added for a reported false level shift (a swing that came back to the same level) and was not
+tuned on any evaluation.
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| 30 generated healthy pairs, normal / sensitive / loose | 0 / 2 / 0 with a finding | 0 / 2 / 0 |
+| Real data, planted faults found, normal (under "Problems") | 104 (93) / 120 | 106 (93) / 120 |
+| Real data, unmodified pairs, problems median (largest) | 3 (16) | 3 (15) |
+| Simulated plant, false alarms in 20 fault-free hours (development / validation / held-out) | 5 / 6 / 1 | 1 / 3 / 0 |
+| Simulated plant, noise increase on `temp_c` that opened an incident (of 20) | 18 / 17 / 15 | 16 / 16 / 14 |
+| Profiling, development split, false level shifts on small-spike series | 1 / 31 | 0 / 31 |
+| Pure noise, 100,000 rows: files with a level shift (of 40) | 6 | 0 |
+
+Sources: [real-data-uci-air-quality.md](real-data-uci-air-quality.md), [plant.md](plant.md) and
+[profiling.md](profiling.md). Held-out had been looked at before this rule, so its rows are not a first look.

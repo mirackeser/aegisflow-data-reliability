@@ -97,4 +97,11 @@ The workbench's `/quality` page shows every evaluation above through `aegisflow_
 It reads each report's own numbers and normalises its rates to counts with a 95% Wilson interval, and it adds no
 measurement of its own. Headline rates pool the cases of a split across scenarios. Cases of one group or seed share data,
 so a pooled interval is optimistic, and the per-scenario tables are the conservative reading.
+
 - [Trial on real sensor data (UCI Air Quality)](real-data-uci-air-quality.md): the first run on data not generated for this project
+
+Since 2026-12-05 the page opens with the real-data trial: planted faults found at normal sensitivity, how many of the
+26 unmodified pairs came out clean (none), and precision shown as unknown. These numbers are read from
+[`real-data-uci-air-quality.md`](real-data-uci-air-quality.md); if that report is missing or its sentences no longer
+match, the panel is left out rather than showing old numbers. The simulated and synthetic sections follow, folded. The
+CSV-check section is labelled as order-file checks, not part of the sensor analysis.

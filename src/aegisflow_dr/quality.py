@@ -11,6 +11,7 @@ high}`` with a 95% Wilson interval and ``value`` None when the denominator is ze
 the split across scenarios; cases of one group or seed are correlated, so a pooled interval is optimistic.
 """
 import json
+import re
 from pathlib import Path
 
 from . import baseline_eval, check_evaluation, hypotheses_eval, plant_eval, profiling_eval
@@ -23,6 +24,7 @@ EVALUATIONS = Path(__file__).resolve().parents[2] / "fixtures" / "evaluations"
 PLANT_CASES = EVALUATIONS / "plant-cases-v1.json"
 AGENTS_CASES = EVALUATIONS / "agents-cases-v2.json"  # the latest agents evaluation (prompt version 3)
 AGENTS_V1_CASES = EVALUATIONS / "agents-cases-v1.json"  # the previous one (prompt version 2), kept for comparison
+REAL_DATA = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "real-data-uci-air-quality.md"
 HIGHER, LOWER = "higher", "lower"
 
 
@@ -156,6 +158,25 @@ def checks_card(report):
             "metrics": [metric(name, key) for name in results for key in ("precision", "recall")]}
 
 
+def real_data_card(text):
+    """The trial on real sensor data, read from its committed report: planted faults found at normal (and how many show
+    under "Problems"), unmodified pairs that came out clean, and their median findings. Precision is None: the data has
+    no fault labels, so the trial cannot tell true from false alarms. Unavailable when the report's sentences change."""
+    found = re.search(r"^\| \*\*All\*\* \| [^|]+ \| \*\*(\d+) \((\d+)\) / (\d+)\*\* \|", text, re.M)
+    clean = re.search(r"\*\*Unmodified pairs\.\*\* None of the (\d+) came out clean", text)
+    normal = re.search(r"^\| Normal \| \d+ \(\d+\) \| (\d+) \((\d+)\) \| (\d+) \((\d+)\) \|", text, re.M)
+    if not (found and clean and normal):
+        return {"id": "real_data", "available": False}
+    found_n, problems_n, planted = (int(g) for g in found.groups())
+    problems, problems_max, changes, changes_max = (int(g) for g in normal.groups())
+    return {"id": "real_data", "report": "docs/evaluation/real-data-uci-air-quality.md", "available": True,
+            "sensitivity": "normal", "found": rate(found_n, planted), "found_problems": rate(problems_n, planted),
+            "clean_pairs": rate(0, int(clean.group(1))),
+            "unmodified": {"problems": problems, "problems_max": problems_max, "changes": changes,
+                           "changes_max": changes_max},
+            "precision": None}
+
+
 def _saved(path, summarise, card, ident):
     if not path.exists():
         return {"id": ident, "available": False}
@@ -163,8 +184,10 @@ def _saved(path, summarise, card, ident):
 
 
 def summary():
-    """Every evaluation's card, in the order the page shows them."""
-    return {"version": VERSION, "splits": list(SPLITS), "evaluations": [
+    """The real-data trial, then every evaluation's card in the order the page shows them."""
+    return {"version": VERSION, "splits": list(SPLITS),
+            "real_data": real_data_card(REAL_DATA.read_text("utf-8")) if REAL_DATA.exists() else
+            {"id": "real_data", "available": False}, "evaluations": [
         _saved(PLANT_CASES, plant_eval.summarise_collected, plant_card, "plant"),
         _saved(AGENTS_CASES, agents_eval.summarise_collected, agents_card, "agents"),
         _saved(AGENTS_V1_CASES, agents_eval.summarise_collected, lambda r: agents_card(r, "agents_v1"), "agents_v1"),

@@ -46,17 +46,19 @@ python3 apps/local/workbench.py --state-dir /tmp/aegis-demo --open
 | --- | --- | --- |
 | 0:00–0:30 | Analiz sayfası açık. | Sağlam bir dönemin dosyası referanstır; yeni dosya onunla karşılaştırılır. |
 | 0:30–1:00 | `reference.csv` dosyasını **Referans dosyalar (sağlam)** alanına bırak. `sentetik_yeni_dosya.csv` dosyasını **Kontrol edilecek yeni dosya** alanına bırak. Hassasiyet **Normal (önerilen)** kalsın, kontrol zamanı boş kalsın. **Analiz et**'e tıkla. | Dosyanın tamamı incelenir, örnekleme yapılmaz. |
-| 1:00–2:30 | Sonucu ve iki bulguyu göster. | Araç bir neden kanıtlamaz; ölçümle desteklenen açıklamayı gösterir. Çalışmayan kontrolü de saklamaz. |
+| 1:00–2:30 | Sonucu ve iki bulguyu göster. | Araç bir neden kanıtlamaz; ölçümle desteklenen açıklamayı gösterir. Yapılmayan kontrolü de saklamaz: kontrol zamanı girilmediği için güncellik "isteğe bağlı, yapılmadı" görünür. |
 | 2:30–3:15 | **Yapay zekâ yorumu** ve **Ajan iş akışı** kutularını göster. İstersen **Ajan ofisinde izle →** bağlantısına tıkla. | Çekirdek kurallara dayalı kontrollerdir. Model yalnızca öneri verir; Hakem denetler. Model kapalı olsa da bulgular aynıdır. |
 | 3:15–4:00 | **Senin kararın** altında **Gerçek sorun**'u seç, ardından **Kararı kaydet**'e tıkla. | Son karar kişinindir. |
-| 4:00–4:30 | **PDF olarak kaydet**'e tıkla. | Tarayıcının yazdırma penceresi açılır; hedef olarak PDF seçilir. |
+| 4:00–4:30 | **PDF olarak kaydet**'e tıkla. | Tarayıcının yazdırma penceresi açılır; hedef olarak PDF seçilir. PDF'te kaydedilen karar yazar, karar düğmeleri yoktur. |
 | 4:30–5:00 | Üst menüden **Geçmiş**'e geç. | Her analiz bu bilgisayarda saklanır. |
 
 ## Ekranda beklenen sonuç
 
-Bu bölüm, 2026-12-05'te boş bir durum klasörüyle yukarıdaki adımlar uygulanarak ekranda görüldüğü gibi yazıldı. Sayfa
-dili Türkçeydi. Sonuç, **Analiz et**'e tıkladıktan sonra 1 saniyeden kısa sürede geldi (ölçülen 0,2 s). Ajan iş akışı
-ve model yorumu 6,3 saniyede tamamlandı.
+Bu bölüm, 2026-12-05'te boş bir durum klasörüyle yukarıdaki adımlar uygulanarak ekranda görüldüğü gibi yazıldı. Kapanış
+turundaki değişikliklerden sonra aynı gün, yine boş bir durum klasörüyle yeniden denendi ve ekrana göre güncellendi. Sayfa
+dili Türkçeydi. Sonuç, **Analiz et**'e tıkladıktan sonra 1 saniyeden kısa sürede geldi (ölçülen 0,2 s; yeniden denemede
+0,1 s). Ajan iş akışı ve model yorumu 6,3 saniyede tamamlandı (yeniden denemede 9,1 s; Ollama bu denemeden hemen önce
+başlatılmıştı).
 
 - **Yükleme alanının altı:** "Sınırlar: her dosya en fazla 100.000 veri satırı ve 40 sütun; CSV'ye çevrildiğinde en
   fazla 5 MB, yüklenen dosya en fazla 5 MB." (Sınırlar aynı gün yükseltildi; bu satır yükseltmeden sonra ekranda yeniden
@@ -65,11 +67,12 @@ ve model yorumu 6,3 saniyede tamamlandı.
 - **Öneri:** "Ne yapmalısın: Sensörün birimini ve kalibrasyonunu referans dönemle karşılaştır."
 - **Kutucuklar:**
   - SORUN 2 ("referans farkı ve dosya içi sorun");
-  - REFERANSLA UYAN KONTROL 12 / 13;
+  - REFERANSLA UYAN KONTROL 12 / 13 ("isteğe bağlı güncellik kontrolü yapılmadı");
   - KAYIT 400 → 400;
   - SÜTUN 4 → 4.
-- **Çalışmayan kontrol:** "13 kontrol çalıştı; 1 kontrol çalışamadı: Güncellik · ts — “Değerlendirme anı” verilmedi."
-  Bunun nedeni kontrol zamanının boş bırakılmasıdır.
+- **Kontroller:** "13 kontrolün hepsi çalıştı." ve "Güncellik kontrolü: isteğe bağlı, yapılmadı (kontrol zamanı
+  girilmedi)." Kontrol zamanı boş bırakıldığı için güncellik kontrolü yapılmaz; bu bir hata sayılmaz. Teknik tabloda
+  GÜNCELLİK hücresi "İsteğe bağlı, yapılmadı" gösterir.
 - **Bulgu 1 — Dağılım kayması, `pressure_kpa`:**
   - Ekranda "referansın yaklaşık 10 katı değer gösteriyor" yazar.
   - Ortalama 100,104'ten 999,457'ye çıkar. Dağılım değişimi (PSI) 5,943'tür; sınır 0,25'tir.
@@ -82,8 +85,13 @@ ve model yorumu 6,3 saniyede tamamlandı.
 - **Ajan iş akışı:**
   - "Tamamlandı. Görevi Planlayıcı aldı; Yönlendirici işi 19 uzmana yönlendirdi."
   - "36 ajanın 36 tanesi bu dosyada görev aldı."
-  - Ajan ofisinde 36 ajan tamamlandı, 0 ajan başarısız görünür.
-- **Karar:** **Kararı kaydet**'ten sonra "Karar kaydedildi" yazar ve düğme "Kararı güncelle" olur.
+  - Ajan ofisinde 36 ajan tamamlandı, 0 girdi yok, 0 ajan başarısız görünür.
+- **Karar:** **Kararı kaydet**'ten sonra "Karar kaydedildi" yazar; düğme "Kararı güncelle" olur ve yanında "Kararı
+  kaldır" çıkar.
+- **PDF:** Yazdırma görünümünde karar düğmeleri, not kutusu ve ajan listesi yoktur. Kaydedilen karar "Kişinin kararı:
+  Gerçek sorun (tarih)." olarak yazar; ajan iş akışından yalnızca iki satırlık özet kalır. Kutularda koyu zemin yoktur.
+  Bu görünüm tarayıcıda yazdırma kurallarıyla denetlendi: arka plan grafikleri açıkken okunmayan yazı 0. Yazdırma
+  penceresinin kendisi bu denetimde açılmadı.
 - **Geçmiş:**
   - Özet: "1 analiz · 1 sorunlu · 0 sorunsuz · kararların: 1 gerçek, 0 yanlış alarm, 0 inceleniyor, 0 bekliyor".
   - Son satırda: "Son: sentetik_yeni_dosya.csv, (tarih) — 2 sorun".
@@ -95,7 +103,8 @@ ve model yorumu 6,3 saniyede tamamlandı.
 
 Aynı adımlar 2026-12-05'te, modele ulaşamayan ikinci bir çalışma alanıyla ve boş bir durum klasörüyle denendi. Ollama
 durdurulmadı; bu çalışma alanı modeli boş bir bağlantı noktasında aradı. Sonuç 0,3 saniyede, ajan iş akışı 1,3 saniyede
-tamamlandı.
+tamamlandı. Kapanış turundan sonra, aynı gün Ollama çalışmıyorken yeniden denendi: başlık, kutucuklar, iki bulgu, yapay
+zekâ yorumu ve "36 ajanın 34 tanesi" satırı aşağıdakiyle aynı göründü.
 
 - **Aynı kalanlar:** başlık, kutucuklar, iki bulgu, olası açıklama (Birim değişikliği, ortanca oranı 9,988), karar ve
   geçmiş. Kurallara dayalı sonuç modele bağlı değildir.
@@ -112,22 +121,32 @@ Sunumda söylenecek: "Model kapalı olsa da kontroller ve sonuç aynıdır; yaln
 
 Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere dayanır.
 
-1. **Küçük kaymalar yalnızca "değişim" olarak çıkabilir.**
+1. **Çekirdek kurallara dayalıdır; yapay zekâ yalnızca öneri verir.**
+   - Bulguları ve "olası açıklama"ları sabit kontroller ve sabit sınamalar üretir.
+   - Yerel model yalnızca bir öneri ekler; Hakem bu öneriyi denetler. Model kapalıyken bulgular aynıdır
+     ([Model kapalıyken](#model-kapalıyken)).
+2. **Küçük ve yavaş kaymalar yalnızca "değişim" olarak çıkabilir.**
    - Gerçek veriye 20 kalibrasyon kayması (+2 standart sapma) yerleştirildi; normal ayarda bunların 13'ü bulundu.
    - Bulunan 13 kaymanın yalnızca 4'ü "Sorunlar" altındaydı; 9'u katlanmış "İncelenecek değişimler" altında kaldı.
+   - 1.000 kayıtta yavaşça 3 °C yükselen sentetik bir sıcaklık yalnızca bir incelenecek değişim verdi, sorun vermedi.
    - Kaynaklar: [thesis-summary.md](evaluation/thesis-summary.md) ve
      [real-data-uci-air-quality.md](evaluation/real-data-uci-air-quality.md).
-2. **Değiştirilmemiş gerçek veride de uyarı çıkıyor.**
+3. **Değiştirilmemiş gerçek veride de uyarı çıkıyor.**
    - Hata eklenmemiş 26 iki haftalık dosya çiftinin hiçbiri temiz çıkmadı.
-   - Çift başına medyan 3 sorun (en fazla 16) ve 10 incelenecek değişim (en fazla 21) çıktı.
-3. **Kesinlik (precision) bilinmiyor.**
+   - Çift başına medyan 3 sorun (en fazla 15) ve 10 incelenecek değişim (en fazla 23) çıktı.
+4. **Uzun sağlam dosyalarda şans eseri uyarı artar.**
+   - Sıçrama eşiği her değer için aynıdır; dosya uzadıkça eşiği şans eseri aşan değer bulunma olasılığı artar.
+   - Saf gürültüden üretilen 40'ar dosyada sıçrama çıkan dosya sayısı: 1.000 satırda 0, 20.000 satırda 6,
+     90.000 satırda 21, 100.000 satırda 22. Seviye kayması hiçbirinde çıkmadı.
+   - Eşik değiştirilmedi. Kaynak: [thesis-summary.md](evaluation/thesis-summary.md), bölüm 4.
+5. **Kesinlik (precision) bilinmiyor.**
    - Gerçek veride doğal hata etiketi yok. Bu yüzden uyarıların ne kadarının gerçek hata olduğu hesaplanamıyor.
-   - Bulma oranı yalnızca yerleştirilen hatalarla ölçüldü: normal ayarda 120 hatanın 104'ü bulundu.
-4. **Referans sonucu belirler.**
+   - Bulma oranı yalnızca yerleştirilen hatalarla ölçüldü: normal ayarda 120 hatanın 106'sı bulundu.
+6. **Referans sonucu belirler.**
    - Referans benzer koşullardan (mevsim, çalışma düzeni) seçilmeli. Mart referansına göre Kasım'daki NOx atlamaları
      sorun sayılıyor.
    - Aynı hatayı taşıyan bir referans o hatayı gizler.
-5. **Bu demo ve gerçek veri denemesi dar kapsamlıdır.**
+7. **Bu demo ve gerçek veri denemesi dar kapsamlıdır.**
    - Demo sentetik veriyle yapılır. Sentetik sağlam çiftlerde normal ayar 30 çiftin hiçbirinde bulgu vermedi.
    - Ancak sentetik seriler, kontrolleri yazan ekip tarafından üretildi.
    - Gerçek veri tek bir cihazdan, tek bir şehirden ve bir yıldan geliyor.

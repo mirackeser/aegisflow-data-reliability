@@ -34,16 +34,17 @@ The first run of the sensor analysis on data that was not generated for this pro
 
 ## Results
 
-All numbers below were measured on 2026-12-04 with the current code, at normal unless stated, and re-measured on
-2026-12-05 after the distribution-shift rule below; none changed. "Without the reference rule" is the same analysis
-with in-file spikes and level shifts not judged against the reference.
+All numbers below are at normal unless stated. They were last measured on 2026-12-05, after the level-shift
+persistence rule (a level shift must also move the level, see [profiling.md](profiling.md)); what that rule changed is
+under [What the persistence rule changed](#what-the-persistence-rule-changed). "Without the reference rule" is the same
+analysis with in-file spikes and level shifts not judged against the reference.
 
 | New file | Without the reference rule | Now: problems · changes to review | What the problems are |
 | --- | --- | --- | --- |
-| November, `-200` kept | 35 | 8 · 9 | NMHC constant all month (one card with "below the minimum"); a NOx flatline (with values below 0); CO and NO₂ below 0 (41 and 62 records); spikes in NO₂ and NOx and level shifts in CO and NOx larger than March's whole range |
-| April, `-200` kept | 30 | 4 · 9 | NMHC and NOx flatlines (with values below 0); CO and NO₂ below 0 (228 and 232 records) |
-| April, `-200` blank | 23 | 4 · 4 | empty rate up in CO, NMHC, NO₂ and NOx (the April analyser outages) |
-| November, `-200` blank | 33 | 6 · 14 | NMHC empty all month (role and empty-rate change); distribution shifts in RH and S3_NOx with a fault mechanism a probe supports; a NOx spike group and level shift larger than March's whole range |
+| November, `-200` kept | 34 | 8 · 8 | NMHC constant all month (one card with "below the minimum"); a NOx flatline (with values below 0); CO and NO₂ below 0 (41 and 62 records); spikes in NO₂ and NOx and level shifts in CO and NOx larger than March's whole range |
+| April, `-200` kept | 29 | 4 · 9 | NMHC and NOx flatlines (with values below 0); CO and NO₂ below 0 (228 and 232 records) |
+| April, `-200` blank | 22 | 4 · 4 | empty rate up in CO, NMHC, NO₂ and NOx (the April analyser outages) |
+| November, `-200` blank | 32 | 6 · 13 | NMHC empty all month (role and empty-rate change); distribution shifts in RH and S3_NOx with a fault mechanism a probe supports; a NOx spike group and level shift larger than March's whole range |
 
 The changes to review are distribution shifts, spikes and level shifts, each within the reference's range.
 
@@ -56,10 +57,10 @@ All findings (problems + changes) by sensitivity:
 
 | New file | Sensitive | Normal | Loose |
 | --- | --- | --- | --- |
-| November, `-200` kept | 17 | 17 | 17 |
+| November, `-200` kept | 17 | 16 | 17 |
 | April, `-200` kept | 13 | 13 | 12 |
 | April, `-200` blank | 6 | 8 | 10 |
-| November, `-200` blank | 20 | 20 | 23 |
+| November, `-200` blank | 22 | 19 | 21 |
 
 Loose can report more: the reference then has fewer spikes of its own, so fewer in the new file are left uncounted.
 
@@ -81,8 +82,8 @@ or level-shift group:
 
 | Spike and level-shift groups | Largest jump ÷ reference range |
 | --- | --- |
-| Unmodified: 88 spike groups | at most 0.94 |
-| Unmodified: 66 level-shift groups | at most 0.96, except one at 1.55 |
+| Unmodified: 89 spike groups | at most 0.94 |
+| Unmodified: 70 level-shift groups | at most 1, except one at 1.16 |
 | Planted +10 SD spikes found (16) | at least 1.12 |
 | Planted ×10 unit errors found, level shifts (15) | at least 2.97 |
 
@@ -128,43 +129,60 @@ The dataset has no fault labels, so faults were planted into it, and their place
 
 | Fault | Sensitive | Normal | Loose |
 | --- | --- | --- | --- |
-| Spike | 15 (14) | 16 (16) | 17 (16) |
-| Stuck | 18 (17) | 18 (17) | 19 (17) |
+| Spike | 16 (15) | 16 (16) | 18 (17) |
+| Stuck | 18 (17) | 19 (17) | 19 (17) |
 | Offset | 14 (4) | 13 (4) | 13 (4) |
-| Unit (×10) | 20 (20) | 18 (17) | 20 (19) |
+| Unit (×10) | 20 (20) | 19 (17) | 20 (19) |
 | Dropout | 19 (19) | 19 (19) | 19 (19) |
 | Duplicate rows | 20 (20) | 20 (20) | 20 (20) |
-| **All** | **106 (94) / 120** | **104 (93) / 120** | **108 (95) / 120** |
+| **All** | **107 (95) / 120** | **106 (93) / 120** | **109 (96) / 120** |
 
-With the spike-size comparison switched off, normal still finds 16 of the 20 spikes: a spike larger than the
+With the spike-size comparison switched off, normal finds 17 of the 20 spikes (16 with it on): a spike larger than the
 reference's whole range is never left uncounted.
 
 **Unmodified pairs.** None of the 26 came out clean:
 
 | Sensitivity | All findings, median (largest) | Problems | Changes to review |
 | --- | --- | --- | --- |
-| Sensitive | 14 (31) | 3 (16) | 11 (21) |
-| Normal | 14 (31) | 3 (16) | 10 (21) |
-| Loose | 12 (30) | 3 (16) | 9 (21) |
+| Sensitive | 14 (32) | 3 (15) | 9 (23) |
+| Normal | 14 (32) | 3 (15) | 10 (23) |
+| Loose | 12 (30) | 3 (15) | 9 (22) |
 
-Cards at normal, 369 in all:
+Cards at normal, 373 in all:
 
 | Check | Cards | Pairs with it |
 | --- | --- | --- |
 | Distribution shift | 132 | 25 |
-| Spikes | 88 | 25 |
-| Level shift | 67 | 24 |
+| Spikes | 89 | 25 |
+| Level shift | 70 | 23 |
 | Empty-rate change | 48 | 12 |
 | Empty values | 33 | 23 |
 | Role change | 1 | 1 |
 
 What this shows:
-- **Problems:** 118 of the 369 cards over the 26 pairs. These are mostly the analysers' outages (empty values), the
+- **Problems:** 117 of the 373 cards over the 26 pairs. These are mostly the analysers' outages (empty values), the
   `-200` gaps, and distribution shifts with a probe-supported mechanism.
 - **Changes to review:** largely weather and season, which change from one fortnight to the next.
 - **No labels.** Without labels, true and false alarms cannot be told apart.
 - **Reference.** On this hourly outdoor data the tool needs a reference from comparable conditions (the same season or
   operating mode) to be useful.
+
+## What the persistence rule changed
+
+On 2026-12-05 the level-shift check gained a persistence condition: the medians of the 5 records before and after a
+jump must differ by at least half the jump. Everything above was measured again with it. Compared with the previous
+rule:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Planted faults found at sensitive / normal / loose (under Problems) | 106 (94) / 104 (93) / 108 (95) | 107 (95) / 106 (93) / 109 (96) |
+| Unmodified pairs at normal: problems, median (largest) | 3 (16) | 3 (15) |
+| Unmodified pairs at normal: changes to review, median (largest) | 10 (21) | 10 (23) |
+| Unmodified cards at normal: all / spikes / level shifts | 369 / 88 / 67 | 373 / 89 / 70 |
+| Month files, without the reference rule (November, April, April blank, November blank) | 35, 30, 23, 33 | 34, 29, 22, 32 |
+
+The rule applies to the reference as well. The reference then has fewer level shifts of its own, so a jump in the new
+file is left uncounted less often; this is why some card counts went up although the check itself became stricter.
 
 ## Limits of this trial
 
@@ -174,7 +192,10 @@ What this shows:
   season as well as the sensors. A reference from the same season, or several months as references, would separate
   the two. The page says "possible explanation", never "cause".
 - **No natural fault labels beyond `-200`.** Detection was measured on planted faults (above), not on the device's own
-  faults. Precision cannot be computed, because the unmodified pairs have no labels.
+  faults. Precision is unknown: the unmodified pairs have no labels, so how many of their warnings are real faults was
+  not measured. Marking a sample of them by hand would be the next measurement.
+- **The reference decides the result.** The same file gives different cards against a different reference: a
+  reference from another season turns weather into distribution shifts and large jumps into problems.
 - **One device, one city, one year.** The trial says nothing about other plants or sensor types.
 
 ## Reproduce

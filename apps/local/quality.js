@@ -62,13 +62,18 @@ function quaScenarioLabel(card,name){
  if(card.id==='plant'){const [fault,sensor]=name.split('/');return sensor?[ 'cc.fault.'+fault,'cc.sensor.'+sensor]:['cc.fault.'+fault];}
  return ['qua.scn.'+name];
 }
+// The trial on real sensor data, read by the API from its committed report; null when the report is not readable.
+function quaReal(summary){return summary?.real_data?.available?summary.real_data:null;}
+// The contents list: the order-file checks are not part of the sensor analysis, so they are left out of it (their
+// section stays at the end of the page, labelled as such).
+function quaToc(cards){return cards.filter(c=>c.id!=='checks');}
 function quaBrief(summary,split){
  const cards=QUA_ORDER.map(id=>quaCard(summary,id)).filter(Boolean);
  return {evaluations:cards.length,missing:QUA_ORDER.filter(id=>!quaCard(summary,id)),split};
 }
 
 if(typeof module!=='undefined')module.exports={QUA_SPLITS,QUA_ORDER,QUA_HEADLINE,QUA_LIMITS,quaCard,quaFamily,quaMetric,quaValue,
- quaHeadline,quaPoolColumn,quaWeakness,quaChange,quaUnits,quaScenarioLabel,quaBrief};
+ quaHeadline,quaPoolColumn,quaWeakness,quaChange,quaUnits,quaScenarioLabel,quaBrief,quaReal,quaToc};
 
 // ---------- page ----------
 let quaData=null,quaLoading=false,quaSplit='heldout',quaError=null;
@@ -141,6 +146,21 @@ function quaWeaknessNote(){
  return h('div',{class:'qua-callout',role:'note'},h('strong',{text:t('qua.weak.t')}),
   h('p',{text:t('qua.weak.x',{top1:quaPct(w.top1.value),any:quaPct(w.any.value),echo:quaPct(w.echo.value)})}));
 }
+// The real-data result first: planted faults found, unmodified pairs that came out clean, and precision, which is unknown.
+function quaRealPanel(rd){
+ if(!rd)return null;
+ const u=rd.unmodified,tile=(label,body,note)=>h('div',{class:'kpi qua-tile'},h('b',{class:'qua-tile-key',text:label}),body,h('small',{class:'qua-better',text:note}));
+ return h('section',{class:'panel qua-real','aria-labelledby':'qua-real-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'qua-real-title',text:t('qua.real.title')}),chip(t('qua.real.chip'),'ok')),
+  h('p',{class:'panel-note',text:t('qua.real.x',{pairs:N(rd.clean_pairs.denominator),n:N(rd.found.denominator)})}),
+  h('div',{class:'kpi-grid qua-grid'},
+   tile(t('qua.real.found'),quaRate({kind:'rate',...rd.found},'higher',{large:true}),t('qua.real.found.x',{n:N(rd.found_problems.numerator)})),
+   tile(t('qua.real.clean'),quaRate({kind:'rate',...rd.clean_pairs},'higher',{large:true}),
+    t('qua.real.clean.x',{p:N(u.problems),pm:N(u.problems_max),c:N(u.changes),cm:N(u.changes_max)})),
+   tile(t('qua.real.precision'),h('div',{class:'qua-rate na'},h('strong',{text:t('qua.real.unknown')})),t('qua.real.precision.x'))),
+  h('p',{class:'qua-limit'},h('b',{text:t('qua.limit')+' '}),h('span',{text:t('qua.real.limit')})),
+  h('p',{class:'panel-note'},h('code',{class:'qua-report',text:rd.report})));
+}
 function quaSection(card){
  const model=()=>h('p',{class:'panel-note',text:t('qua.agents.model',{model:card.model,v:card.prompt_version})});
  const extra=card.id==='agents'?[model(),quaChangeNote()]:card.id==='agents_v1'?[model(),quaWeaknessNote()]:
@@ -158,17 +178,22 @@ function renderQuality(){
  if(quaError){root.replaceChildren(h('section',{class:'panel'},empty('qua.error.t','qua.error.x',h('button',{type:'button',class:'primary',onclick:()=>{quaError=null;quaLoad();}},t('qua.retry')))));return;}
  if(!quaData){quaLoad();root.replaceChildren(h('section',{class:'panel',role:'status'},empty('qua.loading.t','qua.loading.x')));return;}
  const cards=QUA_ORDER.map(id=>quaCard(quaData,id)).filter(Boolean),missing=quaBrief(quaData,quaSplit).missing;
- root.replaceChildren(
+ // replaceChildren would write a skipped (null) part as the text "null".
+ root.replaceChildren(...[
+  quaRealPanel(quaReal(quaData)),
   h('section',{class:'panel qua-intro'},
    h('div',{class:'panel-heading'},h('h2',{text:t('qua.title')}),quaSplitPicker()),
    h('p',{class:'panel-note',text:t('qua.intro')}),
    h('div',{class:'role-chips'},chip(t('qua.chip.sim'),'info'),chip(t('qua.chip.once'),'ok'),chip(t('qua.chip.wilson'),'muted'),chip(t('qua.chip.na'),'muted'))),
   h('div',{class:'kpi-grid qua-grid'},quaHeadline(quaData,quaSplit).map(quaTile)),
-  h('nav',{class:'qua-toc','aria-label':t('qua.toc')},cards.map(c=>h('a',{href:'#qua-'+c.id,text:t('qua.card.'+c.id)}))),
+  h('nav',{class:'qua-toc','aria-label':t('qua.toc')},quaToc(cards).map(c=>h('a',{href:'#qua-'+c.id,text:t('qua.card.'+c.id)}))),
   ...cards.map(quaSection),
   missing.length?h('p',{class:'panel-note',text:t('qua.missing',{list:missing.map(id=>t('qua.card.'+id)).join(', ')})}):null,
-  retrieval?retrievalPanel():null,passages?passagePanel():null,
+  // The agents' reference retrieval is technical too: folded like the evaluations.
+  retrieval||passages?h('details',{class:'panel qua-section',id:'qua-retrieval'},h('summary',{class:'panel-heading'},h('h2',{text:t('qua.retrieval.title')})),
+   h('div',{class:'qua-details'},retrieval?retrievalPanel():null,passages?passagePanel():null)):null,
   h('details',{class:'panel not-shown'},h('summary',{class:'panel-heading'},h('h2',{text:t('evidence.not')}),chip(t('evidence.limits'),'warn')),
-   h('ul',{class:'plain-list'},QUA_LIMITS.map(k=>h('li',{text:t('qua.lim.'+k)})))));
+   h('ul',{class:'plain-list'},QUA_LIMITS.map(k=>h('li',{text:t('qua.lim.'+k)})))),
+ ].filter(Boolean));
  root.querySelectorAll('.qua-toc a').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const target=document.querySelector(a.getAttribute('href'));if(target){target.open=true;target.scrollIntoView({behavior:'smooth',block:'start'});}}));
 }

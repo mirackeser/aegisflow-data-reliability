@@ -104,6 +104,33 @@ class CardTests(unittest.TestCase):
                          q.from_report(checks["results"]["record_issues"]["heldout"]["overall"]["recall"]))
 
 
+class RealDataTests(unittest.TestCase):
+    def test_numbers_are_read_from_the_committed_report(self):
+        card = q.real_data_card(q.REAL_DATA.read_text("utf-8"))
+        self.assertEqual((card["available"], card["report"], card["sensitivity"]),
+                         (True, "docs/evaluation/real-data-uci-air-quality.md", "normal"))
+        self.assertEqual((card["found"]["numerator"], card["found"]["denominator"]), (106, 120))
+        self.assertEqual((card["found_problems"]["numerator"], card["found_problems"]["denominator"]), (93, 120))
+        self.assertEqual(card["clean_pairs"], q.rate(0, 26))
+        self.assertEqual(card["unmodified"], {"problems": 3, "problems_max": 15, "changes": 10, "changes_max": 23})
+        self.assertIsNone(card["precision"])
+
+    def test_the_normal_column_is_read_not_the_others(self):
+        text = ("| **All** | **1 (1) / 9** | **5 (4) / 8** | **7 (7) / 9** |\n"
+                "**Unmodified pairs.** None of the 6 came out clean:\n"
+                "| Sensitive | 9 (9) | 9 (9) | 9 (9) |\n| Normal | 4 (6) | 2 (3) | 1 (5) |\n")
+        card = q.real_data_card(text)
+        self.assertEqual((card["found"]["numerator"], card["found"]["denominator"], card["found_problems"]["numerator"]),
+                         (5, 8, 4))
+        self.assertEqual((card["clean_pairs"]["denominator"], card["unmodified"]),
+                         (6, {"problems": 2, "problems_max": 3, "changes": 1, "changes_max": 5}))
+
+    def test_a_report_without_the_sentences_is_not_shown(self):
+        self.assertEqual(q.real_data_card("no numbers here"), {"id": "real_data", "available": False})
+        self.assertEqual(q.real_data_card("| **All** | **1 (1) / 9** | **5 (4) / 8** | **7 (7) / 9** |"),
+                         {"id": "real_data", "available": False})
+
+
 class SummaryTests(unittest.TestCase):
     def test_summary_orders_the_cards_and_marks_missing_saved_cases(self):
         cards = {name: mock.Mock(return_value={"id": name}) for name in
@@ -122,10 +149,21 @@ class SummaryTests(unittest.TestCase):
                           "checks_card"])
         self.assertEqual(result["evaluations"][2], {"id": "agents_v1", "available": False})
         self.assertEqual(result["evaluations"][1], {"id": "agents", "available": False})
+        self.assertTrue(result["real_data"]["available"])
         cards["plant_card"].assert_called_once_with("plant report")
         hypotheses.assert_called_once_with(splits=q.SPLITS)
         baseline.assert_called_once_with(splits=q.SPLITS)
         checks.assert_called_once_with(include_heldout=True)
+
+    def test_a_missing_real_data_report_is_marked_unavailable(self):
+        cards = {name: mock.Mock(return_value={"id": name}) for name in
+                 ("plant_card", "agents_card", "hypotheses_card", "baseline_card", "profiling_card", "checks_card")}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(q, **cards), \
+                mock.patch.object(q, "REAL_DATA", Path(folder) / "none.md"), \
+                mock.patch.object(plant_eval, "summarise_collected"), mock.patch.object(agents_eval, "summarise_collected"), \
+                mock.patch.object(hypotheses_eval, "evaluate"), mock.patch.object(baseline_eval, "evaluate"), \
+                mock.patch.object(profiling_eval, "evaluate"), mock.patch.object(check_evaluation, "evaluate"):
+            self.assertEqual(q.summary()["real_data"], {"id": "real_data", "available": False})
 
 
 if __name__ == "__main__":

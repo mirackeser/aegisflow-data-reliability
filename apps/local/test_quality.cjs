@@ -83,6 +83,14 @@ assert.deepEqual(Q.quaScenarioLabel(Q.quaCard(summary,'agents'),'clean'),['qua.s
 assert.deepEqual(Q.quaBrief(summary,'heldout'),{evaluations:6,missing:['baseline'],split:'heldout'});
 console.log('units, labels and brief verified.');
 
+// B6: the real-data result is shown only when the API could read it; B7: the order-file checks are not in the contents.
+assert.equal(Q.quaReal(summary),null);assert.equal(Q.quaReal(null),null);
+assert.equal(Q.quaReal({...summary,real_data:{id:'real_data',available:false}}),null);
+const rd={id:'real_data',available:true,found:rate(106,120),found_problems:rate(93,120),clean_pairs:rate(0,26),unmodified:{problems:3,problems_max:15,changes:10,changes_max:23},precision:null};
+assert.equal(Q.quaReal({...summary,real_data:rd}),rd);
+assert.deepEqual(Q.quaToc(summary.evaluations.filter(c=>c.available)).map(c=>c.id),['plant','agents','agents_v1','hypotheses','profiling']);
+console.log('real-data panel and contents verified.');
+
 // Every key the page can build at run time is translated in both languages.
 const has=key=>assert.ok(STRINGS[key]&&STRINGS[key][0]&&STRINGS[key][1],`${key} is missing`);
 for(const id of Q.QUA_ORDER)for(const k of ['qua.card.'+id,'qua.card.'+id+'.x','qua.card.'+id+'.limit'])has(k);
@@ -97,6 +105,9 @@ for(const card of summary.evaluations.filter(c=>c.available)){
 }
 for(const k of ['unit_change','calibration_offset','noise_increase','stuck_sensor','sampling_config_change','partial_load','duplicate_delivery','delivery_delay',
  'source_outage','field_outage','intermittent_loss','clean','unmodelled_sign_flip','unmodelled_amplitude'])has('qua.scn.'+k);
+for(const k of ['qua.real.title','qua.real.chip','qua.real.x','qua.real.found','qua.real.found.x','qua.real.clean','qua.real.clean.x','qua.real.precision','qua.real.unknown','qua.real.precision.x','qua.real.limit','qua.retrieval.title'])has(k);
+// The order-file checks say in both languages that they are not the sensor analysis.
+assert.match(STRINGS['qua.card.checks'][0],/not sensor analysis/);assert.match(STRINGS['qua.card.checks'][1],/sensör analizi değil/);
 for(const k of ['qua.weak.t','qua.weak.x','qua.change.t','qua.change.x','qua.of','qua.ci','qua.bar.aria','qua.perhours','qua.ms','page.quality.title','page.quality.eyebrow','brief.quality.purpose','brief.quality.can','next.quality','nav.quality'])has(k);
 // The wording never claims accuracy on real data or a cause.
 for(const [key,[en]] of Object.entries(STRINGS))if(key.startsWith('qua.'))
