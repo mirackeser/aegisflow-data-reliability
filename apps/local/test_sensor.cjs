@@ -200,7 +200,7 @@ assert.equal(S.saSensorName({},'x'),'x');assert.equal(S.saSensorName(null,'x'),'
 assert.equal(S.saSensorName({},'constructor'),'constructor');
 // How far a batch of new files is.
 assert.deepEqual(S.saBatchCount([{state:'done',result:{summary:{state:'inconsistent'}}},{state:'done',result:null},{state:'done',result:{summary:{state:'consistent'}}},{state:'running'},{state:'waiting'}]),
- {total:5,done:3,bad:1,failed:1});
+ {total:5,done:3,bad:1,uncompared:0,failed:1});
 assert.equal(S.SA_MAX_BATCH,20);
 // The coverage line: the whole file, the checks that ran and each check that could not, with its reason.
 assert.deepEqual(S.saCoverage({records:400,skipped:[{check:'freshness',reason:'NO_AS_OF'},{check:'distribution_shift',column:'v',reason:'TOO_FEW'}]},
@@ -523,4 +523,82 @@ console.log('sensor analysis core verified.');
  const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'style.css'),'utf8');
  assert.ok(css.includes('body[data-screen=analyze] .sa-more>summary{display:none!important}'));
  console.log('folded finding details verified.');
+}
+{
+ // Final buyer review, A1: a recognised error code in the first record (9999 at records 1, 51, 101, ...) made "the signal
+ // jumps to a new level" at record 2. Steps into or out of a code leave the level shift; one left with no step is dropped.
+ const S=require('./sensor.js'),assert=require('assert');
+ const {t,tt}=require('./strings.js');
+ Object.assign(global,{t,tt,locale:()=>'en-GB',N:n=>Number(n).toLocaleString('en-GB')});global.language='en';
+ const rows=['ts,flow'];for(let i=1;i<=120;i++)rows.push(i+','+((i-1)%50===0?'9999':'5'));
+ const table=S.saParseCsv(rows.join('\n')+'\n');
+ assert.deepEqual(Object.keys(S.saCodeRecords(table)),['flow']);
+ assert.deepEqual([...S.saCodeRecords(table).flow],[1,51,101]);
+ // A single code, or 999, is not a code; only the repeated value's records are listed.
+ assert.deepEqual(S.saCodeRecords(S.saParseCsv('ts,a,b\n1,-999,999\n2,5,999\n3,-9999,5\n4,-9999,5\n')),{a:new Set([3,4])});
+ const codes=new Set([1,51,101]);
+ const a1={check:'level_shift',column:'flow',count:1,records:[2],detail:{method:'first_difference',shifts:[-9994],peak:9994}};
+ assert.equal(S.saWithoutCodeSteps(a1,codes),null);
+ // A real step elsewhere stays, with its own size.
+ const mixed={check:'level_shift',column:'flow',count:3,records:[2,51,80],detail:{shifts:[-9994,9994,3],peak:9994}};
+ assert.deepEqual(S.saWithoutCodeSteps(mixed,codes),{check:'level_shift',column:'flow',count:1,records:[80],detail:{shifts:[3],peak:3}});
+ // More steps than listed: the largest unlisted step is unknown, so the engine's peak stays.
+ const long={check:'level_shift',column:'flow',count:30,records:[2,80],detail:{shifts:[-9994,3],peak:9994}};
+ assert.deepEqual([S.saWithoutCodeSteps(long,codes).count,S.saWithoutCodeSteps(long,codes).detail.peak],[29,9994]);
+ // Nothing else changes: spikes keep naming the code's records; no codes or no code step leave the finding as it was.
+ const spikes={check:'outlier',column:'flow',count:3,records:[1,51,101],detail:{peak:9994}};
+ assert.equal(S.saWithoutCodeSteps(spikes,codes),spikes);
+ assert.equal(S.saWithoutCodeSteps(a1,undefined),a1);
+ assert.equal(S.saWithoutCodeSteps({...a1,records:[200]},codes).records[0],200);
+ // End to end through the result model: before, the file got two problems (spikes and a level shift at record 2).
+ const comparison={findings:[],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'},rec={observations:[],hypotheses:[]};
+ const profile={records:120,columns:[{name:'flow',role:'numeric'}],findings:[{...spikes,records:[51,101],count:2},a1]};
+ const before=S.saModel(comparison,rec,profile),after=S.saModel(comparison,rec,profile,[],null,S.saCodeRecords(table));
+ assert.deepEqual(before.inFile.map(p=>p.check).sort(),['level_shift','outlier']);
+ assert.deepEqual(after.inFile.map(p=>p.check),['outlier']);
+ console.log('error-code steps verified.');
+}
+{
+ // A2: a flat run of a recognised code gets advice about the code, not "check whether the sensor was stuck".
+ const S=require('./sensor.js'),assert=require('assert');
+ const flat=value=>({records:400,findings:[{check:'flatline',column:'flow',count:40,records:[300],detail:{runs:[{first:300,last:339,value}]}}]});
+ assert.equal(S.saFlatCode(flat(-999),'flow'),true);
+ assert.equal(S.saFlatCode(flat(-9999.0),'flow'),true);
+ assert.equal(S.saFlatCode(flat(5),'flow'),false);
+ assert.equal(S.saFlatCode(flat(-999),'temp'),false);
+ assert.equal(S.saFlatCode(null,'flow'),false);
+ // One run of a code and one of a real value: the sensor may still be stuck, so the usual advice stays.
+ const both={findings:[{check:'flatline',column:'flow',detail:{runs:[{value:-999},{value:5}]}}]};
+ assert.equal(S.saFlatCode(both,'flow'),false);
+ const comparison={findings:[],not_evaluated:[],records:{},as_of:null,source_sha256:'x',baseline_digest:'y'};
+ const rec={observations:[{id:'obs-1',source:'profile',check:'flatline',column:'flow'}],hypotheses:[]};
+ assert.equal(S.saNextAction(S.saModel(comparison,rec,flat(-999))),'sa.do.flatline_code');
+ assert.equal(S.saNextAction(S.saModel(comparison,rec,flat(5))),'sa.do.flatline');
+ const {STRINGS}=require('./strings.js');
+ assert.match(STRINGS['sa.do.flatline_code'][0],/"no reading".*remove these records from the analysis/);
+ assert.match(STRINGS['sa.do.flatline_code'][1],/"ölçüm yok".*bu kayıtları analizden çıkar/);
+ console.log('error-code flat run advice verified.');
+}
+{
+ // A4: a file whose structure does not match the reference waits for no verdict: the review form is not shown for it.
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'sensor.js'),'utf8');
+ require('assert').match(src,/if\(!r\.savedId\|\|saPrinting&&!rv\|\|r\.summary\?\.mismatch&&!rv\)return h\('div',\{id:'sa-review',hidden:true\}\);/);
+ console.log('no review form for an uncompared file verified.');
+}
+{
+ // A4 in the batch and watch lists: a file whose structure did not match the reference read "7 problems found" there and
+ // counted as a file with an inconsistency. It reads as the history has it and is counted apart.
+ const S=require('./sensor.js'),assert=require('assert');
+ const {t,tt}=require('./strings.js');
+ Object.assign(global,{t,tt,locale:()=>'en-GB',N:n=>Number(n).toLocaleString('en-GB')});global.language='en';
+ const odd={state:'inconsistent',findings:7,problems:7,mismatch:true},clean={state:'consistent',findings:0};
+ assert.deepEqual([S.saListState(odd),S.saListState(clean),S.saListState(undefined)],['not_compared','consistent',undefined]);
+ assert.equal(S.saListText(odd),'Could not be compared');
+ assert.equal(S.saListText({state:'inconsistent',findings:7}),'7 problems found');
+ assert.equal(S.saListText(clean),'No inconsistency found');
+ assert.deepEqual(S.saBatchCount([{state:'done',result:{summary:clean}},{state:'done',result:{summary:odd}}]),{total:2,done:2,bad:0,uncompared:1,failed:0});
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'sensor.js'),'utf8');
+ assert.equal((src.match(/state\?saListText\((?:i\.result|r)\.summary\)/g)||[]).length,2);   // both lists
+ assert.ok(src.includes("(c.uncompared?' '+t('sv.sum.uncompared',{n:N(c.uncompared)})+'.':'')"));
+ console.log('uncompared file in the batch and watch lists verified.');
 }

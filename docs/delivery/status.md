@@ -1144,3 +1144,35 @@ The larger requests (B–E) are written up as future work in
   `tests/test_quality_summary.py` and `test_workbench.py`; the delete button size, the CSV guard after ";", the quality
   title and intro, and the card fold (with its print rule) in the node tests.
 
+
+## Increment 96 — final buyer review, small items A1–A6 (2026-12-06)
+
+A final review of the same kind (main `371662d`) listed six small items; each was reproduced first, in the browser on a
+synthetic file. Its larger points are added to [thesis-summary.md](../evaluation/thesis-summary.md), section 6; none was
+built. No storage format changed.
+
+- **A1, an error code in the first record made a level shift.** A file with 9999 at records 1, 51, 101, … gave
+  "2 sorun bulundu": the spikes, and "the signal jumps to a new level" at record 2 (the first value cannot be a spike, so
+  the jump back from 9999 read as a new level). A step into or out of a recognised code (-999, -9999 or 9999, repeated)
+  now leaves the level shift, and a level shift left with no step is dropped; the spikes card still names the code. Same
+  file: "1 sorun bulundu". Real steps elsewhere in the same column stay, with their own size.
+- **A2, a flat run of -999 got "check whether the sensor was stuck".** When every flat run in the column is a recognised
+  code, the advice now reads "The device may write this value for "no reading"; remove these records from the
+  analysis." A flat run of a real value keeps the old advice (checked on the page with both files).
+- **A3, the history trend joined different references.** For pressure_kpa it drew 8 analyses made against different
+  reference files on one axis. It now draws the analyses against the reference used most often (on a tie, the one used
+  last) and says above the chart how many it leaves out: 5 drawn, 3 left out on the same history.
+- **A4, a file whose structure did not match the reference** showed in the history as a problem waiting for a verdict,
+  with its own columns as "changed sensors". It now has its own state, "Karşılaştırılamadı" / "Could not be compared":
+  an information mark, no verdict awaited (the result page shows no decision form for it), no changed sensors, not in the
+  sensor list or the trend, `not_compared` in the CSV, and its own count in the history summary. The lists of several
+  files at once and of the watched folder showed it as "7 sorun bulundu" too (reproduced with a batch of two files); they
+  now say "Karşılaştırılamadı" and count it apart.
+- **A5, two wordings for a clean result.** The history said "Çalışan kontrollerde bulgu yok" where the result says
+  "Tutarsızlık bulunmadı". The history card and the summary's latest line now use the result's words, in both languages.
+- **A6, the quality page** still opened the simulated-data part (introduction, headline tiles, contents). Below the
+  real-data trial that part is now one closed fold that names what it holds; the split picker keeps it open. At
+  1024 × 768 the page is 673 px tall closed and 2,377 px open (the earlier layout plus the fold's line).
+- **Tests.** Node tests for the code records, the dropped steps (with the A1 file end to end through the result model),
+  the flat-run advice, the missing decision form, the uncompared state in the history, summary, CSV and file lists, the
+  trend's reference, the shared wording, and the quality fold. Each new test fails on main `371662d`.

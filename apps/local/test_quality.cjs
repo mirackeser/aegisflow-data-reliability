@@ -121,3 +121,23 @@ for(const k of ['page.quality.title','qua.intro'])for(const v of STRINGS[k])asse
 {const sensor=require('node:fs').readFileSync(require('node:path').join(__dirname,'sensor.js'),'utf8');
  for(const api of ['/api/profile','/api/baselines/compare','/api/baselines/investigate'])assert.ok(sensor.includes("'"+api+"'"),api);}
 console.log('quality strings verified.');
+{
+ // Final buyer review, A6: the page opens on the real-data trial; the part about simulated data and the rest of the system
+ // (intro, headline tiles, contents and every evaluation) is one fold, closed at first and kept open across re-renders.
+ const fs=require('node:fs'),path=require('node:path');
+ const src=fs.readFileSync(path.join(__dirname,'quality.js'),'utf8');
+ const body=src.slice(src.indexOf('function renderQuality'));
+ assert.match(src,/\nlet quaRestOpen=false;/);
+ assert.match(body,/quaRealPanel\(quaReal\(quaData\)\),\n  h\('details',\{class:'qua-rest',id:'qua-rest',open:quaRestOpen\?true:null,ontoggle:e=>\{quaRestOpen=e\.currentTarget\.open;\}\},/);
+ const fold=body.slice(body.indexOf("h('details',{class:'qua-rest'"),body.indexOf("h('details',{class:'panel not-shown'}"));
+ for(const part of ["class:'panel qua-intro'","quaHeadline(quaData,quaSplit)","class:'qua-toc'","...cards.map(quaSection)","id:'qua-retrieval'"])
+  assert.ok(fold.includes(part),part);
+ // The limits stay outside the fold, folded on their own as before.
+ assert.ok(!fold.includes('QUA_LIMITS'));
+ // A contents link opens its evaluation; the evaluation is inside the open fold, since the links are too.
+ assert.match(body,/target\.open=true;target\.scrollIntoView/);
+ const css=fs.readFileSync(path.join(__dirname,'style.css'),'utf8');
+ assert.ok(css.includes("details.qua-rest>summary h2::before{content:'▸ ';color:var(--teal)}details.qua-rest[open]>summary h2::before{content:'▾ '}"));
+ assert.match(STRINGS['qua.rest.x'][0],/^\{n\} evaluations: /);assert.match(STRINGS['qua.rest.x'][1],/^\{n\} değerlendirme: /);
+ console.log('folded rest of the system verified.');
+}

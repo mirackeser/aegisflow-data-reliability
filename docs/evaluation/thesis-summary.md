@@ -155,14 +155,23 @@ with more than 20 files). The verdict: not a product to buy today, but worth a f
 items it raised first (A1–A5) were fixed in the following change (status increment 95). The rest is listed here as
 future work; none of it was built.
 
+A final review of the same kind (main `371662d`) judged the tool complete as a capstone project and a candidate for a
+free pilot. It raised six more small items (A1–A6: error codes in the level shift and in the flat-line advice, the
+history trend across references, a "could not be compared" state, one wording for a clean result, a folded quality
+page), fixed in status increment 96. Its other points were added to the lists below; again, none of them was built.
+
 **What a buyer would change.**
 - **Alarm fatigue.** None of the 26 unmodified real pairs came out clean (median 3 problems and 10 changes per pair,
   section 3). Wanted: muting a known, accepted finding for good ("normal for us"), a tolerance per sensor, and the rule
   that separates a problem from a change set per site.
 - **Length-dependent chance warnings.** Pure noise gave a spike in 22 of 40 files at 100,000 rows (section 4). The
   threshold should take the file length into account.
-- **Guidance on the reference.** The reference decides much of the result (section 4). Wanted: a warning on whether the
-  reference's period suits the new file, or a rolling reference (for example the last 30 days).
+- **Guidance on the reference.** The reference decides much of the result (section 4). In the final review, a 24-hour
+  reference against a 6-hour night file gave "records missing" and changes that are only the daily cycle. Wanted: a
+  warning on whether the reference's period suits the new file, an offer to compare the same time of day and duration,
+  or a rolling reference (for example the last 30 days).
+- **Slow drift.** In the final review a slow ramp (+3 °C over the file) appeared only as a change to review, not as a
+  problem. For calibration loss this is the dangerous case; a drift check against the reference's trend is wanted.
 - **Agents as presentation.** The 36 agents and the isometric agent office look like a show to a manager; the core is
   rule-based and should not be sold as artificial intelligence. Suggested: move the agent office to a technical section.
 - **Unrelated code.** The repository carries much code beside the sensor tool: the order tool, the plant simulation,
@@ -180,7 +189,9 @@ future work; none of it was built.
 - A Docker package, backups, and installation and operation guides.
 
 **Model and accuracy** (limits, not fixes; see section 4): the core is rule-based and the local model only advises, with
-the same result when it is off; one real dataset; precision unknown; some slow shifts appear only as changes.
+the same result when it is off, so what the model adds was not evaluated; one real dataset; precision unknown (not
+measured, the data has no fault labels); chance warnings grow with the file's length (measured, section 4); some slow
+shifts appear only as changes.
 
 **Pilot acceptance criteria proposed by the reviewer** (not measured):
 - one month on 20 of the buyer's sensors, with at least 70 % of warnings marked correct by a technician;
