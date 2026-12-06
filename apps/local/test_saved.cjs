@@ -165,3 +165,70 @@ console.log('history and saved-analysis core verified.');
  assert.ok(rule,'delete button rule');assert.match(rule[1],/min-width:44px/);assert.match(rule[1],/padding:8px 12px/);
  console.log('history delete button size verified.');
 }
+{
+ // Final buyer review. A4: a file whose structure did not match the reference was a problem "waiting for your verdict" whose
+ // changed sensors were its own columns. It is its own state: could not be compared, no verdict awaited, no sensors.
+ const {t,STRINGS}=require('./strings.js');
+ const at=(id,day,summary,refs=['r.csv'])=>({id,saved_at:'2026-12-0'+day+'T08:00:00Z',file:id+'.csv',references:refs,
+  summary:{state:'inconsistent',findings:2,problems:2,records:10,columns:[{name:'temp',mean:20+Number(day),status:'changed'}],...summary}});
+ const odd=at('m',3,{findings:3,problems:3,mismatch:true,columns:[{name:'zaman',mean:null,status:'changed'},
+  {name:'x1',mean:4,status:'changed'},{name:'x2',mean:5,status:'changed'}]});
+ const list=[at('a',1,{}),at('b',2,{state:'consistent',findings:0,problems:0}),odd];
+ assert.deepEqual(list.map(V.svState),['inconsistent','consistent','not_compared']);
+ assert.deepEqual(list.filter(V.svAwaiting).map(a=>a.id),['a']);
+ assert.equal(V.svOnlyChanges({...odd,summary:{...odd.summary,problems:0}}),false);
+ // Not a problem and not clean: counted on its own line, before the verdicts.
+ const s=V.svSummary(list);
+ assert.deepEqual([s.bad,s.ok,s.uncompared],[1,1,1]);
+ assert.deepEqual(s.sentences[0].params,{n:3,bad:1,review:0,clean:1});
+ assert.deepEqual(s.sentences[0].extra,[{key:'sv.sum.uncompared',params:{n:1}},{key:'sv.sum.reviews_none',params:{n:1}}]);
+ assert.deepEqual(V.svSummary(list.slice(0,2)).sentences[0].extra,[{key:'sv.sum.reviews_none',params:{n:1}}]);
+ // Its columns are not sensors: not offered, not drawn, not changed in the table.
+ assert.deepEqual(V.svSensors(list).map(x=>x.name),['temp']);
+ assert.deepEqual(V.svTrend([odd],'x1'),[]);
+ const csv=V.svCsv([odd]).split('\r\n');
+ assert.equal(csv[0],'saved_at,file,references,state,findings,records,changed_sensors,review,review_note');
+ assert.equal(csv[1],'2026-12-03T08:00:00Z,m.csv,r.csv,not_compared,3,10,,,');
+ for(const [key,en,tr] of [['sv.not_compared','Could not be compared','Karşılaştırılamadı'],['sv.sum.uncompared','{n} could not be compared','{n} tanesi karşılaştırılamadı']]){
+  assert.deepEqual(STRINGS[key],[en,tr]);
+ }
+ // The card: an information mark and chip, no "waiting for your verdict", no changed sensors.
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'saved.js'),'utf8');
+ assert.match(src,/const changed=a\.summary\.mismatch\?\[\]:/);
+ assert.match(src,/:a\.summary\.mismatch\?h\('p',\{class:'sv-review'\},chip\(t\('sv\.not_compared'\),'info'\)\):null,/);
+ assert.match(src,/const SV_TONE=\{[^}]*not_compared:'info'\}/);
+ console.log('uncompared history state verified.');
+
+ // A3: the trend joined means checked against different references on one line. It draws the analyses against the
+ // reference files used most often (on a tie, the ones used last) and says how many it leaves out.
+ const mixed=[at('a',1,{}),at('b',2,{},['night.csv']),at('c',3,{}),at('d',4,{},['r.csv','night.csv'])];
+ const all=V.svTrend(mixed,'temp');
+ assert.deepEqual(all.map(p=>p.ref),['r.csv','night.csv','r.csv','r.csv, night.csv']);
+ const most=V.svTrendRef(all);
+ assert.deepEqual([most.points.map(p=>p.id),most.ref,most.others],[['a','c'],'r.csv',2]);
+ // A one-off check against another reference last does not hide the usual line.
+ const oneOff=V.svTrendRef(V.svTrend([...mixed,at('e',5,{},['once.csv'])],'temp'));
+ assert.deepEqual([oneOff.ref,oneOff.others],['r.csv',3]);
+ // A tie goes to the reference used last.
+ const tie=V.svTrendRef(V.svTrend(mixed.slice(0,2),'temp'));
+ assert.deepEqual([tie.points.map(p=>p.id),tie.ref,tie.others],[['b'],'night.csv',1]);
+ assert.deepEqual(V.svTrendRef([]),{points:[],ref:null,others:0});
+ assert.deepEqual(V.svTrendRef(V.svTrend([mixed[0],mixed[2]],'temp')).others,0);
+ assert.match(src,/const \{points,ref,others\}=svTrendRef\(svTrend\(list,svSensor\)\),sentence=svTrendText\(points\);/);
+ global.language='tr';
+ assert.equal(t('sv.trend.ref.all',{ref:'r.csv'}),'r.csv referansıyla yapılan analizler.');
+ assert.match(t('sv.trend.ref.some',{ref:'r.csv',n:'1'}),/^Yalnızca r\.csv referansıyla yapılan analizler çiziliyor; başka bir referansla yapılan 1 analiz/);
+ assert.match(t('sv.trend.ref.some',{ref:'r.csv',n:'3'}),/başka referanslarla yapılan 3 analiz, ortalamaları karşılaştırılamayacağı için çizilmedi\.$/);
+ global.language='en';
+ assert.match(t('sv.trend.ref.some',{ref:'r.csv',n:'3'}),/^Only the analyses against the reference r\.csv are drawn; 3 against other references are left out/);
+ console.log('trend against one reference verified.');
+
+ // A5: the history card and the result say the same words for a clean result.
+ for(const s of ['consistent','consistent_partial'])assert.deepEqual(STRINGS['sv.state.'+s],STRINGS['sa.verdict.'+s]);
+ global.language='tr';
+ assert.equal(t('sv.sum.latest.consistent',{file:'f',at:'x'}),'Son: f, x — tutarsızlık bulunmadı');
+ assert.equal(t('sv.sum.latest.consistent_partial',{file:'f',at:'x'}),'Son: f, x — çalışan kontrollerde tutarsızlık yok (bazıları çalışamadı)');
+ global.language='en';
+ assert.equal(t('sv.sum.latest.consistent',{file:'f',at:'x'}),'Latest: f, x — no inconsistency found');
+ console.log('one wording for a clean result verified.');
+}

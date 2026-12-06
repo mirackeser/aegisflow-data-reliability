@@ -119,6 +119,7 @@ function saNextAction(model){
  // A definite problem comes first; a change to review only when there is none.
  const cards=[...model.findings,...model.inFile],pick=cards.find(c=>!saIsChange(c))||cards[0];
  const first=pick?.observation?.check||pick?.check||null;
+ if(first==='flatline'&&pick.code)return 'sa.do.flatline_code';
  if(first)return SA_DO.includes(first)?'sa.do.'+first:'sa.do.other';
  return model.state==='consistent_partial'?'sa.do.clean_partial':'sa.do.clean';
 }
@@ -186,11 +187,12 @@ function saUsualText(u){
 }
 // The check time is optional: without it the freshness check is not done, and that alone does not make a result partial.
 function saOptional(n){return n.check==='freshness'&&n.reason==='no_as_of';}
-function saModel(comparison,record,profile=null,limitHits=[],refRates=null){
+function saModel(comparison,record,profile=null,limitHits=[],refRates=null,codeRecords=null){
+ profile=saProfileWithoutCodeSteps(profile,codeRecords);
  const baseline=record.observations.filter(o=>o.source==='baseline');
  const findings=record.observations.map(o=>{
   const mine=record.hypotheses.filter(hp=>hp.explains.includes(o.id)),finding=o.source==='baseline'?comparison.findings[baseline.indexOf(o)]||null:null;
-  return {observation:o,finding,severe:saShiftSevere(finding,refRates),
+  return {observation:o,finding,severe:saShiftSevere(finding,refRates),code:o.check==='flatline'&&saFlatCode(profile,o.column),
    supported:mine.filter(hp=>hp.status==='supported'),open:mine.filter(hp=>hp.status==='open').length,
    genuineOpen:mine.some(hp=>hp.mechanism==='genuine_change'&&hp.status==='open')};
  });
@@ -236,8 +238,9 @@ function saBrief(c){
 }
 
 // Values such as -999, -9999 or 9999 that repeat in a column: devices often write them for "no reading". They are
-// named as a possible error code on the column's card, never as a verdict: such a value can be a real reading. Nothing is
-// counted differently because of them.
+// named as a possible error code on the column's card, never as a verdict: such a value can be a real reading. Only two
+// things change because of them: a level shift's step into or out of one is left out, and a flat run of one gets advice
+// about the code (both below).
 const SA_CODE=/^(?:-999|-9999|9999)(?:\.0+)?$/;  // exactly the codes the review named
 function saCodes(table){
  const out=[];
@@ -248,6 +251,35 @@ function saCodes(table){
  });
  return out;
 }
+// The records that hold one of those codes, per column (1-based, as the checks number them).
+function saCodeRecords(table){
+ const out={};
+ for(const c of saCodes(table)){
+  const i=table.header.findIndex(n=>n.trim()===c.column),set=out[c.column]=out[c.column]||new Set();
+  table.rows.forEach((row,r)=>{const v=String(row[i]??'').trim();if(SA_CODE.test(v)&&String(Number(v))===c.value)set.add(r+1);});
+ }
+ return out;
+}
+// A jump into or out of a recognised error code is not a new level (buyer review, A1: a 9999 in the first record made
+// "the signal jumps to a new level" at record 2, because the first value cannot be a spike). Such steps leave the level
+// shift; one left with no step is dropped. The spikes card still names the code.
+function saWithoutCodeSteps(f,codes){
+ if(f.check!=='level_shift'||!codes?.size)return f;
+ const keep=f.records.map(r=>!codes.has(r)&&!codes.has(r-1)),dropped=keep.filter(k=>!k).length;
+ if(!dropped)return f;
+ if(f.count-dropped<=0)return null;
+ const records=f.records.filter((r,i)=>keep[i]),shifts=(f.detail?.shifts||[]).filter((v,i)=>keep[i]);
+ // Only when every step was listed is the largest one known again.
+ const peak=f.count===f.records.length&&shifts.length?Math.max(...shifts.map(Math.abs)):f.detail?.peak;
+ return {...f,count:f.count-dropped,records,detail:{...f.detail,shifts,peak}};
+}
+const saProfileWithoutCodeSteps=(profile,codeRecords)=>profile&&{...profile,
+ findings:(profile.findings||[]).map(f=>saWithoutCodeSteps(f,codeRecords?.[f.column])).filter(Boolean)};
+// A flat run made of an error code (A2): the advice is about the code, not a stuck sensor.
+const saFlatCode=(profile,column)=>{
+ const runs=(profile?.findings||[]).find(f=>f.check==='flatline'&&f.column===column)?.detail?.runs||[];
+ return runs.length>0&&runs.every(r=>SA_CODE.test(String(r.value)));
+};
 // Columns with a possible error code but no card of their own, for the line under the verdict.
 const saCodesWithoutCard=(codes,m)=>(codes||[]).filter(c=>![...m.findings.map(f=>f.observation.column),...m.inFile.map(p=>p.column)].includes(c.column));
 
@@ -400,9 +432,13 @@ function saSteps({busy=false,result=null,ai=null}={}){
 
 // Several new files are checked one after another; this counts how far a batch is and how it went.
 const SA_MAX_BATCH=20;
+// A finished file's state in the batch and watch lists, as the history has it (A4): a file whose structure did not match
+// the reference could not be compared; it is not "N problems".
+const saListState=summary=>summary?.mismatch?'not_compared':summary?.state;
+const saListText=summary=>saListState(summary)==='not_compared'?t('sv.not_compared'):t('sv.state.'+summary.state,{n:N(summary.findings)});
 function saBatchCount(items){
- const done=items.filter(i=>i.state==='done');
- return {total:items.length,done:done.length,bad:done.filter(i=>i.result?.summary?.state==='inconsistent').length,
+ const done=items.filter(i=>i.state==='done'),state=s=>done.filter(i=>saListState(i.result?.summary)===s).length;
+ return {total:items.length,done:done.length,bad:state('inconsistent'),uncompared:state('not_compared'),
   failed:done.filter(i=>!i.result).length};
 }
 // The sensor dictionary's display name: the plain label (or the column name) with the unit in brackets.
@@ -430,8 +466,8 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
- saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
+if(typeof module!=='undefined')module.exports={saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+ saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
 // File inputs are created once and re-attached on every paint, so a repaint never drops the chosen files.
@@ -493,10 +529,11 @@ async function saAnalyse(refs,file,asOf,example=null){
   // Another analysis (this tab's older one, or another tab) can replace the slot between the save and the compare.
   if(comparison.baseline_digest!==saved.digest)throw new Error('sa.err.changed');
   if(!hyMatches(record,comparison))throw new Error('hy.err.changed');
-  // The files are read again here only to draw them; every judgement above came from the server's checks.
+  // The files are read again here to draw them; besides the physical limits and the error-code steps (saCodeRecords),
+  // every judgement came from the server's checks.
   const [refTables,curTable]=await Promise.all([Promise.all(refs.map(async f=>saParseCsv(await f.text()))),file.text().then(saParseCsv)]);
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
-  const model=saModel(comparison,record,profile,saLimitHits(curTable,saLabels),refRates),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
+  const model=saModel(comparison,record,profile,saLimitHits(curTable,saLabels),refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
    comparison,refHeader,curHeader,health,series,codes,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
@@ -603,12 +640,13 @@ function saBatchPanel(){
  const c=saBatchCount(run.items),finished=c.done===c.total;
  return h('section',{class:'panel sa-batch sa-noprint',id:'sa-batch','aria-labelledby':'sa-batch-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-batch-title',tabindex:'-1',text:t('sa.batch.title')}),
-   h('span',{class:'hint',role:'status',text:finished?t(c.bad?'sa.batch.done':'sa.batch.done_clean',{total:N(c.total),bad:N(c.bad)}):t('sa.batch.progress',{done:N(c.done),total:N(c.total)})})),
+   h('span',{class:'hint',role:'status',text:finished?t(c.bad?'sa.batch.done':'sa.batch.done_clean',{total:N(c.total),bad:N(c.bad)})+
+    (c.uncompared?' '+t('sv.sum.uncompared',{n:N(c.uncompared)})+'.':''):t('sa.batch.progress',{done:N(c.done),total:N(c.total)})})),
   h('ol',{class:'sa-watch-recent sa-batch-list'},run.items.map(i=>{
-   const state=i.result?.summary?.state;
-   return h('li',{class:state==='inconsistent'||i.error?'bad':state?'ok':i.state==='running'?'running':''},
+   const state=saListState(i.result?.summary);
+   return h('li',{class:state==='inconsistent'||i.error?'bad':state==='not_compared'?'':state?'ok':i.state==='running'?'running':''},
     h('span',{class:'sa-watch-file',text:i.name}),
-    h('span',{class:'sa-watch-state',text:i.error?tt(i.error,i.error):state?t('sv.state.'+state,{n:N(i.result.summary.findings)}):t(i.state==='running'?'sa.watch.working':'sa.batch.waiting')}),
+    h('span',{class:'sa-watch-state',text:i.error?tt(i.error,i.error):state?saListText(i.result.summary):t(i.state==='running'?'sa.watch.working':'sa.batch.waiting')}),
     i.result&&(i.result===saResult||(i.result.savedId&&i.result.savedId===saResult?.savedId))?h('span',{class:'sa-batch-shown',text:t('sa.batch.shown')}):
      i.result?.savedId?h('button',{type:'button',class:'text-button',onclick:()=>saOpenSaved(i.result.savedId)},t('sa.watch.open')):null);
   })),
@@ -764,10 +802,10 @@ function saWatchPaint(force=false){
 function saWatchRecentList(){
  if(!saWatchRecent.length)return null;
  return h('ul',{class:'sa-watch-recent'},saWatchRecent.map(e=>{
-  const r=e.result,state=r?.summary?.state;
-  return h('li',{class:state==='inconsistent'?'bad':e.error?'bad':state?'ok':''},
+  const r=e.result,state=saListState(r?.summary);
+  return h('li',{class:state==='inconsistent'?'bad':e.error?'bad':state==='not_compared'?'':state?'ok':''},
    h('span',{class:'sa-watch-file',text:e.name}),
-   h('span',{class:'sa-watch-state',text:e.error?tt(e.error,e.error):state?t('sv.state.'+state,{n:N(r.summary.findings)}):t('sa.watch.working')}),
+   h('span',{class:'sa-watch-state',text:e.error?tt(e.error,e.error):state?saListText(r.summary):t('sa.watch.working')}),
    r?.savedId&&r!==saResult?h('button',{type:'button',class:'text-button',onclick:()=>saOpenSaved(r.savedId)},t('sa.watch.open')):null);
  }));
 }
@@ -849,7 +887,8 @@ function saReviewFor(r){
 }
 function saReviewPanel(r){
  const rv=r.review;
- if(!r.savedId||saPrinting&&!rv)return h('div',{id:'sa-review',hidden:true});
+ // A file that could not be compared with the reference (A4) has nothing to decide on: no verdict is asked for.
+ if(!r.savedId||saPrinting&&!rv||r.summary?.mismatch&&!rv)return h('div',{id:'sa-review',hidden:true});
  if(saPrinting)return h('section',{class:'panel sa-review',id:'sa-review'},h('h2',{text:t('rv.title')}),
   h('p',{text:t('rv.print',{verdict:t('rv.'+rv.verdict),at:when(rv.at)})}),rv.note?h('p',{class:'rv-quote',text:rv.note}):null);
  const d=saReviewFor(r);

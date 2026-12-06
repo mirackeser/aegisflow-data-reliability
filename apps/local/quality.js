@@ -77,6 +77,9 @@ if(typeof module!=='undefined')module.exports={QUA_SPLITS,QUA_ORDER,QUA_HEADLINE
 
 // ---------- page ----------
 let quaData=null,quaLoading=false,quaSplit='heldout',quaError=null;
+// The part about the rest of the system is folded under the real-data trial (final buyer review, A6); it stays open
+// across re-renders (the split picker re-renders the page) once opened.
+let quaRestOpen=false;
 
 async function quaLoad(){
  if(quaLoading||!connected)return;
@@ -181,17 +184,18 @@ function renderQuality(){
  // replaceChildren would write a skipped (null) part as the text "null".
  root.replaceChildren(...[
   quaRealPanel(quaReal(quaData)),
-  h('section',{class:'panel qua-intro'},
-   h('div',{class:'panel-heading'},h('h2',{text:t('qua.title')}),quaSplitPicker()),
-   h('p',{class:'panel-note',text:t('qua.intro')}),
-   h('div',{class:'role-chips'},chip(t('qua.chip.sim'),'info'),chip(t('qua.chip.once'),'ok'),chip(t('qua.chip.wilson'),'muted'),chip(t('qua.chip.na'),'muted'))),
-  h('div',{class:'kpi-grid qua-grid'},quaHeadline(quaData,quaSplit).map(quaTile)),
-  h('nav',{class:'qua-toc','aria-label':t('qua.toc')},quaToc(cards).map(c=>h('a',{href:'#qua-'+c.id,text:t('qua.card.'+c.id)}))),
-  ...cards.map(quaSection),
-  missing.length?h('p',{class:'panel-note',text:t('qua.missing',{list:missing.map(id=>t('qua.card.'+id)).join(', ')})}):null,
-  // The agents' reference retrieval is technical too: folded like the evaluations.
-  retrieval||passages?h('details',{class:'panel qua-section',id:'qua-retrieval'},h('summary',{class:'panel-heading'},h('h2',{text:t('qua.retrieval.title')})),
-   h('div',{class:'qua-details'},retrieval?retrievalPanel():null,passages?passagePanel():null)):null,
+  h('details',{class:'qua-rest',id:'qua-rest',open:quaRestOpen?true:null,ontoggle:e=>{quaRestOpen=e.currentTarget.open;}},
+   h('summary',{class:'panel qua-rest-head'},h('h2',{text:t('qua.title')}),h('small',{text:t('qua.rest.x',{n:N(cards.length)})})),
+   ...[h('section',{class:'panel qua-intro'},
+    h('div',{class:'panel-heading'},h('p',{class:'panel-note',text:t('qua.intro')}),quaSplitPicker()),
+    h('div',{class:'role-chips'},chip(t('qua.chip.sim'),'info'),chip(t('qua.chip.once'),'ok'),chip(t('qua.chip.wilson'),'muted'),chip(t('qua.chip.na'),'muted'))),
+   h('div',{class:'kpi-grid qua-grid'},quaHeadline(quaData,quaSplit).map(quaTile)),
+   h('nav',{class:'qua-toc','aria-label':t('qua.toc')},quaToc(cards).map(c=>h('a',{href:'#qua-'+c.id,text:t('qua.card.'+c.id)}))),
+   ...cards.map(quaSection),
+   missing.length?h('p',{class:'panel-note',text:t('qua.missing',{list:missing.map(id=>t('qua.card.'+id)).join(', ')})}):null,
+   // The agents' reference retrieval is technical too: folded like the evaluations.
+   retrieval||passages?h('details',{class:'panel qua-section',id:'qua-retrieval'},h('summary',{class:'panel-heading'},h('h2',{text:t('qua.retrieval.title')})),
+    h('div',{class:'qua-details'},retrieval?retrievalPanel():null,passages?passagePanel():null)):null].filter(Boolean)),
   h('details',{class:'panel not-shown'},h('summary',{class:'panel-heading'},h('h2',{text:t('evidence.not')}),chip(t('evidence.limits'),'warn')),
    h('ul',{class:'plain-list'},QUA_LIMITS.map(k=>h('li',{text:t('qua.lim.'+k)})))),
  ].filter(Boolean));

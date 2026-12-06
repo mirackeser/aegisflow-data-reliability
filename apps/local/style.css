@@ -742,6 +742,11 @@ svg.fl-icon{width:14px;height:14px;flex:0 0 auto}.fl-icon .fl-solid{fill:current
 }
 
 /* ---------- measured quality (/quality) ---------- */
+details.qua-rest{margin-bottom:14px}details.qua-rest[open]>summary{margin-bottom:14px}
+details.qua-rest>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;min-height:44px}details.qua-rest>summary::-webkit-details-marker{display:none}
+details.qua-rest>summary h2{margin:0}details.qua-rest>summary small{color:var(--muted);font-size:.84rem}
+details.qua-rest>summary h2::before{content:'▸ ';color:var(--teal)}details.qua-rest[open]>summary h2::before{content:'▾ '}
+details.qua-rest>.qua-intro{margin-bottom:14px}.qua-intro .panel-heading .panel-note{margin:0;flex:1 1 360px}
 .qua-intro .panel-heading{flex-wrap:wrap}.qua-intro .role-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .qua-splits{display:inline-flex;flex-wrap:wrap;gap:6px}
 .qua-grid{margin-top:14px}
@@ -1043,6 +1048,7 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 .sv-pick label{color:var(--muted);font-size:.86rem}
 .sv-pick select{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font:inherit}
 .sv-sentence{font-size:1rem;margin:4px 0 12px}
+.sv-trend-ref{color:var(--muted);font-size:.88rem;margin:-6px 0 12px;overflow-wrap:anywhere}
 .sv-line{stroke:#6f86a6;stroke-width:2;fill:none}
 .sv-point{stroke:var(--panel);stroke-width:2}.sv-point.ok{fill:var(--ok)}.sv-point.changed{fill:var(--warn)}.sv-point.skipped{fill:#6f86a6}
 .sa-key.sv-ok,.sa-key.sv-changed{width:10px;height:10px;border-radius:50%}.sa-key.sv-ok{background:var(--ok)}.sa-key.sv-changed{background:var(--warn)}

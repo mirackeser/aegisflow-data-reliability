@@ -5,19 +5,32 @@
 // results, it does not forecast. The pure core is tested in Node (test_saved.cjs).
 
 // ---------- pure core ----------
-// Sensors with a numeric mean in at least one analysis, the most often changed first, then by name.
+// A saved analysis's state. A file whose structure did not match the reference could not be compared (buyer review, A4):
+// it is its own state, not a problem; it waits for no verdict and its columns are not sensors that changed.
+const svState=a=>a.summary.mismatch?'not_compared':a.summary.state;
+// Sensors with a numeric mean in at least one compared analysis, the most often changed first, then by name.
 function svSensors(analyses){
  const seen={};
- for(const a of analyses)for(const c of a.summary.columns)if(c.mean!==null){
+ for(const a of analyses)if(!a.summary.mismatch)for(const c of a.summary.columns)if(c.mean!==null){
   seen[c.name]=seen[c.name]||{name:c.name,count:0,changed:0};
   seen[c.name].count++;if(c.status==='changed')seen[c.name].changed++;
  }
  return Object.values(seen).sort((a,b)=>b.changed-a.changed||a.name.localeCompare(b.name));
 }
-// One sensor over time, oldest first: {at, mean, status, id, file}.
+// One sensor over time, oldest first: {at, mean, status, id, file, ref}.
 function svTrend(analyses,name){
- return analyses.map(a=>({a,c:a.summary.columns.find(c=>c.name===name&&c.mean!==null)})).filter(x=>x.c)
-  .map(({a,c})=>({at:a.saved_at,mean:c.mean,status:c.status,id:a.id,file:a.file})).sort((x,y)=>x.at.localeCompare(y.at));
+ return analyses.filter(a=>!a.summary.mismatch).map(a=>({a,c:a.summary.columns.find(c=>c.name===name&&c.mean!==null)})).filter(x=>x.c)
+  .map(({a,c})=>({at:a.saved_at,mean:c.mean,status:c.status,id:a.id,file:a.file,ref:a.references.join(', ')})).sort((x,y)=>x.at.localeCompare(y.at));
+}
+// Means checked against different references are not one line (A3: files and references mixed on one axis). The trend
+// keeps the analyses made against the reference files used most often (on a tie, the ones used last) and counts the
+// others it leaves out. Points come oldest first, so a later point of a reference is its latest use.
+function svTrendRef(points){
+ if(!points.length)return {points,ref:null,others:0};
+ const groups=new Map();
+ points.forEach((p,i)=>{const g=groups.get(p.ref)||{ref:p.ref,n:0,last:0};g.n++;g.last=i;groups.set(p.ref,g);});
+ const ref=[...groups.values()].sort((a,b)=>b.n-a.n||b.last-a.last)[0].ref,same=points.filter(p=>p.ref===ref);
+ return {points:same,ref,others:points.length-same.length};
 }
 // The trend in one sentence: a key and raw parameters.
 function svTrendText(points){
@@ -37,8 +50,8 @@ function svCsv(analyses){
  const head=['saved_at','file','references','state','findings','records','changed_sensors','review','review_note',...sensors.map(n=>'mean:'+n)];
  const rows=analyses.map(a=>{
   const by=Object.fromEntries(a.summary.columns.map(c=>[c.name,c]));
-  return [a.saved_at,a.file,a.references.join('; '),a.summary.state,a.summary.findings,a.summary.records,
-   a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name).join('; '),a.review?.verdict??'',a.review?.note??'',...sensors.map(n=>by[n]?.mean??'')];
+  return [a.saved_at,a.file,a.references.join('; '),svState(a),a.summary.findings,a.summary.records,
+   a.summary.mismatch?'':a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name).join('; '),a.review?.verdict??'',a.review?.note??'',...sensors.map(n=>by[n]?.mean??'')];
  });
  return [head,...rows].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n';
 }
@@ -81,7 +94,7 @@ function svPeriod(analyses,key,now=new Date()){
 // latest one. Keys and raw parameters; the page formats them.
 // The person's own verdicts (``review``), and an inconsistent result that has none yet: it is waiting for one.
 const SV_REVIEWS=['confirmed','false_alarm','checking'];
-const svAwaiting=a=>a.summary.state==='inconsistent'&&!a.review;
+const svAwaiting=a=>svState(a)==='inconsistent'&&!a.review;
 // A saved result's title, in the analysis page's words: problems, changes to review, or both. Analyses saved before the
 // two were kept apart (no ``problems``) keep their old title.
 function svStateText(summary){
@@ -90,18 +103,19 @@ function svStateText(summary){
  if(summary.state!=='inconsistent'||typeof p!=='number'||p===n)return {key:'sv.state.'+summary.state,params:{n}};
  return p===0?{key:'sv.state.changes',params:{n}}:{key:'sv.state.both',params:{p,c:n-p}};
 }
-const svOnlyChanges=a=>a.summary.state==='inconsistent'&&a.summary.problems===0;
+const svOnlyChanges=a=>svState(a)==='inconsistent'&&a.summary.problems===0;
 function svSummary(analyses){
  if(!analyses.length)return {count:0,sentences:[{key:'sv.sum.none',params:{}}],sensors:[],from:null,to:null};
- const by=s=>analyses.filter(a=>a.summary.state===s).length;
- const review=analyses.filter(svOnlyChanges).length,bad=by('inconsistent')-review,ok=by('consistent'),partial=by('consistent_partial');
+ const by=s=>analyses.filter(a=>svState(a)===s).length;
+ const review=analyses.filter(svOnlyChanges).length,bad=by('inconsistent')-review,ok=by('consistent'),partial=by('consistent_partial'),
+  uncompared=by('not_compared');
  const ordered=[...analyses].sort((x,y)=>x.saved_at.localeCompare(y.saved_at)),latest=ordered[ordered.length-1];
  const sensors=svSensors(analyses).filter(s=>s.changed>0).slice(0,5);
  const files=new Set(analyses.map(a=>a.file)).size;
  // At most three short lines: the counts (with the verdicts), the sensors changed most often, the latest analysis.
  const reviews=Object.fromEntries(SV_REVIEWS.map(v=>[v,analyses.filter(a=>a.review?.verdict===v).length]));
  reviews.open=analyses.filter(svAwaiting).length;
- const extra=[];
+ const extra=uncompared?[{key:'sv.sum.uncompared',params:{n:uncompared}}]:[];
  if(SV_REVIEWS.some(v=>reviews[v]))extra.push({key:'sv.sum.reviews',params:reviews});
  else if(reviews.open)extra.push({key:'sv.sum.reviews_none',params:{n:reviews.open}});
  const sentences=[{key:review?'sv.sum.count.review':'sv.sum.count',params:{n:analyses.length,bad,review,clean:ok+partial},extra}];
@@ -109,10 +123,10 @@ function svSummary(analyses){
  // The latest analysis in its title's numbers and words (problems and changes apart, or the structure mismatch).
  const ls=svStateText(latest.summary),lkey=ls.key==='sa.mismatch.title'?'mismatch':ls.key.replace('sv.state.','');
  sentences.push({key:'sv.sum.latest.'+lkey,params:{file:latest.file,at:latest.saved_at,...ls.params}});
- return {count:analyses.length,bad,review,ok,partial,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
+ return {count:analyses.length,bad,review,ok,partial,uncompared,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
 }
 
-if(typeof module!=='undefined')module.exports={svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
+if(typeof module!=='undefined')module.exports={svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
 
 // ---------- browser ----------
 let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
@@ -123,13 +137,13 @@ async function svLoad(){
  svLoading=false;
  if(document.body.dataset.screen==='saved')render();
 }
-const SV_TONE={inconsistent:'warn',consistent:'ok',consistent_partial:'info'};
+const SV_TONE={inconsistent:'warn',consistent:'ok',consistent_partial:'info',not_compared:'info'};
 const SV_REVIEW_TONE={confirmed:'bad',false_alarm:'ok',checking:'info'};
 function svStateLabel(summary){const s=svStateText(summary);return t(s.key,Object.fromEntries(Object.entries(s.params).map(([k,v])=>[k,N(v)])));}
 function svItem(a){
- const changed=a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name);
- const tone=SV_TONE[a.summary.state];
- return h('li',{class:'sv-item '+a.summary.state},
+ const changed=a.summary.mismatch?[]:a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name);
+ const tone=SV_TONE[svState(a)];
+ return h('li',{class:'sv-item '+svState(a)},
   h('span',{class:'sa-mark small '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),
   h('div',{class:'sv-main'},
    h('p',{class:'sv-when',text:when(a.saved_at)}),
@@ -137,7 +151,8 @@ function svItem(a){
    h('p',{class:'sv-files',text:t('sa.chosen',{ref:a.references.join(', '),file:a.file})}),
    a.review?h('p',{class:'sv-review'},chip(t('rv.your',{verdict:t('rv.'+a.review.verdict)}),SV_REVIEW_TONE[a.review.verdict]),
     a.review.note?h('span',{class:'sv-review-note',text:a.review.note}):null)
-    :svAwaiting(a)?h('p',{class:'sv-review'},chip(t('rv.awaiting'),'muted')):null,
+    :svAwaiting(a)?h('p',{class:'sv-review'},chip(t('rv.awaiting'),'muted'))
+    :a.summary.mismatch?h('p',{class:'sv-review'},chip(t('sv.not_compared'),'info')):null,
    changed.length?h('p',{class:'sv-changed'},h('span',{text:t('sv.changed')}),...changed.slice(0,6).map(n=>h('code',{text:snName(n)})),
     changed.length>6?h('span',{text:t('sv.more',{n:N(changed.length-6)})}):null):null),
   h('div',{class:'sv-actions'},
@@ -177,8 +192,8 @@ function svFindingItems(detail){
   ...m.inFile.map(p=>({key:['file',p.check,p.column??''].join('|'),text:saInFileHeadline(p)}))];
 }
 function svSide(a,label){
- const tone=SV_TONE[a.summary.state];
- return h('div',{class:'sv-side '+a.summary.state},
+ const tone=SV_TONE[svState(a)];
+ return h('div',{class:'sv-side '+svState(a)},
   h('p',{class:'sv-side-label',text:label}),
   h('p',{class:'sv-when',text:when(a.saved_at)}),
   h('p',{class:'sv-side-state'},h('span',{class:'sa-mark small '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),h('strong',{text:svStateLabel(a.summary)})),
@@ -264,13 +279,14 @@ function svTrendPanel(list){
  const sensors=svSensors(list);
  if(!sensors.length)return null;
  if(!sensors.some(s=>s.name===svSensor))svSensor=sensors[0].name;
- const points=svTrend(list,svSensor),sentence=svTrendText(points);
+ const {points,ref,others}=svTrendRef(svTrend(list,svSensor)),sentence=svTrendText(points);
  const select=h('select',{id:'sv-sensor',onchange:e=>{svSensor=e.target.value;render();document.getElementById('sv-sensor')?.focus();}},
   sensors.map(s=>h('option',{value:s.name,selected:s.name===svSensor?true:null,text:snName(s.name)})));
  return h('section',{class:'panel sv-trend','aria-labelledby':'sv-trend-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sv-trend-title',text:t('sv.trend.title')}),
    h('div',{class:'sv-pick'},h('label',{for:'sv-sensor',text:t('sv.trend.pick')}),select)),
   h('p',{class:'sv-sentence',text:t(sentence.key,{name:snName(svSensor),...Object.fromEntries(Object.entries(sentence.params).map(([k,v])=>[k,N(v)]))})}),
+  ref?h('p',{class:'sv-trend-ref',text:t(others?'sv.trend.ref.some':'sv.trend.ref.all',{ref,n:N(others)})}):null,
   points.length>=2?svChart(svSensor,points):null,
   h('p',{class:'hint',text:t('sv.trend.x')}));
 }
