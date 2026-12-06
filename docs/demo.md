@@ -76,10 +76,16 @@ başlatılmıştı).
 - **Bulgu 1 — Dağılım kayması, `pressure_kpa`:**
   - Ekranda "referansın yaklaşık 10 katı değer gösteriyor" yazar.
   - Ortalama 100,104'ten 999,457'ye çıkar. Dağılım değişimi (PSI) 5,943'tür; sınır 0,25'tir.
+  - Grafik ve olası açıklama kapalı gelir; **Grafik ve olası açıklama** satırına tıklayınca açılır.
   - **Olası açıklama** (kanıtlanmış neden değil): Birim değişikliği. Ölçülen ortanca oranı 9,988'dir.
 - **Bulgu 2 — Yalıtılmış sıçrama, `flow_lpm`, dosya içinde:**
   - Ekranda "3 yalıtılmış sıçrama" yazar; ilk kayıtlar 81, 171 ve 311'dir.
   - "Ne yapmalısın: Bu sıçramaları cihaz günlüğüyle karşılaştır; ölçüm hatasıysa çıkar."
+  - Grafik bunun altında, kapalı **Grafik** satırındadır.
+- **Kartlar kısa gelir** (2026-12-06'da eklendi): her kartta ne değiştiği, sayıları ve ne yapılacağı açıktır; grafik ve
+  olası açıklama birer tıklama uzaktadır. Bu akış 2026-12-06'da aynı dosyayla ekranda yeniden denendi (aynı SHA-256);
+  model yorumu ve ajan iş akışı bu denemede kontrol edilmedi. Yazdırma görünümünde bu bölümler açık gelir (yazdırma
+  penceresi açılmadan denetlendi).
 - **İncelenecek değişimler:** Bu bölüm çıkmaz. İki hatanın ikisi de "Sorunlar" altındadır.
 - **Yapay zekâ yorumu (öneri):** "Birim değişikliği — sınamalarca da destekleniyor". Hakem kararı "Tavsiye".
 - **Ajan iş akışı:**

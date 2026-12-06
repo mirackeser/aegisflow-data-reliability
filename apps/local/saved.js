@@ -28,10 +28,12 @@ function svTrendText(points){
 }
 
 // The history as a CSV table (newest first): one row per analysis, one mean column per sensor. Cells that start with
-// = + - @ are prefixed with ' so a spreadsheet never runs them as formulas.
+// = + - @ (or a tab or carriage return) are prefixed with ' so a spreadsheet never runs them as formulas. So is every part
+// after a ";": a spreadsheet whose list separator is ";" (as with Turkish regional settings) can start a new cell there,
+// and sensor names, file names and notes can hold one. Sensor names in the header follow "mean:", so they never start one.
 function svCsv(analyses){
  const sensors=svSensors(analyses).map(s=>s.name).sort();
- const cell=v=>{let x=v===null||v===undefined?'':String(v);if(/^[=+\-@\t\r]/.test(x))x="'"+x;return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;};
+ const cell=v=>{let x=v===null||v===undefined?'':String(v);x=x.replace(/(^|;)(?=\s*[=+\-@\t\r])/g,"$1'");return /[",\n\r]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x;};
  const head=['saved_at','file','references','state','findings','records','changed_sensors','review','review_note',...sensors.map(n=>'mean:'+n)];
  const rows=analyses.map(a=>{
   const by=Object.fromEntries(a.summary.columns.map(c=>[c.name,c]));

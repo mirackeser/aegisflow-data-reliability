@@ -502,3 +502,25 @@ console.log('sensor analysis core verified.');
  assert.match(analyze,/#screen-analyze \.sa-table thead th\{background-color:#eee!important/);
  console.log('closing-round paper version verified.');
 }
+{
+ // A5 (buyer review): a four-problem result was about 4,300 px. A card folds its chart and likely explanation under one
+ // line; printing opens the line, so the PDF keeps them; with nothing to fold there is no line.
+ const saved=global.h;global.h=(tag,attrs,...kids)=>({tag,attrs,kids});
+ try{
+  const fold=S.saCardFold('sa.more',[null,'chart','best'],false);
+  assert.deepEqual([fold.tag,fold.attrs,fold.kids[0].tag,fold.kids[0].attrs.text,fold.kids.slice(1)],
+   ['details',{class:'sa-more',open:null},'summary','Chart and likely explanation',['chart','best']]);
+  assert.equal(S.saCardFold('sa.more',['chart'],true).attrs.open,true);
+  assert.equal(S.saCardFold('sa.chart',[null],false),null);
+  assert.equal(S.saCardFold('sa.chart',['chart'],false).kids[0].attrs.text,'Chart');
+ }finally{global.h=saved;}
+ // Both card kinds use it: the reference card for its chart, explanation and technical details; the in-file card for its
+ // chart, after what to do, which stays open.
+ const src=require('node:fs').readFileSync(require('node:path').join(__dirname,'sensor.js'),'utf8');
+ assert.match(src,/saCardFold\('sa\.more',\[saChart\(item,r\),saBest\(item,rec\),\n   h\('details',\{class:'sa-details'/);
+ assert.match(src,/h\('p',\{class:'sa-do'\}[^\n]*\n  saCardFold\('sa\.chart',\[r&&p\.column&&SA_IF_CHART\.includes\(p\.check\)\?saLineChart\(p\.column,r\):null\],saPrinting\)\);/);
+ // On paper the fold's line is hidden like the other folds' lines.
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'style.css'),'utf8');
+ assert.ok(css.includes('body[data-screen=analyze] .sa-more>summary{display:none!important}'));
+ console.log('folded finding details verified.');
+}

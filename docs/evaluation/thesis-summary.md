@@ -147,3 +147,43 @@ tuned on any evaluation.
 
 Sources: [real-data-uci-air-quality.md](real-data-uci-air-quality.md), [plant.md](plant.md) and
 [profiling.md](profiling.md). Held-out had been looked at before this rule, so its rows are not a first look.
+
+## 6. Productisation and future work (buyer review, 2026-12-06)
+
+A reviewer looked at the tool as a possible buyer (main `d4bb0d5`; by their account set up as the README says and tried
+with more than 20 files). The verdict: not a product to buy today, but worth a free or low-cost pilot; the main risk is alarm fatigue. The five small
+items it raised first (A1–A5) were fixed in the following change (status increment 95). The rest is listed here as
+future work; none of it was built.
+
+**What a buyer would change.**
+- **Alarm fatigue.** None of the 26 unmodified real pairs came out clean (median 3 problems and 10 changes per pair,
+  section 3). Wanted: muting a known, accepted finding for good ("normal for us"), a tolerance per sensor, and the rule
+  that separates a problem from a change set per site.
+- **Length-dependent chance warnings.** Pure noise gave a spike in 22 of 40 files at 100,000 rows (section 4). The
+  threshold should take the file length into account.
+- **Guidance on the reference.** The reference decides much of the result (section 4). Wanted: a warning on whether the
+  reference's period suits the new file, or a rolling reference (for example the last 30 days).
+- **Agents as presentation.** The 36 agents and the isometric agent office look like a show to a manager; the core is
+  rule-based and should not be sold as artificial intelligence. Suggested: move the agent office to a technical section.
+- **Unrelated code.** The repository carries much code beside the sensor tool: the order tool, the plant simulation,
+  PostgreSQL, A2A and MCP (105 Python modules, 32 at the top level). None of the 24 command-line commands compares
+  sensor files. Suggested: a separate package for the product.
+
+**What a buyer would add.**
+- A command such as `aegisflow compare reference.csv new.csv --json` with an exit code (0 clean, 1 problem), for
+  scheduled jobs and data pipelines.
+- Sources beyond files: SQL databases, InfluxDB, historians (PI, OPC UA). Folder watching is a start.
+- Notifications when a problem is found: e-mail, Teams or a webhook.
+- Users and roles, so it is known who decided or deleted what; today there is one local access key.
+- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use.
+- Larger inputs: 5 MB, 100,000 rows and 40 columns do not hold a day of per-second data; process large files in parts.
+- A Docker package, backups, and installation and operation guides.
+
+**Model and accuracy** (limits, not fixes; see section 4): the core is rule-based and the local model only advises, with
+the same result when it is off; one real dataset; precision unknown; some slow shifts appear only as changes.
+
+**Pilot acceptance criteria proposed by the reviewer** (not measured):
+- one month on 20 of the buyer's sensors, with at least 70 % of warnings marked correct by a technician;
+- at most one warning per sensor per week on healthy days;
+- at least 80 % of the data faults in the maintenance records caught.
+

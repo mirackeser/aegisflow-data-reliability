@@ -423,7 +423,14 @@ function saAlert(r){
 // The browser's own print command (Ctrl/Cmd+P) gets the same paper version as the PDF button: the saved decision
 // instead of the decision form. The PDF button has already set it up, so the event then changes nothing.
 function saPrintOnEvent(screen,hasResult,printing){return screen==='analyze'&&!!hasResult&&!printing;}
-if(typeof module!=='undefined')module.exports={saOptional,saPrintOnEvent,saNoCommon,saCodes,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+// A file with four problems opened a result of about 4,300 px, mostly charts and explanations (buyer review, A5). A card
+// now shows what changed, its numbers and what to do; its chart and likely explanation fold under one line, which
+// printing opens so the PDF keeps them. Nothing to fold gives no line.
+function saCardFold(label,parts,printing){
+ const shown=parts.filter(Boolean);
+ return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
+}
+if(typeof module!=='undefined')module.exports={saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1294,14 +1301,13 @@ function saFinding(item,i,r,byId,obsById){
   saCodeNote(r.codes,o.column),
   saAlso(item.also),
   saMetrics(f),
-  saChart(item,r),
-  saBest(item,rec),
-  h('details',{class:'sa-details',open:saPrinting||null},h('summary',{text:t('sa.details')}),
-   detail?h('p',{class:'hint',text:detail}):null,
-   bins?h('div',{},h('h4',{text:t('bl.bins.title')}),blBinChart(snName(o.column),bins)):null,
-   h('h4',{text:t('sa.cand.title')}),
-   item.supported.length?h('ol',{class:'hy-cards'},item.supported.map(hp=>hyCard(hp,rec,byId,obsById))):h('p',{class:'sa-none',text:t('sa.cand.none')}),
-   item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null));
+  saCardFold('sa.more',[saChart(item,r),saBest(item,rec),
+   h('details',{class:'sa-details',open:saPrinting||null},h('summary',{text:t('sa.details')}),
+    detail?h('p',{class:'hint',text:detail}):null,
+    bins?h('div',{},h('h4',{text:t('bl.bins.title')}),blBinChart(snName(o.column),bins)):null,
+    h('h4',{text:t('sa.cand.title')}),
+    item.supported.length?h('ol',{class:'hy-cards'},item.supported.map(hp=>hyCard(hp,rec,byId,obsById))):h('p',{class:'sa-none',text:t('sa.cand.none')}),
+    item.open?h('p',{class:'hy-meta',text:t('sa.cand.open',{n:N(item.open)})}):null)],saPrinting));
 }
 function saFindings(r){
  const rec=r.record,byId=Object.fromEntries(rec.hypotheses.map(hp=>[hp.id,hp])),obsById=Object.fromEntries(rec.observations.map(o=>[o.id,o]));
@@ -1354,8 +1360,8 @@ function saInFileCard(p,i,r=null){
   p.records.length?h('p',{class:'sa-records',text:t('sa.if.records',{list:p.records.slice(0,10).map(N).join(', ')})}):null,
   saCodeNote(r?.codes,p.column),
   saAlso(p.also),
-  r&&p.column&&SA_IF_CHART.includes(p.check)?saLineChart(p.column,r):null,
-  h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.do.'+(SA_DO.includes(p.check)?p.check:'other'))})));
+  h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.do.'+(SA_DO.includes(p.check)?p.check:'other'))})),
+  saCardFold('sa.chart',[r&&p.column&&SA_IF_CHART.includes(p.check)?saLineChart(p.column,r):null],saPrinting));
 }
 
 // ---------- advisory comment ----------

@@ -562,6 +562,7 @@ class WorkflowTests(unittest.TestCase):
    server.shutdown();server.server_close();thread.join()
  def test_http_quality_summary_is_authorized_and_cached(self):
   import json
+  from pathlib import Path
   import workbench as wb
   wb.quality_report.cache_clear()
   server=make_server(self.w,'q-token');thread=Thread(target=server.serve_forever,daemon=True);thread.start()
@@ -573,7 +574,8 @@ class WorkflowTests(unittest.TestCase):
     status,body=get({'Authorization':'Bearer q-token'})
     self.assertEqual((status,json.loads(body)),(200,{'version':'1','evaluations':[]}))
     get({'Authorization':'Bearer q-token'})
-    summary.assert_called_once_with()
+    summary.assert_called_once_with(wb.CHECKOUT)
+   self.assertEqual(wb.CHECKOUT,Path(__file__).resolve().parents[2])
    self.assertEqual(get({'Authorization':'Bearer q-token'})[0],200)
   finally:
    wb.quality_report.cache_clear();server.shutdown();server.server_close();thread.join()
