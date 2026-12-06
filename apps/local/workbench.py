@@ -30,7 +30,8 @@ from reference_documents import REFERENCE_DOCUMENTS
 from passage_eval import evaluate as evaluate_passages
 from retrieval_eval import evaluate as evaluate_retrieval
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools'))
+CHECKOUT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(CHECKOUT / 'tools'))
 from check_postgres_local import qualify
 from dataclasses import asdict
 from aegisflow_dr.analysis import analyze_csv, apply_mapping, discover_schema
@@ -290,8 +291,9 @@ def evaluation_report():
 
 @lru_cache(maxsize=1)
 def quality_report():
-    # Every committed evaluation's headline numbers; deterministic, about ten seconds, so computed once per process.
-    return json.dumps(quality_summary()).encode()
+    # Every committed evaluation's headline numbers; deterministic, about ten seconds, so computed once per process. The
+    # reports are read from this checkout: an installed package (the README's setup) has no docs/ or fixtures/ beside it.
+    return json.dumps(quality_summary(CHECKOUT)).encode()
 
 
 @lru_cache(maxsize=1)

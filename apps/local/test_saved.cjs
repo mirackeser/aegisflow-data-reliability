@@ -64,6 +64,13 @@ const reviewed=V.svCsv([{saved_at:'2026-12-02T10:00:00Z',file:'f.csv',references
  summary:{state:'inconsistent',findings:1,records:3,columns:[]}}]).split('\r\n');
 assert.equal(reviewed[1],"2026-12-02T10:00:00Z,f.csv,r.csv,inconsistent,1,3,,false_alarm,\"'=Sensor, swapped\"");
 assert.equal(exported[2],'');
+// A4: a spreadsheet that splits cells at ";" (Turkish list separator) must not meet a formula there either: the part after
+// every ";" is guarded like the start of a cell, in sensor names, file names, notes and the header.
+{const semi=V.svCsv([{saved_at:'2026-12-06T10:00:00Z',file:'f.csv',references:['a.csv','=b.csv'],review:{verdict:'real',note:'ok;=1+1',at:'x'},
+  summary:{state:'inconsistent',findings:2,records:3,columns:[col('=1+1',1,'changed'),col('+cmd',2,'changed'),col('x;@SUM(A1)',3),col(' -2',4)]}}]).split('\r\n');
+ assert.equal(semi[0],"saved_at,file,references,state,findings,records,changed_sensors,review,review_note,mean: -2,mean:+cmd,mean:=1+1,mean:x;'@SUM(A1)");
+ assert.equal(semi[1],"2026-12-06T10:00:00Z,f.csv,a.csv;' =b.csv,inconsistent,2,3,'=1+1;' +cmd,real,ok;'=1+1,4,2,1,3");
+ assert.ok(semi.every(line=>!line.split(/[;,]/).some(part=>/^\s*[=+\-@]/.test(part))),'no part starts a formula');}
 // Comparing two analyses: older first whatever the order given; findings by key; sensors by state, then by move.
 const A=analysis('a','2026-12-01T10:00:00Z',[col('temp',20),col('flow',5),col('level',10),col('old',1)]);
 const B=analysis('b','2026-12-02T10:00:00Z',[col('temp',24,'changed'),col('flow',5.1),col('level',12),col('new',3)]);
@@ -150,4 +157,11 @@ console.log('history and saved-analysis core verified.');
  assert.ok(!/sorun/.test(t('sv.sum.latest.changes',{file:'f',at:'x',n:2})));
  global.language='en';
  console.log('history titles in the analysis page\'s words verified.');
+}
+{
+ // A2 (buyer review): the history card's delete button was a 15 px wide text link at the card's edge; it is a 44 px target.
+ const css=require('node:fs').readFileSync(require('node:path').join(__dirname,'style.css'),'utf8');
+ const rule=css.match(/\.sv-actions \.text-button\{([^}]*)\}/);
+ assert.ok(rule,'delete button rule');assert.match(rule[1],/min-width:44px/);assert.match(rule[1],/padding:8px 12px/);
+ console.log('history delete button size verified.');
 }

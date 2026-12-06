@@ -1115,3 +1115,32 @@ Found in a security review of the whole repository; no other code changed.
   and English.
 - **Tests.** One damaged workbook per error kind in `tests/test_tabular.py`; the HTTP answer in
   `apps/local/test_analysis_store.py`; the translation in `apps/local/test_rejections.py` and `test_strings.cjs`.
+
+## Increment 95 — buyer review, small items A1–A5 (2026-12-06)
+
+A reviewer looked at the tool as a buyer and listed five small items to fix before the thesis; each was reproduced first.
+The larger requests (B–E) are written up as future work in
+[thesis-summary.md](../evaluation/thesis-summary.md), section 6; none was built.
+
+- **A1, quality page without the real-data result.** Installed as the README says, the package runs from
+  site-packages, where `docs/` and `fixtures/` are not beside it. The quality page then marked the real-data trial and
+  the saved plant and agent runs as unavailable (reproduced with the package installed outside the checkout). The
+  workbench now passes its own checkout to `quality.summary`; installed, all seven cards and the real-data trial show.
+- **A2, the history card's delete button** was a 15 px wide text link (no side padding) at the card's edge; its text was
+  not cut. It is now a 44 × 44 px target at 1366 px width.
+- **A3, the quality page opened on the agents and order files** when the real-data card was missing. The title and the
+  first sentence of the evaluations part now name the sensor analysis and the three evaluations it uses (profiling, the
+  baseline comparison, the hypothesis loop; the analysis page calls all three), in English and Turkish.
+- **A4, CSV export.** Cells starting with = + - @ were already guarded; sensor names in the header follow "mean:", so
+  they never start a cell. What was open: a part after ";" (in a note, a file or a sensor name) was not guarded, and a
+  spreadsheet with ";" as its list separator, as with Turkish settings, can start a new cell there. That part is now
+  guarded too. Not tried in Excel itself.
+- **A5, a long result.** A synthetic file with four problems and one change gave a result of 4,263 px and 571 words at
+  1366 × 768 (the reviewer measured about 4,300 px and 620 words). Each card now shows what changed, its numbers and what
+  to do; its chart and likely explanation fold under one line ("Grafik ve olası açıklama" / "Grafik"), and printing
+  opens them. Same file: 2,505 px and 326 words; the findings panel went from 2,531 px to 774 px. After an analysis the
+  first screen shows the summary; the findings list starts just below it. The demo was re-run with the same file.
+- **Tests.** An installed-package run of the quality page (`apps/local/test_installed_quality.py`), the checkout root in
+  `tests/test_quality_summary.py` and `test_workbench.py`; the delete button size, the CSV guard after ";", the quality
+  title and intro, and the card fold (with its print rule) in the node tests.
+

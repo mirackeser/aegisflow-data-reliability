@@ -2,6 +2,7 @@
 """The quality summary reads every number from an evaluation's own report and normalises rates without changing them."""
 import json
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -164,6 +165,26 @@ class SummaryTests(unittest.TestCase):
                 mock.patch.object(hypotheses_eval, "evaluate"), mock.patch.object(baseline_eval, "evaluate"), \
                 mock.patch.object(profiling_eval, "evaluate"), mock.patch.object(check_evaluation, "evaluate"):
             self.assertEqual(q.summary()["real_data"], {"id": "real_data", "available": False})
+
+    def test_the_reports_are_read_from_the_checkout_given(self):
+        cards = {name: mock.Mock(return_value={"id": name}) for name in
+                 ("plant_card", "agents_card", "hypotheses_card", "baseline_card", "profiling_card", "checks_card")}
+        with tempfile.TemporaryDirectory() as folder, mock.patch.multiple(q, **cards), \
+                mock.patch.object(plant_eval, "summarise_collected"), mock.patch.object(agents_eval, "summarise_collected"), \
+                mock.patch.object(hypotheses_eval, "evaluate"), mock.patch.object(baseline_eval, "evaluate"), \
+                mock.patch.object(profiling_eval, "evaluate"), mock.patch.object(check_evaluation, "evaluate"):
+            empty = q.summary(folder)
+            for path in (q.REAL_DATA, q.PLANT_CASES):
+                copy = Path(folder) / path.relative_to(q.ROOT)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, copy)
+            given = q.summary(folder)
+        self.assertEqual(empty["real_data"], {"id": "real_data", "available": False})
+        self.assertEqual(empty["evaluations"][0], {"id": "plant", "available": False})
+        self.assertEqual(given["real_data"], q.real_data_card(q.REAL_DATA.read_text("utf-8")))
+        self.assertTrue(given["real_data"]["available"])
+        self.assertEqual(given["evaluations"][:3],
+                         [{"id": "plant_card"}, {"id": "agents", "available": False}, {"id": "agents_v1", "available": False}])
 
 
 if __name__ == "__main__":

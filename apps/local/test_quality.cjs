@@ -112,4 +112,12 @@ for(const k of ['qua.weak.t','qua.weak.x','qua.change.t','qua.change.x','qua.of'
 // The wording never claims accuracy on real data or a cause.
 for(const [key,[en]] of Object.entries(STRINGS))if(key.startsWith('qua.'))
  assert.ok(!/\bcaused?\b|root.cause|accurate on real|proves?\b/i.test(en.replace('not a confirmed cause','').replace('not diagnostic accuracy','')),`${key}: overclaims`);
+// A3 (buyer review): the page opens on the sensor analysis, not on the agents or the order files. The three evaluations
+// named are the ones the sensor page calls: profiling, the baseline comparison and the hypothesis loop.
+assert.match(STRINGS['page.quality.title'][0],/^How well the sensor analysis /);assert.match(STRINGS['page.quality.title'][1],/^Sensör analizi /);
+assert.match(STRINGS['qua.intro'][0],/^The sensor analysis rests on three of the evaluations in this part: profiling, the baseline comparison and the hypothesis loop\. /);
+assert.match(STRINGS['qua.intro'][1],/^Sensör analizi bu bölümdeki değerlendirmelerden üçüne dayanır: profilleme, referans karşılaştırması ve hipotez döngüsü\. /);
+for(const k of ['page.quality.title','qua.intro'])for(const v of STRINGS[k])assert.doesNotMatch(v.split('. ')[0],/36|agent|ajan|order|sipariş/,k);
+{const sensor=require('node:fs').readFileSync(require('node:path').join(__dirname,'sensor.js'),'utf8');
+ for(const api of ['/api/profile','/api/baselines/compare','/api/baselines/investigate'])assert.ok(sensor.includes("'"+api+"'"),api);}
 console.log('quality strings verified.');

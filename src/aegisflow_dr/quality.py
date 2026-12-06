@@ -20,11 +20,14 @@ from .check_evaluation import wilson
 
 VERSION = "1"
 SPLITS = ("development", "validation", "heldout")
-EVALUATIONS = Path(__file__).resolve().parents[2] / "fixtures" / "evaluations"
+# The source checkout, when the package runs from src/. An installed package sits in site-packages, away from docs/ and
+# fixtures/, so a caller that knows its checkout (the workbench) passes it to ``summary``.
+ROOT = Path(__file__).resolve().parents[2]
+EVALUATIONS = ROOT / "fixtures" / "evaluations"
 PLANT_CASES = EVALUATIONS / "plant-cases-v1.json"
 AGENTS_CASES = EVALUATIONS / "agents-cases-v2.json"  # the latest agents evaluation (prompt version 3)
 AGENTS_V1_CASES = EVALUATIONS / "agents-cases-v1.json"  # the previous one (prompt version 2), kept for comparison
-REAL_DATA = Path(__file__).resolve().parents[2] / "docs" / "evaluation" / "real-data-uci-air-quality.md"
+REAL_DATA = ROOT / "docs" / "evaluation" / "real-data-uci-air-quality.md"
 HIGHER, LOWER = "higher", "lower"
 
 
@@ -183,14 +186,18 @@ def _saved(path, summarise, card, ident):
     return card(summarise(json.loads(path.read_text("utf-8"))))
 
 
-def summary():
-    """The real-data trial, then every evaluation's card in the order the page shows them."""
+def summary(root=None):
+    """The real-data trial, then every evaluation's card in the order the page shows them. The committed reports are read
+    from ``root`` (a source checkout) when it is given, else from the checkout this module sits in."""
+    def at(path):
+        return path if root is None else Path(root) / path.relative_to(ROOT)
+    real_data = at(REAL_DATA)
     return {"version": VERSION, "splits": list(SPLITS),
-            "real_data": real_data_card(REAL_DATA.read_text("utf-8")) if REAL_DATA.exists() else
+            "real_data": real_data_card(real_data.read_text("utf-8")) if real_data.exists() else
             {"id": "real_data", "available": False}, "evaluations": [
-        _saved(PLANT_CASES, plant_eval.summarise_collected, plant_card, "plant"),
-        _saved(AGENTS_CASES, agents_eval.summarise_collected, agents_card, "agents"),
-        _saved(AGENTS_V1_CASES, agents_eval.summarise_collected, lambda r: agents_card(r, "agents_v1"), "agents_v1"),
+        _saved(at(PLANT_CASES), plant_eval.summarise_collected, plant_card, "plant"),
+        _saved(at(AGENTS_CASES), agents_eval.summarise_collected, agents_card, "agents"),
+        _saved(at(AGENTS_V1_CASES), agents_eval.summarise_collected, lambda r: agents_card(r, "agents_v1"), "agents_v1"),
         hypotheses_card(hypotheses_eval.evaluate(splits=SPLITS)),
         baseline_card(baseline_eval.evaluate(splits=SPLITS)),
         profiling_card(profiling_eval.evaluate()),
