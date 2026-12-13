@@ -1196,3 +1196,21 @@ The problem was reproduced first: `tools/pure_noise_trial.py` gave 0, 6, 21 and 
 - **Tests.** Threshold values at each sensitivity and length, the same jump counted in a 1,000-value column and not in
   a 19,999-value one, a 10-standard-deviation spike still found in a 50,000-value series, the documented 20,000-row
   noise count, and the oversensitive-check mutant now replacing the threshold itself.
+
+## Increment 100 — sensor card: the expected sampling interval (2026-12-13)
+
+Chosen from the literature review: a schema per sensor, as in data validation for machine learning (Breck et al.,
+2019). The sensor dictionary already kept a plain name, a unit and physical limits per column; the time column now also
+takes the expected sampling interval in seconds, and the panel is called the sensor card.
+
+- **Check.** `saIntervalHits` (apps/local/sensor.js) takes the positive steps between readable timestamps. When their
+  median is more than 10 % away from the card's interval, the file gets a problem card "readings every 60 s instead of
+  every 30 s (399 steps off)" with the first records whose step is off. A few long gaps do not move the median; the
+  profile's gap check covers those. Unreadable, empty, repeated and backward timestamps are skipped.
+- **Why it adds something.** The comparison judges the new file against the reference; a reference sampled at the same
+  wrong interval hides the fault. The card holds what the engineer knows about the sensor.
+- **Store.** `labels.json` entries accept `interval` (seconds, above 0, at most a year); the editor shows it on the time
+  column's row instead of the limits.
+- **Seen on screen.** The healthy example with 30 s on `ts`: one problem card as above; with the field empty again, clean.
+- **Tests.** `test_label_store.py` (accepted and refused intervals), `test_sensor.cjs` (tolerance bounds, long gaps,
+  messy timestamps, no card, the model and the advice key).

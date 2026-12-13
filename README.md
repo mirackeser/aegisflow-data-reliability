@@ -19,6 +19,10 @@ Notice faulty sensor data before it reaches a report or a decision:
 3. Show each finding in plain words with its measurements, and the candidate explanations that fixed probes support.
 4. Save the result in a local history and as a PDF report.
 
+A sensor card per column (plain name, unit, physical lower and upper limit, and for the time column the expected
+sampling interval) adds checks of its own: readings outside the limits, or a file sampled at another interval than the
+card says, count as problems.
+
 ## Setup
 
 Python 3.11 or later. Nothing is paid and no cloud account is needed.
