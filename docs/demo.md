@@ -152,6 +152,16 @@ Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere d
    - Gerçek veriye 20 kalibrasyon kayması (+2 standart sapma) yerleştirildi; normal ayarda bunların 13'ü bulundu.
    - Bulunan 13 kaymanın yalnızca 4'ü "Sorunlar" altındaydı; 9'u katlanmış "İncelenecek değişimler" altında kaldı.
    - 1.000 kayıtta yavaşça 3 °C yükselen sentetik bir sıcaklık yalnızca bir incelenecek değişim verdi, sorun vermedi.
+   - Hata büyüklüğü eğrisi (2026-12-13): dosyanın yarısına eklenen kayma büyüdükçe bulunma oranı artıyor (0,5 standart
+     sapmada 20'de 5, 3 standart sapmada 20'de 15), ama "Sorunlar" altına düşme oranı artmıyor (2 standart sapmada 5,
+     3 standart sapmada 0). Yayılım sondası dosyanın tamamının yayılımına bakıyor; dosyanın yarısındaki büyük bir kayma
+     yayılımı şişirdiği için kayma değil gürültü artışı gibi okunuyor. Kaynak:
+     [fault-size-curve.md](evaluation/fault-size-curve.md).
+   - Basit yöntemlerle karşılaştırma (2026-12-13): referansın en küçük ve en büyük değeri dışına çıkan değere bakan
+     yöntem 120 hatanın 10'unu, "ortalama ± 3 standart sapma" yöntemi 29'unu, AegisFlow'un "Sorunlar" grubu 90'ını
+     buldu. Basit yöntemler hata eklenmemiş çiftlerde 13 sütunun ortanca 10 ve 7'sini işaretliyor, AegisFlow'un
+     "Sorunlar" grubu 3'ünü. Kalibrasyon kaymasında ise üç sigma yöntemi daha iyi (20'de 9'a karşı 3). Kaynak:
+     [baseline-methods.md](evaluation/baseline-methods.md).
    - Kaynaklar: [thesis-summary.md](evaluation/thesis-summary.md) ve
      [real-data-uci-air-quality.md](evaluation/real-data-uci-air-quality.md).
 3. **Değiştirilmemiş gerçek veride de uyarı çıkıyor.**

@@ -1197,6 +1197,40 @@ The problem was reproduced first: `tools/pure_noise_trial.py` gave 0, 6, 21 and 
   a 19,999-value one, a 10-standard-deviation spike still found in a 50,000-value series, the documented 20,000-row
   noise count, and the oversensitive-check mutant now replacing the threshold itself.
 
+## Increment 98 — fault-size curve on real data (2026-12-13)
+
+The third of four improvements chosen from the literature review: one planted size per fault says little (Wu and
+Keogh, 2022), so each kind is now also measured at several sizes. No product code changed.
+
+- **Tool.** `tools/fault_size_curve.cjs` plants spikes (3, 5, 7, 10 sd), calibration offsets (0.5, 1, 2, 3 sd) and unit
+  errors (× 1.5, 2, 5, 10) on the same column and places per pair, through the running workbench and the page's own
+  result logic. `tools/real_data_fault_trial.cjs` was split into reusable parts for it (`client`, `keys`, `verdict`,
+  sizes on the planting functions); its own output is byte-for-byte the same as before (checked with a re-run).
+- **Measured.** [fault-size-curve.md](../evaluation/fault-size-curve.md). Found: spikes 13 / 14 / 16 / 16 of 20,
+  offsets 5 / 8 / 14 / 15, unit errors 14 / 19 / 20 / 20. Under "Problems": 2 / 9 / 15 / 16, 2 / 2 / 5 / 0 and
+  4 / 10 / 20 / 20.
+- **Finding.** A larger partial offset is less often a problem: the spread-ratio probe reads the extra spread of an
+  offset over half the file as noise. Checked case by case on the five pairs concerned; not changed here.
+- **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
+- **Tests.** `tools/test_fault_size_curve.cjs` (Wilson values equal to the Python function, the same places at every
+  size, planted sizes, counting, `verdict`); added to CI. It fails on main, whose planting functions take no size.
+
+## Increment 99 — AegisFlow against two simple methods (2026-12-13)
+
+The fourth of four improvements chosen from the literature review: simple methods are strong baselines (Sarfraz et
+al., 2024), so AegisFlow is compared with two of them on the same data. No product code changed. Precision on
+labelled public data (also suggested) would need another download and was not done.
+
+- **Tool.** `tools/baseline_methods.cjs` replays the real-data trial's plantings (same seed and order) and judges four
+  methods with one per-column rule: a range check, a three-sigma check, AegisFlow with any card, and AegisFlow's problem
+  cards. It also re-checks the trial's own rule on the same plantings (106 of 120, as documented).
+- **Measured.** [baseline-methods.md](../evaluation/baseline-methods.md). Found of 120: 10, 29, 58 and 90. Columns
+  flagged per unmodified pair (median of 13): 10, 7, 10 and 3. Three sigma finds more calibration offsets than the
+  problem group (9 against 3 of 20).
+- **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
+- **Tests.** `tools/test_baseline_methods.cjs` (both simple rules at their bounds, empty cells, AegisFlow's two flag
+  sets, the counting rule, the summary); added to CI.
+
 ## Increment 100 — sensor card: the expected sampling interval (2026-12-13)
 
 Chosen from the literature review: a schema per sensor, as in data validation for machine learning (Breck et al.,
