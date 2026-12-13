@@ -69,7 +69,8 @@ Measured numbers only; the details and how to re-run them are in
 ## Limits
 
 - **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
-  suggestion that the Judge checks; with the model off the findings are the same.
+  suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
+  cases, [What the local model adds](docs/evaluation/model-contribution.md)).
 - **Precision on real data is unknown.** Real data has no fault labels, so detection was measured only on planted
   faults, and the share of warnings that are real faults cannot be computed.
 - **One real dataset.** One device, one city, one year.

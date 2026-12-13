@@ -91,6 +91,10 @@ and frozen before v2 was recorded on fresh groups 160 to 199 (`--protocol 2`, `a
 The readings use the same aggregates and documented thresholds as the probes. The agreement therefore shows correct
 mapping of documented signatures, not independent diagnosis. v1 stays as committed.
 
+[What the local model adds](model-contribution.md) runs the v2 corpus twice, with the recorded model answers and with
+the model unreachable: the rule-based claims are the same in all 560 cases, and the model's measurable addition is the
+order of the loop's candidates on 14 stuck-sensor cases.
+
 ## Measured quality page
 
 The workbench's `/quality` page shows every evaluation above through `aegisflow_dr.quality.summary()` (`GET /api/quality`).

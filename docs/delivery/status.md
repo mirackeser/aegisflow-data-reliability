@@ -1196,3 +1196,21 @@ The problem was reproduced first: `tools/pure_noise_trial.py` gave 0, 6, 21 and 
 - **Tests.** Threshold values at each sensitivity and length, the same jump counted in a 1,000-value column and not in
   a 19,999-value one, a 10-standard-deviation spike still found in a 50,000-value series, the documented 20,000-row
   noise count, and the oversensitive-check mutant now replacing the threshold itself.
+
+## Increment 101 — what the local model adds (2026-12-13)
+
+Chosen from the literature review: a reviewer will ask what the model is for. Model-based judges have known biases
+(Zheng et al., 2023) and multi-agent systems fail in recognisable ways (Cemri et al., 2025), so the model's share is
+measured instead of described. No product code changed.
+
+- **Tool.** `tools/model_contribution.py` runs the 560 cases of the v2 agent corpus twice: with the recorded
+  `qwen3:4b` answers (replayed by request hash, no model needed) and with the model unreachable.
+- **Measured.** [model-contribution.md](../evaluation/model-contribution.md). The specialists' and the loop's claims,
+  with the Judge's verdicts on them, are the same in 560 of 560 cases; only the approval request for the model's
+  remediation draft differs (559 cases; the one other case had a recorded timeout). The Judge kept 960 of A23's 1,040
+  claims as advice, rejected 80 and accepted none. A23's first choice is right in all 426 cases the loop settled alone
+  and in the 14 stuck-sensor cases where the loop also supported a calibration offset. Agreement with users' decisions
+  is not measured (no decisions by people in the corpus).
+- **Documents.** The report, the evaluation index, the thesis summary (section 6), the README limits and the demo (TR).
+- **Tests.** `tests/test_model_contribution.py`: one group replayed both ways matches the documented pattern; a changed
+  rule claim or verdict is noticed; the summary's split by the loop.
