@@ -1,7 +1,5 @@
 # Baseline Comparison (D05c) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Compare a current CSV with a stored, digest-protected baseline (sampling interval, volume, freshness, empty share, distribution shift by PSI), measure it on a synthetic corpus with development / validation / held-out splits, and expose it in the bilingual local workbench.
 
 **Architecture:** A pure deterministic module `aegisflow_dr.baseline` (build, verify, compare) reusing `profiling.read_table`, `profiling._column` and `profiling.parse_timestamp`; an evaluation module `aegisflow_dr.baseline_eval` mirroring `profiling_eval`; a local store plus four HTTP endpoints in `apps/local`; one new browser script `baseline.js`.
@@ -21,7 +19,6 @@
 - Thresholds are fixed by the spec. Do not change any threshold in response to evaluation results.
 - **Held-out discipline:** implementers never run `baseline_eval` with `--include-heldout` and never generate `docs/evaluation/baseline.md`; the controller does that once at the end.
 - Never claim root cause, model accuracy, live operation or production connection in code, docs or UI.
-- Commit trailer on every commit: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Review Focus
 

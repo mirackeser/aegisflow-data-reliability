@@ -35,6 +35,22 @@ class HygieneTests(unittest.TestCase):
             (root / 'notes.md').write_text('/' + 'Users/example/private/project')
             self.assertEqual(len(inspect_files(root, ['docs/source/raw.html', 'notes.md'])), 2)
 
+    def test_ai_tool_signatures_and_instructions_fail(self):
+        samples = {
+            'trailer.md': 'Co-Authored-' + 'By: Claude Opus <x@example.org>',
+            'pr.md': 'Generated with [' + 'Claude Code](https://example.org)',
+            'mail.md': 'noreply@' + 'anthropic.com',
+            'plan.md': '> **For agentic ' + 'workers:** REQUIRED SUB-' + 'SKILL: use a skill',
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            for name, text in samples.items():
+                (root / name).write_text(text)
+            (root / 'product.md').write_text('The local model is advisory; the Judge checks its claims.')
+            findings = inspect_files(root, sorted(samples) + ['product.md'])
+            self.assertEqual(sorted(path for path, _ in findings), sorted(samples))
+            self.assertEqual({reason for _, reason in findings}, {'AI tool signature or instruction'})
+
     def test_symlink_is_not_followed(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

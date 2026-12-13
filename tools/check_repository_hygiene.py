@@ -12,6 +12,9 @@ import subprocess
 LOCAL_PATH = re.compile(r"/(?:Users|home)/[^\s<>\"']+")
 INTERNAL = re.compile(r"data-dil-|chatgpt-mermaid-|chatgpt-content-reference|radix-_r_|"
                       r"conversation_id|message_id|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+# Signatures and working instructions of AI coding tools; the patterns are written so that this file does not match.
+ASSISTANT = re.compile(r"Co-Authored-By:\s*Claude|Generated with \[?Claude Code|noreply@anthropic\.com|"
+                       r"REQUIRED SUB-SKIL[L]|For agentic worker[s]", re.IGNORECASE)
 PRIVATE_SUFFIXES = {'.pem', '.key', '.p12', '.pfx', '.db', '.sqlite', '.sqlite3', '.har', '.log'}
 PRIVATE_PARTS = {'.aws', '.ssh', '.kube', '.venv', '__pycache__', 'build', 'dist', 'work'}
 
@@ -57,6 +60,8 @@ def inspect_files(root: Path, paths: list[str]) -> list[tuple[str, str]]:
                 continue
         if LOCAL_PATH.search(text):
             findings.append((relative, 'personal absolute path'))
+        if ASSISTANT.search(text):
+            findings.append((relative, 'AI tool signature or instruction'))
         # Restrict archival provenance checks; legitimate product code can use UUIDs.
         if (relative.startswith('docs/source/') or path.suffix.lower() in {'.svg', '.pdf'}):
             if INTERNAL.search(text):

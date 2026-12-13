@@ -1,7 +1,5 @@
 # Agent Runtime (PR 1 of 2) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
-
 **Goal:** All 36 catalog roles as contract-bound executable agents, orchestrated per case by supervisor, planner, router, dependency planner and budget controller roles, using the local model, RAG, CAG, the tool gateway, MCP, A2A over mTLS and the Judge, with a held-out measurement that includes the first real model measurement.
 
 **Architecture:** a new package `src/aegisflow_dr/agents/` with `contracts.py` (schemas `data/agent-task-v1.json`, `data/agent-result-v1.json`), `registry.py` (36 role specs: kind, triggers, allowed tools, budget), `llm.py` (Ollama loopback adapter with an injectable transport for tests), `executors/` (one module per layer group, reusing existing modules), `runtime.py` (run lifecycle, waves, events, budgets, Judge gate), `transport.py` (in-process, MCP-local and A2A-mTLS paths with an ephemeral CA), and `agents_eval.py` (held-out).

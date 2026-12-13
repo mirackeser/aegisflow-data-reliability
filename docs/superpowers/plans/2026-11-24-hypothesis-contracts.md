@@ -1,7 +1,5 @@
 # Hypothesis Contracts (F04) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** Versioned observation / hypothesis / probe / investigation contracts and a deterministic, budgeted investigation loop over a fixed catalog of simulated mechanisms, measured on simulated scenarios with held-out, and shown in the bilingual workbench.
 
 **Architecture:** `aegisflow_dr.hypotheses` (catalog, observations, probes, loop, schema validation) on top of `baseline.compare` and `profiling.profile_csv`; `aegisflow_dr.hypotheses_eval` reusing `baseline_eval`'s generator; one workbench endpoint and a "Candidate explanations" section in `apps/local/baseline.js`.
@@ -18,7 +16,6 @@
 - Probe thresholds exactly as the spec tables; never tuned on evaluation output.
 - Held-out discipline: implementers never run `--include-heldout` and never create `docs/evaluation/hypotheses.md`.
 - Never claim root cause, model accuracy, live agents or production connection. "supported" never becomes "confirmed".
-- Commit trailer: `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`; explicit `git add`, never `.coverage`.
 
 ## Review Focus
 
