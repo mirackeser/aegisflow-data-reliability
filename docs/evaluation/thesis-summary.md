@@ -66,6 +66,21 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 - Source: `shift_sizes` in the output of [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fault_trial.cjs);
   the synthetic case is in `apps/local/test_shift_severity_inputs.py` and `apps/local/test_sensor.cjs`.
 
+**How large a fault must be** (fault-size curve, 2026-12-13, normal; [fault-size-curve.md](fault-size-curve.md)). Each
+fault kind was planted at several sizes on the same column and places in the 20 usable pairs:
+
+| Fault | Sizes | Found | Under "Problems" |
+| --- | --- | --- | --- |
+| Spike | 3 / 5 / 7 / 10 sd | 13 / 14 / 16 / 16 | 2 / 9 / 15 / 16 |
+| Calibration offset | 0.5 / 1 / 2 / 3 sd | 5 / 8 / 14 / 15 | 2 / 2 / 5 / 0 |
+| Unit error | × 1.5 / 2 / 5 / 10 | 14 / 19 / 20 / 20 | 4 / 10 / 20 / 20 |
+
+- Large spikes and unit errors are found and counted as problems; small ones mostly appear as changes.
+- For calibration offsets the share under "Problems" does not grow with the size. The spread-ratio probe compares the
+  whole file's spread with the reference's, and an offset over half the file raises that spread (about 1.80 times at
+  3 sd, calculated), so it is read as more noise, not as an offset. The probe assumes an offset that covers the whole
+  file; a change point inside the file is not located.
+
 ## 3. Unmodified real data: how much the tool reports
 
 These are the same 26 pairs at normal, before any fault was planted. None came out clean.

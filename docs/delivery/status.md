@@ -1176,3 +1176,21 @@ built. No storage format changed.
 - **Tests.** Node tests for the code records, the dropped steps (with the A1 file end to end through the result model),
   the flat-run advice, the missing decision form, the uncompared state in the history, summary, CSV and file lists, the
   trend's reference, the shared wording, and the quality fold. Each new test fails on main `371662d`.
+
+## Increment 98 — fault-size curve on real data (2026-12-13)
+
+The third of four improvements chosen from the literature review: one planted size per fault says little (Wu and
+Keogh, 2022), so each kind is now also measured at several sizes. No product code changed.
+
+- **Tool.** `tools/fault_size_curve.cjs` plants spikes (3, 5, 7, 10 sd), calibration offsets (0.5, 1, 2, 3 sd) and unit
+  errors (× 1.5, 2, 5, 10) on the same column and places per pair, through the running workbench and the page's own
+  result logic. `tools/real_data_fault_trial.cjs` was split into reusable parts for it (`client`, `keys`, `verdict`,
+  sizes on the planting functions); its own output is byte-for-byte the same as before (checked with a re-run).
+- **Measured.** [fault-size-curve.md](../evaluation/fault-size-curve.md). Found: spikes 13 / 14 / 16 / 16 of 20,
+  offsets 5 / 8 / 14 / 15, unit errors 14 / 19 / 20 / 20. Under "Problems": 2 / 9 / 15 / 16, 2 / 2 / 5 / 0 and
+  4 / 10 / 20 / 20.
+- **Finding.** A larger partial offset is less often a problem: the spread-ratio probe reads the extra spread of an
+  offset over half the file as noise. Checked case by case on the five pairs concerned; not changed here.
+- **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
+- **Tests.** `tools/test_fault_size_curve.cjs` (Wilson values equal to the Python function, the same places at every
+  size, planted sizes, counting, `verdict`); added to CI. It fails on main, whose planting functions take no size.
