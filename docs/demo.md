@@ -123,6 +123,18 @@ zekâ yorumu ve "36 ajanın 34 tanesi" satırı aşağıdakiyle aynı göründü
 
 Sunumda söylenecek: "Model kapalı olsa da kontroller ve sonuç aynıdır; yalnızca öneri kutusu boş kalır."
 
+## İsteğe bağlı: kaynak izi (W3C PROV-JSON)
+
+**Geçmiş** sayfasında her analizin satırında **Kaynak izi (PROV-JSON)** düğmesi vardır. Bu düğme analizi W3C PROV
+standardının JSON biçiminde bir dosya olarak indirir. Dosyada şunlar bulunur: kullanılan yeni dosya ve referans dosyaları
+(SHA-256 özetleriyle), analizi yapan yazılım ve motor sürümleri, sonuç, varsa model yorumu ve kişinin kararı.
+
+2026-12-13'te **Birim hatası** örneği çalıştırıldıktan sonra belge alındı. Belgedeki `unit_error.csv` ve `reference.csv`
+özetleri, diskteki dosyaların `shasum -a 256` çıktısıyla aynıydı (8256505236f6… ve c5b603de4f51…).
+
+Sunumda söylenecek: "Kayıtlar uluslararası bir kaynak izi standardında dışa verilebiliyor; bir denetçi dosyaların
+değişmediğini araç olmadan da kontrol edebilir."
+
 ## Sınırlar
 
 Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere dayanır.

@@ -1770,7 +1770,7 @@ const STRINGS={
 'of.err':['The task could not be started.','Görev başlatılamadı.'],'of.err.busy':['Another agent run is still working; try again shortly.','Başka bir ajan çalışması sürüyor; birazdan tekrar dene.'],
 'page.saved.eyebrow':['Sensor data','Sensör verisi'],'page.saved.title':['Analysis history','Analiz geçmişi'],
 'sv.brief':['Every finished analysis is saved here.','Biten her analiz buraya kaydedilir.'],'sv.brief.next':['Open one, or pick a sensor to see its trend.','Birini açın ya da eğilimini görmek için bir sensör seçin.'],
-'sv.new':['New analysis','Yeni analiz'],'sv.open':['Open','Aç'],'sv.remove':['Delete','Sil'],
+'sv.new':['New analysis','Yeni analiz'],'sv.open':['Open','Aç'],'sv.prov':['Provenance (PROV-JSON)','Kaynak izi (PROV-JSON)'],'sv.prov.x':['Download this analysis as a W3C PROV-JSON document: the files used with their SHA-256, the software, the result and your verdict.','Bu analizi W3C PROV-JSON belgesi olarak indir: kullanılan dosyalar ve SHA-256 özetleri, yazılım, sonuç ve kararın.'],'sv.remove':['Delete','Sil'],
 'sv.remove.confirm':['Delete the saved analysis of {file} ({at}) from history? This cannot be undone.','{file} için kaydedilen analiz ({at}) geçmişten silinsin mi? Bu geri alınamaz.'],
 'sv.removed':['The analysis was deleted from history.','Analiz geçmişten silindi.'],
 'sv.state.inconsistent':['{n} problems found','{n} sorun bulundu'],'sv.state.changes':['{n} changes need review','İncelenmesi gereken {n} değişim var'],'sv.state.changes.one':['{n} change needs review','İncelenmesi gereken {n} değişim var'],
