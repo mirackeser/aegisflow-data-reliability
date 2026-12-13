@@ -99,6 +99,8 @@ measurement of its own. Headline rates pool the cases of a split across scenario
 so a pooled interval is optimistic, and the per-scenario tables are the conservative reading.
 
 - [Trial on real sensor data (UCI Air Quality)](real-data-uci-air-quality.md): the first run on data not generated for this project
+- [Fault-size curve on real data](fault-size-curve.md): how large a planted spike, calibration offset or unit error must be
+  before it is found
 
 Since 2026-12-05 the page opens with the real-data trial: planted faults found at normal sensitivity, how many of the
 26 unmodified pairs came out clean (none), and precision shown as unknown. These numbers are read from
