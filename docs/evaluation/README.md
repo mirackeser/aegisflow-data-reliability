@@ -101,6 +101,8 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [Trial on real sensor data (UCI Air Quality)](real-data-uci-air-quality.md): the first run on data not generated for this project
 - [Fault-size curve on real data](fault-size-curve.md): how large a planted spike, calibration offset or unit error must be
   before it is found
+- [AegisFlow against two simple methods](baseline-methods.md): a range check and a three-sigma check on the same planted
+  faults and unmodified pairs
 
 Since 2026-12-05 the page opens with the real-data trial: planted faults found at normal sensitivity, how many of the
 26 unmodified pairs came out clean (none), and precision shown as unknown. These numbers are read from
