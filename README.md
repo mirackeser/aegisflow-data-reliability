@@ -75,8 +75,10 @@ Measured numbers only; the details and how to re-run them are in
 - **One real dataset.** One device, one city, one year.
 - **Small and slow shifts may appear only as "changes to review".** 9 of the 13 calibration offsets found on real
   data are there, and a slow +3 °C drift over 1,000 rows gave only a change.
-- **Long healthy files get more chance warnings.** In 40 files of pure noise, 0 had a spike at 1,000 rows and 22 at
-  100,000 rows. The threshold was not changed.
+- **Long healthy files: the threshold grows with the length.** With a fixed spike threshold, 22 of 40 pure-noise files
+  of 100,000 rows had a chance spike. The threshold now never falls below a Bonferroni bound for the number of values
+  tested (5 % per column and check); the same files give 3 of 40. Files below about 7,400 values are judged as before;
+  in longer files a spike must be larger to count (5.03 instead of 4.5 robust standard deviations at 100,000).
 - **The reference decides the result.** It must come from comparable conditions; a reference with the same fault
   hides it.
 - **No root cause, no production use.** Explanations are candidates supported by fixed probes, not proven causes. The

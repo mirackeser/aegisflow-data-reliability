@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
+from datetime import datetime, timedelta
 import hashlib
 from random import Random
 import unittest
+from unittest import mock
 
 from aegisflow_dr import profiling as pr
 from aegisflow_dr.pipeline import InputRejected
@@ -304,6 +306,45 @@ class ChecksTests(unittest.TestCase):
     def test_profile_is_deterministic(self):
         payload = csv(["ts", "v"], series(50))
         self.assertEqual(pr.profile_csv(payload), pr.profile_csv(payload))
+
+
+class LengthThresholdTests(unittest.TestCase):
+    """The spike and level-shift threshold rises with the number of values tested (Bonferroni, FAMILY_ALPHA)."""
+
+    def test_short_columns_keep_the_sensitivity_threshold(self):
+        for k, longest in ((None, 7000), (4.25, 2300), (4.5, 7000), (6.0, pr.MAX_ROWS)):
+            for tested in (0, 20, 300, 1000, longest):
+                self.assertEqual(pr.threshold(k, tested), pr.OUTLIER_K if k is None else k)
+
+    def test_long_columns_get_the_bonferroni_bound(self):
+        self.assertAlmostEqual(pr.threshold(None, 20000), 4.708, places=3)
+        self.assertAlmostEqual(pr.threshold(None, 100000), 5.026, places=3)
+        self.assertAlmostEqual(pr.threshold(4.25, 100000), 5.026, places=3)
+        self.assertEqual(pr.threshold(6.0, 100000), 6.0)  # loose stays above the bound up to the row limit
+        with mock.patch.object(pr, "FAMILY_ALPHA", None):
+            self.assertEqual(pr.threshold(None, 100000), pr.OUTLIER_K)
+
+    @staticmethod
+    def _column(n, jump):
+        # Unordered values cycling 9, 10, 11 (median 10, MAD 1) and one value `jump` robust sd above the median.
+        values = [9, 10, 11] * n + [10 + jump * 1.4826]
+        return pr.profile_csv(csv(["v"], [[v] for v in values]))
+
+    def test_the_same_jump_counts_in_a_short_column_and_not_in_a_long_one(self):
+        short, long = self._column(333, 4.6), self._column(6666, 4.6)  # 1,000 and 19,999 values
+        self.assertEqual(checks(short)[("outlier", "v")]["detail"]["k"], 4.5)
+        self.assertNotIn(("outlier", "v"), checks(long))
+        bigger = checks(self._column(6666, 4.8))[("outlier", "v")]
+        self.assertEqual(bigger["detail"]["k"], round(pr.threshold(None, 19999), 4))
+
+    def test_a_large_spike_is_still_found_in_a_long_noisy_series(self):
+        rng = Random(7)
+        start = datetime(2026, 1, 1)
+        values = [rng.gauss(0, 1) for _ in range(50000)]
+        values[25000] += 10
+        rows = [[(start + timedelta(minutes=i)).isoformat(), "%.4f" % v] for i, v in enumerate(values)]
+        found = checks(pr.profile_csv(csv(["ts", "v"], rows)))
+        self.assertIn(25001, found[("outlier", "v")]["records"])
 
 
 if __name__ == "__main__":
