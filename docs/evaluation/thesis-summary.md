@@ -119,22 +119,32 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 - **Slow drifts stay changes.** A synthetic temperature rising slowly by 3 °C over 1000 rows (sd 0.5) gave one change
   to review and no problem: its mean moved less than the reference's range (checked once on the analysis page,
   2026-12-05).
-- **Long healthy files get more chance warnings.** The spike threshold is fixed per value, so a longer file has more
-  chances to cross it. Measured on 40 seeded files of pure Gaussian noise (a time column and one value column), at
-  normal:
+- **Long healthy files got more chance warnings; the threshold now grows with the length** (2026-12-13). Every value
+  is its own test, so with a fixed threshold a longer file has more chances to cross it. The threshold for spikes and
+  level shifts now never falls below the two-sided Bonferroni bound that keeps the chance of a false flag per column
+  and check at 5 % for Gaussian noise: about 4.71 robust standard deviations at 20,000 values and 5.03 at 100,000.
+  Below about 7,400 values at normal (2,300 at sensitive, and up to the row limit at loose) the sensitivity's own
+  threshold is the larger one, so shorter files are judged as before. Measured on 40 seeded files of pure Gaussian
+  noise (a time column and one value column), at normal:
 
-  | Rows | Files with a spike or level shift | Before the persistence rule |
-  | --- | --- | --- |
-  | 1,000 | 0 / 40 | 0 / 40 |
-  | 20,000 | 6 / 40 | 7 / 40 (1 with a level shift) |
-  | 90,000 | 21 / 40 | 25 / 40 (5 with a level shift) |
-  | 100,000 | 22 / 40 | 25 / 40 (6 with a level shift) |
+  | Rows | Files with a spike or level shift | With the fixed threshold | Before the persistence rule |
+  | --- | --- | --- | --- |
+  | 1,000 | 0 / 40 | 0 / 40 | 0 / 40 |
+  | 20,000 | 2 / 40 [1.4–16.5 %] | 6 / 40 | 7 / 40 (1 with a level shift) |
+  | 90,000 | 3 / 40 [2.6–19.9 %] | 21 / 40 | 25 / 40 (5 with a level shift) |
+  | 100,000 | 3 / 40 [2.6–19.9 %] | 22 / 40 [39.8–69.3 %] | 25 / 40 (6 with a level shift) |
 
-  - All findings left are spikes.
+  - All findings left are spikes. With independent Gaussian values the expected share is at most about 5 % per check;
+    the measured 3 of 40 is within that.
+  - **What it costs.** In a long file a spike must be larger to count: at 100,000 values 5.03 instead of 4.5 robust
+    standard deviations. A spike of 10 standard deviations in a 50,000-value noise series is still found (unit test).
+    The real-data trial uses two-week windows of 336 hourly records, below the length where the bound starts, and gave
+    the same result at all three sensitivities (106, 107 and 109 of 120 found; re-run on 2026-12-13). The synthetic
+    evaluations use 300 to 400 records and did not change either.
   - The tool profiles each file on its own. On the analysis page, a spike that the reference also has, about as often,
-    is left uncounted; that was checked on only one healthy 100,000-row pair (no finding).
-  - The threshold was not changed.
-  - Tool: [`tools/pure_noise_trial.py`](../../tools/pure_noise_trial.py).
+    is left uncounted.
+  - Tool: [`tools/pure_noise_trial.py`](../../tools/pure_noise_trial.py). Literature: Bonferroni correction; Benjamini
+    and Hochberg (1995) for a less strict alternative.
 - **The reference decides the result.** On real data the tool needs a reference from comparable conditions (season,
   operating mode).
   - Against a March reference, November NOx jumps exceed March's whole range and count as problems.
@@ -180,7 +190,7 @@ page), fixed in status increment 96. Its other points were added to the lists be
   section 3). Wanted: muting a known, accepted finding for good ("normal for us"), a tolerance per sensor, and the rule
   that separates a problem from a change set per site.
 - **Length-dependent chance warnings.** Pure noise gave a spike in 22 of 40 files at 100,000 rows (section 4). The
-  threshold should take the file length into account.
+  threshold should take the file length into account. *Done 2026-12-13: 3 of 40 (section 4).*
 - **Guidance on the reference.** The reference decides much of the result (section 4). In the final review, a 24-hour
   reference against a 6-hour night file gave "records missing" and changes that are only the daily cycle. Wanted: a
   warning on whether the reference's period suits the new file, an offer to compare the same time of day and duration,

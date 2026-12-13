@@ -25,6 +25,10 @@ class PureNoiseTrialTests(unittest.TestCase):
         # thesis-summary.md: 0 / 40 files with a finding at 1,000 rows.
         self.assertEqual(tool.main(["1000"]), "1000 rows: 0/40 files with a finding (spike 0, level shift 0)")
 
+    def test_the_documented_long_case_with_the_length_bound(self):
+        # thesis-summary.md: 2 / 40 files at 20,000 rows once the threshold grows with the length (6 / 40 before).
+        self.assertEqual(tool.main(["20000"]), "20000 rows: 2/40 files with a finding (spike 2, level shift 0)")
+
     def test_spikes_and_level_shifts_are_counted_apart(self):
         rnd = random.Random(1)
         base = [rnd.gauss(0, 1) for _ in range(200)]
