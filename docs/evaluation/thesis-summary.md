@@ -81,6 +81,21 @@ fault kind was planted at several sizes on the same column and places in the 20 
   3 sd, calculated), so it is read as more noise, not as an offset. The probe assumes an offset that covers the whole
   file; a change point inside the file is not located.
 
+**Against two simple methods** (2026-12-13, normal; [baseline-methods.md](baseline-methods.md)). Same 120 planted faults,
+one per-column counting rule for all methods (stricter than the trial's), and the load on the 26 unmodified pairs:
+
+| Method | Planted faults found | Columns flagged per unmodified pair (median of 13) |
+| --- | --- | --- |
+| Range (outside the reference's min–max) | 10 / 120 [5–15 %] | 10 |
+| Three sigma (outside reference mean ± 3 sd) | 29 / 120 [17–33 %] | 7 |
+| AegisFlow, any card | 58 / 120 [40–57 %] | 10 |
+| AegisFlow, problems | 90 / 120 [67–82 %] | 3 |
+
+- The simple methods flag most columns on healthy real data, so a fault rarely adds a new flag; they find no stuck
+  values, empty stretches or duplicate rows.
+- Three sigma finds more calibration offsets (9 of 20) than AegisFlow's problem group (3).
+- The load on healthy data is not precision; precision is still unknown.
+
 ## 3. Unmodified real data: how much the tool reports
 
 These are the same 26 pairs at normal, before any fault was planted. None came out clean.

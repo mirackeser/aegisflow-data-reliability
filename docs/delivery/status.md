@@ -1214,3 +1214,19 @@ Keogh, 2022), so each kind is now also measured at several sizes. No product cod
 - **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
 - **Tests.** `tools/test_fault_size_curve.cjs` (Wilson values equal to the Python function, the same places at every
   size, planted sizes, counting, `verdict`); added to CI. It fails on main, whose planting functions take no size.
+
+## Increment 99 — AegisFlow against two simple methods (2026-12-13)
+
+The fourth of four improvements chosen from the literature review: simple methods are strong baselines (Sarfraz et
+al., 2024), so AegisFlow is compared with two of them on the same data. No product code changed. Precision on
+labelled public data (also suggested) would need another download and was not done.
+
+- **Tool.** `tools/baseline_methods.cjs` replays the real-data trial's plantings (same seed and order) and judges four
+  methods with one per-column rule: a range check, a three-sigma check, AegisFlow with any card, and AegisFlow's problem
+  cards. It also re-checks the trial's own rule on the same plantings (106 of 120, as documented).
+- **Measured.** [baseline-methods.md](../evaluation/baseline-methods.md). Found of 120: 10, 29, 58 and 90. Columns
+  flagged per unmodified pair (median of 13): 10, 7, 10 and 3. Three sigma finds more calibration offsets than the
+  problem group (9 against 3 of 20).
+- **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
+- **Tests.** `tools/test_baseline_methods.cjs` (both simple rules at their bounds, empty cells, AegisFlow's two flag
+  sets, the counting rule, the summary); added to CI.
