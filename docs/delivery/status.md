@@ -1177,6 +1177,26 @@ built. No storage format changed.
   the flat-run advice, the missing decision form, the uncompared state in the history, summary, CSV and file lists, the
   trend's reference, the shared wording, and the quality fold. Each new test fails on main `371662d`.
 
+## Increment 97 — the spike threshold grows with the file length (2026-12-13)
+
+The first of four improvements chosen from the literature review (Bonferroni correction for the many values tested).
+The problem was reproduced first: `tools/pure_noise_trial.py` gave 0, 6, 21 and 22 of 40 files with a finding at
+1,000, 20,000, 90,000 and 100,000 rows, as documented.
+
+- **Rule.** `profiling.threshold(k, tested)`: the spike and level-shift threshold is the sensitivity's own value, but
+  never below the two-sided Bonferroni bound Φ⁻¹(1 − α / 2n) for the n values tested, with α = `FAMILY_ALPHA` = 0.05
+  per column and check. It starts to matter above about 7,400 values at normal and 2,300 at sensitive; at loose
+  (6.0) it never does below the row limit. The finding's `k` now shows the threshold used.
+- **Measured.** Pure noise at normal: 0, 2, 3 and 3 of 40 files with a finding (all spikes). Real-data trial re-run at
+  all three sensitivities: unchanged (106 / 107 / 109 of 120 found; 93 / 95 / 96 under "Problems"), since its windows
+  have 336 records. The committed synthetic, baseline and plant reports did not change.
+- **Profiling report.** The K sweep shows K alone, as when K was chosen (the bound is off inside the sweep); a new
+  sentence says the bound is 3.76 for the report's 300-record series, so its other numbers are unchanged.
+- **Documents.** README (EN), demo (TR) and the thesis summary, sections 4 and 6.
+- **Tests.** Threshold values at each sensitivity and length, the same jump counted in a 1,000-value column and not in
+  a 19,999-value one, a 10-standard-deviation spike still found in a 50,000-value series, the documented 20,000-row
+  noise count, and the oversensitive-check mutant now replacing the threshold itself.
+
 ## Increment 98 — fault-size curve on real data (2026-12-13)
 
 The third of four improvements chosen from the literature review: one planted size per fault says little (Wu and

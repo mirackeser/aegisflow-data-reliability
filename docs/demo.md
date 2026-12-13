@@ -150,11 +150,14 @@ Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere d
 3. **Değiştirilmemiş gerçek veride de uyarı çıkıyor.**
    - Hata eklenmemiş 26 iki haftalık dosya çiftinin hiçbiri temiz çıkmadı.
    - Çift başına medyan 3 sorun (en fazla 15) ve 10 incelenecek değişim (en fazla 23) çıktı.
-4. **Uzun sağlam dosyalarda şans eseri uyarı artar.**
-   - Sıçrama eşiği her değer için aynıdır; dosya uzadıkça eşiği şans eseri aşan değer bulunma olasılığı artar.
-   - Saf gürültüden üretilen 40'ar dosyada sıçrama çıkan dosya sayısı: 1.000 satırda 0, 20.000 satırda 6,
-     90.000 satırda 21, 100.000 satırda 22. Seviye kayması hiçbirinde çıkmadı.
-   - Eşik değiştirilmedi. Kaynak: [thesis-summary.md](evaluation/thesis-summary.md), bölüm 4.
+4. **Uzun sağlam dosyalarda eşik dosya uzunluğuyla büyür.**
+   - Her değer ayrı bir testtir; eşik sabit kalırsa dosya uzadıkça eşiği şans eseri aşan değer bulunma olasılığı
+     artar. Sabit eşikle saf gürültüden üretilen 40 dosyanın 22'sinde (100.000 satır) şans eseri sıçrama çıkıyordu.
+   - Eşik artık, test edilen değer sayısına göre Bonferroni sınırının altına inmiyor (sütun ve kontrol başına %5).
+     Aynı dosyalarda sıçrama çıkan dosya sayısı: 1.000 satırda 0, 20.000 satırda 2, 90.000 ve 100.000 satırda 3.
+   - Yaklaşık 7.400 değerden kısa dosyalar eskisi gibi değerlendirilir. Daha uzun dosyalarda bir sıçramanın sayılması
+     için daha büyük olması gerekir (100.000 değerde 4,5 yerine 5,03 robust standart sapma).
+   - Kaynak: [thesis-summary.md](evaluation/thesis-summary.md), bölüm 4.
 5. **Kesinlik (precision) bilinmiyor.**
    - Gerçek veride doğal hata etiketi yok. Bu yüzden uyarıların ne kadarının gerçek hata olduğu hesaplanamıyor.
    - Bulma oranı yalnızca yerleştirilen hatalarla ölçüldü: normal ayarda 120 hatanın 106'sı bulundu.

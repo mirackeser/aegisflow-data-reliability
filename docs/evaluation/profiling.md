@@ -12,6 +12,8 @@ Rates are `found/total = percent [95% Wilson interval]`; `n/a` means there was n
 
 K was fixed before the held-out split was scored, from a design target of about 1e-5 false flags per clean Gaussian value (P(|z|>K), so K of 4.5 or more), and was not changed afterwards. Lower K finds more small spikes and eventually raises false alarms; higher K does the opposite. The measured false-alarm rate is reported below and is higher than that target.
 
+The table shows K alone. Since 2026-12-13 the threshold also never falls below the two-sided Bonferroni bound that keeps the chance of a false flag per column at 0.05 for Gaussian noise; for these 300-record series that bound is 3.76, below K, so every other number on this page is unchanged by it.
+
 **Measured false alarms on clean series (all splits):** 1/54000 = 0.0019% [0–0.01] (percent of scanned numeric values flagged). Expect roughly that many false outlier flags on noise-only data; real sensor noise is usually heavier-tailed, so expect more.
 
 | K | large spikes found | small spikes found | extra flagged records on large / small / clean tables |

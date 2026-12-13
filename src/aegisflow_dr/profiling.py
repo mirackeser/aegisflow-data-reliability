@@ -11,7 +11,7 @@ from datetime import datetime
 import hashlib
 import io
 import math
-from statistics import median
+from statistics import NormalDist, median
 import re
 
 from .pipeline import InputRejected
@@ -24,6 +24,12 @@ OUTLIER_K, MIN_NUMERIC, EDGE_PARTNER, STEP_PARTNER = 4.5, 20, 0.4, 0.5
 STEP_WINDOW, STEP_KEEP = 5, 0.5
 # The user's sensitivity choice: the jump threshold in robust standard deviations. "normal" is the evaluated default.
 SENSITIVITY = {"sensitive": 4.25, "normal": None, "loose": 6.0}  # None: OUTLIER_K, read at call time
+# Every value of a column is its own test, so a fixed threshold gives a long healthy file more chances to cross it by
+# chance. The threshold therefore never falls below the one that keeps the chance of a false flag per column and check
+# at FAMILY_ALPHA for Gaussian noise (Bonferroni over the values tested). Up to about 7,400 values at normal (2,300 at
+# sensitive; loose up to the row limit) the sensitivity's own threshold is the larger one, so shorter files are judged
+# exactly as before.
+FAMILY_ALPHA = 0.05
 FLAT_RUN, FLAT_DISTINCT = 8, 0.3
 GAP_FACTOR, MIN_DELTAS = 3.0, 10
 ROLE_SHARE = 0.9
@@ -110,6 +116,16 @@ def _column(name, values):
     return profile, kinds
 
 
+def threshold(k, tested):
+    """The jump threshold in robust standard deviations for a column with ``tested`` values: the sensitivity's ``k``
+    (``None``: OUTLIER_K), raised to the two-sided Bonferroni bound for FAMILY_ALPHA when the column is long enough.
+    FAMILY_ALPHA ``None`` turns the bound off (the K-only sweep in profiling_eval)."""
+    base = OUTLIER_K if k is None else k
+    if FAMILY_ALPHA is None or tested < 1:
+        return base
+    return max(base, NormalDist().inv_cdf(1 - FAMILY_ALPHA / (2 * tested)))
+
+
 def _outliers(numbers, ordered, k=None):
     """Indices (into ``numbers``) of isolated jumps.
 
@@ -129,7 +145,8 @@ def _outliers(numbers, ordered, k=None):
     scale = 1.4826 * median(abs(v) for v in core)
     if scale == 0:
         return []
-    hits = [i for i, v in enumerate(score) if abs(v) > (OUTLIER_K if k is None else k) * scale]
+    limit = threshold(k, len(core)) * scale
+    hits = [i for i, v in enumerate(score) if abs(v) > limit]
     if ordered:
         hits = [i for i in hits if abs(score[i]) > abs(score[i - 1]) and abs(score[i]) >= abs(score[i + 1])]
         last = len(numbers) - 1
@@ -161,9 +178,9 @@ def _steps(numbers, k=None):
     scale = 1.4826 * median(abs(d) for d in diffs)
     if scale == 0:
         return []
-    found = []
+    found, limit = [], threshold(k, len(diffs)) * scale
     for j, d in enumerate(diffs):
-        if abs(d) > (OUTLIER_K if k is None else k) * scale:
+        if abs(d) > limit:
             partners = [diffs[k] for k in (j - 1, j + 1) if 0 <= k < len(diffs)]
             moved = median(numbers[j + 1:j + 1 + STEP_WINDOW]) - median(numbers[max(0, j + 1 - STEP_WINDOW):j + 1])
             if (not any(p * d < 0 and abs(p) >= STEP_PARTNER * abs(d) for p in partners)
@@ -249,7 +266,7 @@ def profile_csv(payload, k=None):
                                          peak=round(max(abs(numbers[i] - numbers[i - 1]) for i in steps), 6)))
             if hits:
                 findings.append(_finding("outlier", name, [records[i] for i in hits], method="second_difference" if clock else "median",
-                                         k=OUTLIER_K if k is None else k, peak=_peak(numbers, hits, clock is not None)))
+                                         k=round(threshold(k, len(numbers) - 2 if clock is not None else len(numbers)), 4), peak=_peak(numbers, hits, clock is not None)))
             if clock is not None and len(numbers) >= MIN_NUMERIC and profile["distinct"] / len(numbers) >= FLAT_DISTINCT:
                 spans = list(_runs(numbers, records))
                 if spans:

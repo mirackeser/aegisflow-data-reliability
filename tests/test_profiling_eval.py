@@ -184,7 +184,7 @@ class MutantTests(unittest.TestCase):
             self.assertEqual(development_counts("spike_large")[0], 0)
 
     def test_oversensitive_outlier_check_is_exposed(self):
-        with mock.patch.object(profiling, "OUTLIER_K", 1.5):
+        with mock.patch.object(profiling, "threshold", lambda k, tested: 1.5):
             self.assertGreater(development_counts("clean")[1], 100)
 
     def test_missing_step_check_is_exposed(self):

@@ -179,9 +179,11 @@ SWEEP = (3.5, 4.0, 4.5, 5.0, 6.0)
 
 
 def threshold_sweep():
-    """Outlier threshold trade-off on the development split only (how K was chosen, shown in the report)."""
+    """Outlier threshold trade-off on the development split only (how K was chosen, shown in the report). K alone: the
+    length bound (profiling.FAMILY_ALPHA) is off here, as it was when K was chosen."""
     from . import profiling
-    saved, rows = profiling.OUTLIER_K, []
+    saved, saved_alpha, rows = profiling.OUTLIER_K, profiling.FAMILY_ALPHA, []
+    profiling.FAMILY_ALPHA = None
     try:
         for k in SWEEP:
             profiling.OUTLIER_K = k
@@ -198,7 +200,7 @@ def threshold_sweep():
                 row[kind] = {"found": found, "truth": truth_count, "extra": extra}
             rows.append(row)
     finally:
-        profiling.OUTLIER_K = saved
+        profiling.OUTLIER_K, profiling.FAMILY_ALPHA = saved, saved_alpha
     return rows
 
 
@@ -222,6 +224,10 @@ def render_markdown(report, sweep):
            "K was fixed before the held-out split was scored, from a design target of about 1e-5 false flags per clean Gaussian value (P(|z|>K), so K of 4.5 or more), "
            "and was not changed afterwards. Lower K finds more small spikes and eventually raises false alarms; higher K does the opposite. "
            "The measured false-alarm rate is reported below and is higher than that target.", "",
+           "The table shows K alone. Since 2026-12-13 the threshold also never falls below the two-sided Bonferroni bound that "
+           "keeps the chance of a false flag per column at %s for Gaussian noise; for these %d-record series that bound is %.2f, "
+           "below K, so every other number on this page is unchanged by it." % (profiling.FAMILY_ALPHA, report["rows_per_table"],
+                                                                                profiling.threshold(1.0, report["rows_per_table"] - 2)), "",
            "**Measured false alarms on clean series (all splits):** %s (percent of scanned numeric values flagged). "
            "Expect roughly that many false outlier flags on noise-only data; real sensor noise is usually heavier-tailed, so expect more." % _show(report["clean_false_alarm_values"]), "",
            "| K | large spikes found | small spikes found | extra flagged records on large / small / clean tables |", "|---|---|---|---|"]
