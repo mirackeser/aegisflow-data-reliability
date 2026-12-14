@@ -25,6 +25,7 @@ from analysis_store import AnalysisStore
 from reference_store import ReferenceStore
 from watch_store import FolderWatch
 from label_store import LabelStore
+import provenance
 from knowledge_base import MAX_TEXT_BYTES, MAX_USER_DOCUMENTS, KnowledgeBase
 from reference_documents import REFERENCE_DOCUMENTS
 from passage_eval import evaluate as evaluate_passages
@@ -385,6 +386,12 @@ def make_server(workbench, token, port=0, catalog=None):
                 self.respond(200, json.dumps(workbench.watch.status()).encode())
             elif self.path == '/api/analyses' and self.authorized():
                 self.respond(200, json.dumps(workbench.analyses.overview()).encode())
+            elif self.path.startswith('/api/analyses/') and self.path.endswith('/prov') and self.authorized():
+                # The saved analysis as a W3C PROV-JSON document, for an audit outside the tool.
+                try:
+                    self.respond(200, provenance.dumps(workbench.analyses.get(self.path[len('/api/analyses/'):-len('/prov')])))
+                except KeyError:
+                    self.respond(404, b'{"error": "NOT_FOUND"}')
             elif self.path.startswith('/api/analyses/') and self.authorized():
                 try:
                     self.respond(200, json.dumps(workbench.analyses.get(self.path.removeprefix('/api/analyses/'))).encode())

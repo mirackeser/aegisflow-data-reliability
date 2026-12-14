@@ -883,11 +883,19 @@ function saWatchPanel(){
  return h('section',{class:'panel sa-watch sa-noprint',id:'sa-watch','aria-labelledby':'sa-watch-title'},heading,...body.filter(Boolean));
 }
 // ---------- history ----------
+// The reference files' SHA-256, as the engine computes them, for the provenance export; none when the browser cannot.
+async function saDigests(files,names){
+ try{
+  return await Promise.all((files||[]).map(async(f,i)=>({name:names[i],
+   sha256:[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')})));
+ }catch{return [];}
+}
 // Every finished analysis is saved: the summary for the history list and trend, and the page's view for reopening.
 async function saSave(seq){
  const r=saResult;
  const view={comparison:r.comparison,record:r.record,profile:r.profile,refHeader:r.refHeader,curHeader:r.curHeader,health:r.health,
-  series:r.series,example:r.example,notes:r.notes,limits:r.model.limitHits,refRates:r.model.refRates,codes:r.codes||[]};
+  series:r.series,example:r.example,notes:r.notes,limits:r.model.limitHits,refRates:r.model.refRates,codes:r.codes||[],
+  refDigests:await saDigests(r.refFiles,r.refNames)};
  try{
   const saved=await request('/api/analyses/save','POST',JSON.stringify({file:r.fileName,references:r.refNames,as_of:r.body.as_of??null,
    summary:r.summary,run_id:null,view}),JSON_HEADERS);

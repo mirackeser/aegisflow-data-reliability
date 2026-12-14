@@ -17,7 +17,8 @@ Notice faulty sensor data before it reaches a report or a decision:
 2. Find differences from the reference (shifted or scaled values, missing values, missing rows, added or missing
    columns) and problems inside the file (spikes, stuck values, error codes, rows out of time order).
 3. Show each finding in plain words with its measurements, and the candidate explanations that fixed probes support.
-4. Save the result in a local history and as a PDF report.
+4. Save the result in a local history and as a PDF report, and export a saved analysis as a W3C PROV-JSON document
+   (the files used with their SHA-256, the software, the result and the person's verdict).
 
 A sensor card per column (plain name, unit, physical lower and upper limit, and for the time column the expected
 sampling interval) adds checks of its own: readings outside the limits, or a file sampled at another interval than the
