@@ -19,6 +19,16 @@
   aktarımı vardır. Sonuç ve dönem raporu PDF olarak kaydedilir.
 - **Gerçek veri denemesi (UCI Air Quality):** halka açık bir yıllık veriye yerleştirilen 120 hatanın 106'sı bulundu
   (93'ü "Sorunlar" altında; normal hassasiyet). Veri depoya eklenmedi.
+- **Uzun dosyalarda şans eseri uyarı azaldı:** sıçrama ve seviye kayması eşiği, test edilen değer sayısına göre
+  Bonferroni sınırının altına inmez. 100.000 satırlık saf gürültü dosyalarında uyarı çıkan dosya 40'ta 22'den 3'e indi;
+  gerçek veri denemesinin sonucu değişmedi.
+- **Sensör kartı:** her sütun için ad, birim ve fiziksel sınırların yanında zaman sütunu için beklenen örnekleme aralığı
+  girilebilir. Ortanca adım bu değerden yüzde 10'dan fazla saparsa dosya sorun sayılır.
+- **Kaynak izi (W3C PROV-JSON):** Geçmiş sayfasından kayıtlı bir analiz, dosyaların SHA-256 özetleri, yazılım, sonuç,
+  model yorumu ve kişinin kararıyla birlikte PROV-JSON belgesi olarak indirilebilir.
+- **Yeni ölçümler:** hata büyüklüğü eğrisi, iki basit yöntemle karşılaştırma (120 hatada aralık yöntemi 10, üç
+  standart sapma 29, AegisFlow "Sorunlar" 90) ve modelin katkısı (model kapalıyken kurallara dayalı sonuç 560 vakanın
+  560'ında aynı). Ayrıntılar `docs/evaluation/` altında.
 - **Bilinen sınırlar:** kesinlik (precision) ölçülmedi; gerçek verinin hata etiketi yok. Değiştirilmemiş 26 gerçek
   veri çiftinin (ardışık iki haftalık pencereler) hiçbiri temiz çıkmadı (ortanca 3 sorun, 10 değişim). Tek bir gerçek
   veri seti kullanıldı. Yavaş kayma yalnızca "değişim" olarak görünür. Ayrıntılar:
