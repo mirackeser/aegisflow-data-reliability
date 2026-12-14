@@ -1110,6 +1110,7 @@ td.sa-cell{display:table-cell}td.sa-cell>*{vertical-align:middle;margin-right:6p
 .sn-table thead th{color:var(--muted);font-size:.78rem;font-weight:600}
 .sn-table input{width:100%;min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font:inherit}
 .sn-table input.sn-unit{max-width:8rem}
+.sn-interval{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
 .sv-summary .panel-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
 .sv-periods{display:flex;flex-wrap:wrap;gap:6px}
 .sv-list-panel>.sv-periods{margin:0 0 12px}
