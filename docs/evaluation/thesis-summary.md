@@ -224,7 +224,10 @@ page), fixed in status increment 96. Its other points were added to the lists be
 - Sources beyond files: SQL databases, InfluxDB, historians (PI, OPC UA). Folder watching is a start.
 - Notifications when a problem is found: e-mail, Teams or a webhook.
 - Users and roles, so it is known who decided or deleted what; today there is one local access key.
-- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use.
+- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use. *Done
+  2026-12-13: the sensor dictionary already held the name, unit and limits; the expected sampling interval of the time
+  column was added. A file whose median step is more than 10 % away from it is a problem, even when the reference was
+  sampled at the same wrong interval (status increment 100).*
 - Larger inputs: 5 MB, 100,000 rows and 40 columns do not hold a day of per-second data; process large files in parts.
 - A Docker package, backups, and installation and operation guides.
 

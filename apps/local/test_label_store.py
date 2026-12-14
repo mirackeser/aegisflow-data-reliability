@@ -38,6 +38,18 @@ class LabelStoreTests(unittest.TestCase):
         store.save({"labels": {"p": {"min": None}}})
         self.assertNotIn("p", store.overview()["labels"])
 
+    def test_sampling_interval(self):
+        store = LabelStore(self.tmp.name)
+        store.save({"labels": {"ts": {"label": "Zaman", "interval": 60}, "fast": {"interval": 0.5}, "v": {"interval": None}}})
+        self.assertEqual(store.overview()["labels"], {"fast": {"label": "", "unit": "", "interval": 0.5},
+                                                      "ts": {"label": "Zaman", "unit": "", "interval": 60}})
+        self.assertEqual(LabelStore(self.tmp.name).overview()["labels"]["ts"]["interval"], 60)
+        for value in (0, -5, "60", True, float("nan"), float("inf"), 31_536_001):
+            with self.assertRaises(InputRejected, msg=str(value)):
+                store.save({"labels": {"ts": {"interval": value}}})
+        store.save({"labels": {"fast": {"interval": None}}})
+        self.assertNotIn("fast", store.overview()["labels"])
+
     def test_refusals(self):
         store = LabelStore(self.tmp.name)
         for request in ("x", {}, {"labels": {}}, {"labels": []}, {"labels": {"a": "x"}}, {"labels": {"a": {"other": 1}}},
