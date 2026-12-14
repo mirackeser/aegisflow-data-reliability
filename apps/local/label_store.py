@@ -7,8 +7,10 @@ of the files. The dictionary is kept in ``labels.json`` in the state directory (
 moved aside if it cannot be read, as the other stores are. Saving replaces the given columns only; an entry with an
 empty name and unit is removed.
 
-An entry may also carry the sensor's physical limits (``min`` and ``max``, for example a flow that cannot be negative).
-The analysis page counts readings outside them as problems in the file; they never change the engine's checks.
+An entry may also carry the sensor's physical limits (``min`` and ``max``, for example a flow that cannot be negative)
+and, for a time column, the expected sampling interval in seconds (``interval``). The analysis page counts readings
+outside the limits, and a file whose typical interval differs from the expected one, as problems in the file; they never
+change the engine's checks. Together the entries form a sensor card: name, unit, limits and sampling interval.
 """
 import math
 import json
@@ -20,6 +22,7 @@ from aegisflow_dr.pipeline import InputRejected
 
 FILE, REJECTED, FORMAT = "labels.json", "labels.rejected.json", "1"
 MAX_LABELS, MAX_COLUMN_CHARS, MAX_LABEL_CHARS, MAX_UNIT_CHARS = 500, 120, 80, 20
+MAX_INTERVAL = 31_536_000  # a year in seconds
 
 
 def _text(value, limit, what, *, required=False):
@@ -46,8 +49,8 @@ class LabelStore:
 
     @staticmethod
     def _entry(column, item):
-        if type(item) is not dict or not set(item) <= {"label", "unit", "min", "max"}:
-            raise InputRejected("A sensor entry has a label, a unit and optional physical limits")
+        if type(item) is not dict or not set(item) <= {"label", "unit", "min", "max", "interval"}:
+            raise InputRejected("A sensor entry has a label, a unit, optional physical limits and a sampling interval")
         entry = {"label": _text(item.get("label", ""), MAX_LABEL_CHARS, "label"),
                  "unit": _text(item.get("unit", ""), MAX_UNIT_CHARS, "unit")}
         for key in ("min", "max"):
@@ -58,6 +61,11 @@ class LabelStore:
                 entry[key] = value
         if entry.get("min") is not None and entry.get("max") is not None and entry["min"] > entry["max"]:
             raise InputRejected("The lower physical limit is above the upper one")
+        interval = item.get("interval")
+        if interval is not None:
+            if type(interval) not in (int, float) or not math.isfinite(interval) or not 0 < interval <= MAX_INTERVAL:
+                raise InputRejected("The sampling interval must be a number of seconds above 0 and at most a year")
+            entry["interval"] = interval
         return _text(column, MAX_COLUMN_CHARS, "column name", required=True), entry
 
     @classmethod
@@ -74,7 +82,7 @@ class LabelStore:
     def save(self, request):
         if type(request) is not dict or set(request) != {"labels"} or type(request["labels"]) is not dict \
                 or not 1 <= len(request["labels"]) <= MAX_LABELS:
-            raise InputRejected("Send the sensors to name as labels: {column: {label, unit}}")
+            raise InputRejected("Send the sensors to name as labels: {column: {label, unit, min, max, interval}}")
         changes = dict(self._entry(column, item) for column, item in request["labels"].items())
         with self.lock:
             labels = {**self.labels, **changes}

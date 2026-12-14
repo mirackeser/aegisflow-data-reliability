@@ -238,6 +238,32 @@ assert.equal(S.SA_TOP,3);
  const withHits=S.saModel(comparison,record,null,hits);
  assert.equal(withHits.count,2);assert.equal(S.saNextAction(withHits),'sa.do.physical_limit');
  for(const check of S.SA_DO)assert.ok(STRINGS['sa.do.'+check],check);
+ // the expected sampling interval of a time column from the sensor card
+ const minutes=(n,step,start=0)=>Array.from({length:n},(_,k)=>[new Date(Date.UTC(2026,0,1,0,0,(start+k*step))).toISOString(),'1']);
+ const t60={header:['ts','v'],rows:minutes(10,60)},t120={header:['ts ','v'],rows:minutes(10,120)};
+ assert.deepEqual(S.saTimeColumns({columns:[{name:'ts',role:'timestamp'},{name:'v',role:'numeric'}]}),['ts']);
+ assert.deepEqual(S.saTimeColumns(null),[]);
+ assert.deepEqual(S.saIntervalHits(t60,{ts:{interval:60}},['ts']),[]);
+ // within the tolerance (10 %) is no problem; just outside it is
+ assert.deepEqual(S.saIntervalHits(t60,{ts:{interval:66}},['ts']),[]);
+ assert.equal(S.saIntervalHits(t60,{ts:{interval:54.5}},['ts']).length,1);
+ const slow=S.saIntervalHits(t120,{ts:{interval:60}},['ts']);
+ assert.deepEqual(slow,[{check:'expected_interval',column:'ts',count:9,records:[2,3,4,5,6,7,8,9,10],detail:{expected:60,median:120,steps:9}}]);
+ // a few long gaps do not move the median: the profile's gap check covers them, not the sensor card
+ const gappy={header:['ts','v'],rows:[...minutes(8,60),...minutes(3,60,3600)]};
+ assert.deepEqual(S.saIntervalHits(gappy,{ts:{interval:60}},['ts']),[]);
+ // unreadable, empty, repeated and backward timestamps are skipped; no card, no column or too few steps is no check
+ const messy={header:['ts','v'],rows:[['x','1'],['','1'],...minutes(3,120),[minutes(1,0)[0][0],'1'],...minutes(2,120,240)]};
+ assert.equal(S.saIntervalHits(messy,{ts:{interval:60}},['ts'])[0].detail.median,120);
+ assert.deepEqual(S.saIntervalHits(t120,{ts:{label:'Time'}},['ts']),[]);
+ assert.deepEqual(S.saIntervalHits(t120,{ts:{interval:60}},['other']),[]);
+ assert.deepEqual(S.saIntervalHits({header:['ts'],rows:minutes(2,120)},{ts:{interval:60}},['ts']),[]);
+ assert.deepEqual(S.saIntervalHits(t120,null,['ts']),[]);
+ // a limit on a time column is not read as a limit, and the interval card counts as a problem with its own advice
+ assert.deepEqual(S.saLimitHits(t120,{ts:{interval:60}}),[]);
+ const withInterval=S.saModel(comparison,record,null,slow);
+ assert.equal(withInterval.count,1);assert.equal(withInterval.problems,1);assert.equal(S.saNextAction(withInterval),'sa.do.expected_interval');
+ for(const key of ['sa.if.expected_interval','sa.if.interval.name','sa.if.interval.x','sn.interval','sn.interval.for','sn.interval.bad'])assert.ok(STRINGS[key],key);
 }
 console.log('sensor analysis core verified.');
 {

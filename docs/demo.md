@@ -123,6 +123,23 @@ zekâ yorumu ve "36 ajanın 34 tanesi" satırı aşağıdakiyle aynı göründü
 
 Sunumda söylenecek: "Model kapalı olsa da kontroller ve sonuç aynıdır; yalnızca öneri kutusu boş kalır."
 
+## İsteğe bağlı: sensör kartı
+
+Sensör kartı her sütun için anlaşılır ad, birim, fiziksel alt ve üst sınır tutar; zaman sütunu için de beklenen
+örnekleme aralığını. Bu değerler kontrol ekler: sınır dışındaki okuma ya da karttakinden farklı aralıkla örneklenmiş
+dosya sorun sayılır.
+
+2026-12-13'te şöyle denendi:
+
+1. **Sağlam dosya** örneği çalıştırıldı. Sonuç "Tutarsızlık bulunmadı" oldu.
+2. Sayfanın altındaki **Sensör kartları: ad, birim, sınırlar ve örnekleme aralığı** bölümü açıldı. `ts` satırındaki
+   **Beklenen aralık (sn)** alanına 30 yazılıp **Kaydet**'e tıklandı. Örnek dosyalar dakikada bir kayıt içerir.
+3. Aynı örnek yeniden çalıştırıldı. "Sorunlar" altında tek kart çıktı: "ts: okumalar 30 sn yerine 60 sn arayla geliyor
+   (399 adım farklı)". Referans da 60 saniyelik olduğu için karşılaştırma bu farkı görmez; farkı kart yakalar.
+
+Denemeden sonra alan boşaltılıp kaydedildi. Sunumda söylenecek: "Kural, sensörü bilen kişinin bilgisinden gelir.
+Referansla karşılaştırma yalnızca değişimi görür; kart ise beklenen değeri bilir."
+
 ## İsteğe bağlı: kaynak izi (W3C PROV-JSON)
 
 **Geçmiş** sayfasında her analizin satırında **Kaynak izi (PROV-JSON)** düğmesi vardır. Bu düğme analizi W3C PROV
@@ -143,6 +160,11 @@ Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere d
    - Bulguları ve "olası açıklama"ları sabit kontroller ve sabit sınamalar üretir.
    - Yerel model yalnızca bir öneri ekler; Hakem bu öneriyi denetler. Model kapalıyken bulgular aynıdır
      ([Model kapalıyken](#model-kapalıyken)).
+   - Ölçüm (2026-12-13, 560 kayıtlı simüle vaka): model kapalıyken kurallara dayalı iddialar 560 vakanın 560'ında aynı
+     kaldı. Hakem modelin 1.040 mekanizma iddiasının 960'ını öneri olarak tuttu, 80'ini reddetti, hiçbirini bulgu olarak kabul
+     etmedi. Modelin ölçülen tek katkısı, döngünün iki aday bıraktığı 14 takılı sensör vakasında doğru adayı öne
+     koymasıdır. Kullanıcı kararlarıyla uyuşma ölçülmedi. Kaynak:
+     [model-contribution.md](evaluation/model-contribution.md).
 2. **Küçük ve yavaş kaymalar yalnızca "değişim" olarak çıkabilir.**
    - Gerçek veriye 20 kalibrasyon kayması (+2 standart sapma) yerleştirildi; normal ayarda bunların 13'ü bulundu.
    - Bulunan 13 kaymanın yalnızca 4'ü "Sorunlar" altındaydı; 9'u katlanmış "İncelenecek değişimler" altında kaldı.

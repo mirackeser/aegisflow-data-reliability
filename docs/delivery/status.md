@@ -1231,6 +1231,42 @@ labelled public data (also suggested) would need another download and was not do
 - **Tests.** `tools/test_baseline_methods.cjs` (both simple rules at their bounds, empty cells, AegisFlow's two flag
   sets, the counting rule, the summary); added to CI.
 
+## Increment 100 — sensor card: the expected sampling interval (2026-12-13)
+
+Chosen from the literature review: a schema per sensor, as in data validation for machine learning (Breck et al.,
+2019). The sensor dictionary already kept a plain name, a unit and physical limits per column; the time column now also
+takes the expected sampling interval in seconds, and the panel is called the sensor card.
+
+- **Check.** `saIntervalHits` (apps/local/sensor.js) takes the positive steps between readable timestamps. When their
+  median is more than 10 % away from the card's interval, the file gets a problem card "readings every 60 s instead of
+  every 30 s (399 steps off)" with the first records whose step is off. A few long gaps do not move the median; the
+  profile's gap check covers those. Unreadable, empty, repeated and backward timestamps are skipped.
+- **Why it adds something.** The comparison judges the new file against the reference; a reference sampled at the same
+  wrong interval hides the fault. The card holds what the engineer knows about the sensor.
+- **Store.** `labels.json` entries accept `interval` (seconds, above 0, at most a year); the editor shows it on the time
+  column's row instead of the limits.
+- **Seen on screen.** The healthy example with 30 s on `ts`: one problem card as above; with the field empty again, clean.
+- **Tests.** `test_label_store.py` (accepted and refused intervals), `test_sensor.cjs` (tolerance bounds, long gaps,
+  messy timestamps, no card, the model and the advice key).
+
+## Increment 101 — what the local model adds (2026-12-13)
+
+Chosen from the literature review: a reviewer will ask what the model is for. Model-based judges have known biases
+(Zheng et al., 2023) and multi-agent systems fail in recognisable ways (Cemri et al., 2025), so the model's share is
+measured instead of described. No product code changed.
+
+- **Tool.** `tools/model_contribution.py` runs the 560 cases of the v2 agent corpus twice: with the recorded
+  `qwen3:4b` answers (replayed by request hash, no model needed) and with the model unreachable.
+- **Measured.** [model-contribution.md](../evaluation/model-contribution.md). The specialists' and the loop's claims,
+  with the Judge's verdicts on them, are the same in 560 of 560 cases; only the approval request for the model's
+  remediation draft differs (559 cases; the one other case had a recorded timeout). The Judge kept 960 of A23's 1,040
+  claims as advice, rejected 80 and accepted none. A23's first choice is right in all 426 cases the loop settled alone
+  and in the 14 stuck-sensor cases where the loop also supported a calibration offset. Agreement with users' decisions
+  is not measured (no decisions by people in the corpus).
+- **Documents.** The report, the evaluation index, the thesis summary (section 6), the README limits and the demo (TR).
+- **Tests.** `tests/test_model_contribution.py`: one group replayed both ways matches the documented pattern; a changed
+  rule claim or verdict is noticed; the summary's split by the loop.
+
 ## Increment 102 — a saved analysis as W3C PROV-JSON (2026-12-13)
 
 Chosen from the literature review: the tool already kept file hashes and a sealed investigation trace; exporting them in

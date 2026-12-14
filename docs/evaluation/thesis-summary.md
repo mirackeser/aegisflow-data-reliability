@@ -224,12 +224,18 @@ page), fixed in status increment 96. Its other points were added to the lists be
 - Sources beyond files: SQL databases, InfluxDB, historians (PI, OPC UA). Folder watching is a start.
 - Notifications when a problem is found: e-mail, Teams or a webhook.
 - Users and roles, so it is known who decided or deleted what; today there is one local access key.
-- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use.
+- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use. *Done
+  2026-12-13: the sensor dictionary already held the name, unit and limits; the expected sampling interval of the time
+  column was added. A file whose median step is more than 10 % away from it is a problem, even when the reference was
+  sampled at the same wrong interval (status increment 100).*
 - Larger inputs: 5 MB, 100,000 rows and 40 columns do not hold a day of per-second data; process large files in parts.
 - A Docker package, backups, and installation and operation guides.
 
 **Model and accuracy** (limits, not fixes; see section 4): the core is rule-based and the local model only advises, with
-the same result when it is off, so what the model adds was not evaluated; one real dataset; precision unknown (not
+the same result when it is off. *Measured 2026-12-13 on the simulated agent corpus
+([model-contribution.md](model-contribution.md)): the rule-based claims are the same without the model in 560 of 560
+cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; its first suggestion puts the
+right mechanism first in the 14 cases where the loop supported two. Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
 measured, the data has no fault labels); chance warnings grow with the file's length (measured, section 4); some slow
 shifts appear only as changes.
 

@@ -20,6 +20,10 @@ Notice faulty sensor data before it reaches a report or a decision:
 4. Save the result in a local history and as a PDF report, and export a saved analysis as a W3C PROV-JSON document
    (the files used with their SHA-256, the software, the result and the person's verdict).
 
+A sensor card per column (plain name, unit, physical lower and upper limit, and for the time column the expected
+sampling interval) adds checks of its own: readings outside the limits, or a file sampled at another interval than the
+card says, count as problems.
+
 ## Setup
 
 Python 3.11 or later. Nothing is paid and no cloud account is needed.
@@ -70,7 +74,8 @@ Measured numbers only; the details and how to re-run them are in
 ## Limits
 
 - **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
-  suggestion that the Judge checks; with the model off the findings are the same.
+  suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
+  cases, [What the local model adds](docs/evaluation/model-contribution.md)).
 - **Precision on real data is unknown.** Real data has no fault labels, so detection was measured only on planted
   faults, and the share of warnings that are real faults cannot be computed.
 - **One real dataset.** One device, one city, one year.
