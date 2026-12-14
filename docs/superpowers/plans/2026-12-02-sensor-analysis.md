@@ -1,7 +1,5 @@
 # Sensor Data Consistency Analysis Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (recommended here) or superpowers:subagent-driven-development to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
-
 **Goal:** One page where a person gives a reference sensor CSV and a new one, sees the inconsistencies, the candidate explanations, the local model's advisory comment, and saves a PDF.
 
 **Architecture:** A new page `/analyze` (`apps/local/sensor.js`: a pure core followed by browser code, the pattern of `report.js`) on the existing endpoints `/api/profile`, `/api/baselines/save|compare|investigate` and `/api/agents/run`. No engine change. Committed synthetic example files served as static assets.

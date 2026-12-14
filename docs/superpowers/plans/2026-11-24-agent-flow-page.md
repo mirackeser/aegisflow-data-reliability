@@ -1,7 +1,5 @@
 # Agent Flow Page (PR 2 of 2) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax.
-
 **Goal:** A bilingual, accessible "Agent flow" page where an operator starts an investigation on a file and watches the 36 agents work live. It shows a flow diagram, per-agent states, the messages between agents and their transports, outputs, evidence, Judge verdicts, model, RAG and CAG details, certificates and budgets, each with a plain explanation.
 
 **Spec:** `docs/superpowers/specs/2026-11-24-agent-runtime-design.md` (section "Live flow") and the role table.
