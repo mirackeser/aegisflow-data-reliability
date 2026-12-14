@@ -91,6 +91,10 @@ and frozen before v2 was recorded on fresh groups 160 to 199 (`--protocol 2`, `a
 The readings use the same aggregates and documented thresholds as the probes. The agreement therefore shows correct
 mapping of documented signatures, not independent diagnosis. v1 stays as committed.
 
+[What the local model adds](model-contribution.md) runs the v2 corpus twice, with the recorded model answers and with
+the model unreachable: the rule-based claims are the same in all 560 cases, and the model's measurable addition is the
+order of the loop's candidates on 14 stuck-sensor cases.
+
 ## Measured quality page
 
 The workbench's `/quality` page shows every evaluation above through `aegisflow_dr.quality.summary()` (`GET /api/quality`).
@@ -99,6 +103,10 @@ measurement of its own. Headline rates pool the cases of a split across scenario
 so a pooled interval is optimistic, and the per-scenario tables are the conservative reading.
 
 - [Trial on real sensor data (UCI Air Quality)](real-data-uci-air-quality.md): the first run on data not generated for this project
+- [Fault-size curve on real data](fault-size-curve.md): how large a planted spike, calibration offset or unit error must be
+  before it is found
+- [AegisFlow against two simple methods](baseline-methods.md): a range check and a three-sigma check on the same planted
+  faults and unmodified pairs
 
 Since 2026-12-05 the page opens with the real-data trial: planted faults found at normal sensitivity, how many of the
 26 unmodified pairs came out clean (none), and precision shown as unknown. These numbers are read from

@@ -66,6 +66,36 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 - Source: `shift_sizes` in the output of [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fault_trial.cjs);
   the synthetic case is in `apps/local/test_shift_severity_inputs.py` and `apps/local/test_sensor.cjs`.
 
+**How large a fault must be** (fault-size curve, 2026-12-13, normal; [fault-size-curve.md](fault-size-curve.md)). Each
+fault kind was planted at several sizes on the same column and places in the 20 usable pairs:
+
+| Fault | Sizes | Found | Under "Problems" |
+| --- | --- | --- | --- |
+| Spike | 3 / 5 / 7 / 10 sd | 13 / 14 / 16 / 16 | 2 / 9 / 15 / 16 |
+| Calibration offset | 0.5 / 1 / 2 / 3 sd | 5 / 8 / 14 / 15 | 2 / 2 / 5 / 0 |
+| Unit error | × 1.5 / 2 / 5 / 10 | 14 / 19 / 20 / 20 | 4 / 10 / 20 / 20 |
+
+- Large spikes and unit errors are found and counted as problems; small ones mostly appear as changes.
+- For calibration offsets the share under "Problems" does not grow with the size. The spread-ratio probe compares the
+  whole file's spread with the reference's, and an offset over half the file raises that spread (about 1.80 times at
+  3 sd, calculated), so it is read as more noise, not as an offset. The probe assumes an offset that covers the whole
+  file; a change point inside the file is not located.
+
+**Against two simple methods** (2026-12-13, normal; [baseline-methods.md](baseline-methods.md)). Same 120 planted faults,
+one per-column counting rule for all methods (stricter than the trial's), and the load on the 26 unmodified pairs:
+
+| Method | Planted faults found | Columns flagged per unmodified pair (median of 13) |
+| --- | --- | --- |
+| Range (outside the reference's min–max) | 10 / 120 [5–15 %] | 10 |
+| Three sigma (outside reference mean ± 3 sd) | 29 / 120 [17–33 %] | 7 |
+| AegisFlow, any card | 58 / 120 [40–57 %] | 10 |
+| AegisFlow, problems | 90 / 120 [67–82 %] | 3 |
+
+- The simple methods flag most columns on healthy real data, so a fault rarely adds a new flag; they find no stuck
+  values, empty stretches or duplicate rows.
+- Three sigma finds more calibration offsets (9 of 20) than AegisFlow's problem group (3).
+- The load on healthy data is not precision; precision is still unknown.
+
 ## 3. Unmodified real data: how much the tool reports
 
 These are the same 26 pairs at normal, before any fault was planted. None came out clean.
@@ -104,22 +134,32 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 - **Slow drifts stay changes.** A synthetic temperature rising slowly by 3 °C over 1000 rows (sd 0.5) gave one change
   to review and no problem: its mean moved less than the reference's range (checked once on the analysis page,
   2026-12-05).
-- **Long healthy files get more chance warnings.** The spike threshold is fixed per value, so a longer file has more
-  chances to cross it. Measured on 40 seeded files of pure Gaussian noise (a time column and one value column), at
-  normal:
+- **Long healthy files got more chance warnings; the threshold now grows with the length** (2026-12-13). Every value
+  is its own test, so with a fixed threshold a longer file has more chances to cross it. The threshold for spikes and
+  level shifts now never falls below the two-sided Bonferroni bound that keeps the chance of a false flag per column
+  and check at 5 % for Gaussian noise: about 4.71 robust standard deviations at 20,000 values and 5.03 at 100,000.
+  Below about 7,400 values at normal (2,300 at sensitive, and up to the row limit at loose) the sensitivity's own
+  threshold is the larger one, so shorter files are judged as before. Measured on 40 seeded files of pure Gaussian
+  noise (a time column and one value column), at normal:
 
-  | Rows | Files with a spike or level shift | Before the persistence rule |
-  | --- | --- | --- |
-  | 1,000 | 0 / 40 | 0 / 40 |
-  | 20,000 | 6 / 40 | 7 / 40 (1 with a level shift) |
-  | 90,000 | 21 / 40 | 25 / 40 (5 with a level shift) |
-  | 100,000 | 22 / 40 | 25 / 40 (6 with a level shift) |
+  | Rows | Files with a spike or level shift | With the fixed threshold | Before the persistence rule |
+  | --- | --- | --- | --- |
+  | 1,000 | 0 / 40 | 0 / 40 | 0 / 40 |
+  | 20,000 | 2 / 40 [1.4–16.5 %] | 6 / 40 | 7 / 40 (1 with a level shift) |
+  | 90,000 | 3 / 40 [2.6–19.9 %] | 21 / 40 | 25 / 40 (5 with a level shift) |
+  | 100,000 | 3 / 40 [2.6–19.9 %] | 22 / 40 [39.8–69.3 %] | 25 / 40 (6 with a level shift) |
 
-  - All findings left are spikes.
+  - All findings left are spikes. With independent Gaussian values the expected share is at most about 5 % per check;
+    the measured 3 of 40 is within that.
+  - **What it costs.** In a long file a spike must be larger to count: at 100,000 values 5.03 instead of 4.5 robust
+    standard deviations. A spike of 10 standard deviations in a 50,000-value noise series is still found (unit test).
+    The real-data trial uses two-week windows of 336 hourly records, below the length where the bound starts, and gave
+    the same result at all three sensitivities (106, 107 and 109 of 120 found; re-run on 2026-12-13). The synthetic
+    evaluations use 300 to 400 records and did not change either.
   - The tool profiles each file on its own. On the analysis page, a spike that the reference also has, about as often,
-    is left uncounted; that was checked on only one healthy 100,000-row pair (no finding).
-  - The threshold was not changed.
-  - Tool: [`tools/pure_noise_trial.py`](../../tools/pure_noise_trial.py).
+    is left uncounted.
+  - Tool: [`tools/pure_noise_trial.py`](../../tools/pure_noise_trial.py). Literature: Bonferroni correction; Benjamini
+    and Hochberg (1995) for a less strict alternative.
 - **The reference decides the result.** On real data the tool needs a reference from comparable conditions (season,
   operating mode).
   - Against a March reference, November NOx jumps exceed March's whole range and count as problems.
@@ -165,7 +205,7 @@ page), fixed in status increment 96. Its other points were added to the lists be
   section 3). Wanted: muting a known, accepted finding for good ("normal for us"), a tolerance per sensor, and the rule
   that separates a problem from a change set per site.
 - **Length-dependent chance warnings.** Pure noise gave a spike in 22 of 40 files at 100,000 rows (section 4). The
-  threshold should take the file length into account.
+  threshold should take the file length into account. *Done 2026-12-13: 3 of 40 (section 4).*
 - **Guidance on the reference.** The reference decides much of the result (section 4). In the final review, a 24-hour
   reference against a 6-hour night file gave "records missing" and changes that are only the daily cycle. Wanted: a
   warning on whether the reference's period suits the new file, an offer to compare the same time of day and duration,
@@ -184,12 +224,18 @@ page), fixed in status increment 96. Its other points were added to the lists be
 - Sources beyond files: SQL databases, InfluxDB, historians (PI, OPC UA). Folder watching is a start.
 - Notifications when a problem is found: e-mail, Teams or a webhook.
 - Users and roles, so it is known who decided or deleted what; today there is one local access key.
-- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use.
+- A sensor card (unit, physical lower and upper limit, expected sampling interval) that the checks use. *Done
+  2026-12-13: the sensor dictionary already held the name, unit and limits; the expected sampling interval of the time
+  column was added. A file whose median step is more than 10 % away from it is a problem, even when the reference was
+  sampled at the same wrong interval (status increment 100).*
 - Larger inputs: 5 MB, 100,000 rows and 40 columns do not hold a day of per-second data; process large files in parts.
 - A Docker package, backups, and installation and operation guides.
 
 **Model and accuracy** (limits, not fixes; see section 4): the core is rule-based and the local model only advises, with
-the same result when it is off, so what the model adds was not evaluated; one real dataset; precision unknown (not
+the same result when it is off. *Measured 2026-12-13 on the simulated agent corpus
+([model-contribution.md](model-contribution.md)): the rule-based claims are the same without the model in 560 of 560
+cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; its first suggestion puts the
+right mechanism first in the 14 cases where the loop supported two. Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
 measured, the data has no fault labels); chance warnings grow with the file's length (measured, section 4); some slow
 shifts appear only as changes.
 

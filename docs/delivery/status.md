@@ -1176,3 +1176,114 @@ built. No storage format changed.
 - **Tests.** Node tests for the code records, the dropped steps (with the A1 file end to end through the result model),
   the flat-run advice, the missing decision form, the uncompared state in the history, summary, CSV and file lists, the
   trend's reference, the shared wording, and the quality fold. Each new test fails on main `371662d`.
+
+## Increment 97 — the spike threshold grows with the file length (2026-12-13)
+
+The first of four improvements chosen from the literature review (Bonferroni correction for the many values tested).
+The problem was reproduced first: `tools/pure_noise_trial.py` gave 0, 6, 21 and 22 of 40 files with a finding at
+1,000, 20,000, 90,000 and 100,000 rows, as documented.
+
+- **Rule.** `profiling.threshold(k, tested)`: the spike and level-shift threshold is the sensitivity's own value, but
+  never below the two-sided Bonferroni bound Φ⁻¹(1 − α / 2n) for the n values tested, with α = `FAMILY_ALPHA` = 0.05
+  per column and check. It starts to matter above about 7,400 values at normal and 2,300 at sensitive; at loose
+  (6.0) it never does below the row limit. The finding's `k` now shows the threshold used.
+- **Measured.** Pure noise at normal: 0, 2, 3 and 3 of 40 files with a finding (all spikes). Real-data trial re-run at
+  all three sensitivities: unchanged (106 / 107 / 109 of 120 found; 93 / 95 / 96 under "Problems"), since its windows
+  have 336 records. The committed synthetic, baseline and plant reports did not change.
+- **Profiling report.** The K sweep shows K alone, as when K was chosen (the bound is off inside the sweep); a new
+  sentence says the bound is 3.76 for the report's 300-record series, so its other numbers are unchanged.
+- **Documents.** README (EN), demo (TR) and the thesis summary, sections 4 and 6.
+- **Tests.** Threshold values at each sensitivity and length, the same jump counted in a 1,000-value column and not in
+  a 19,999-value one, a 10-standard-deviation spike still found in a 50,000-value series, the documented 20,000-row
+  noise count, and the oversensitive-check mutant now replacing the threshold itself.
+
+## Increment 98 — fault-size curve on real data (2026-12-13)
+
+The third of four improvements chosen from the literature review: one planted size per fault says little (Wu and
+Keogh, 2022), so each kind is now also measured at several sizes. No product code changed.
+
+- **Tool.** `tools/fault_size_curve.cjs` plants spikes (3, 5, 7, 10 sd), calibration offsets (0.5, 1, 2, 3 sd) and unit
+  errors (× 1.5, 2, 5, 10) on the same column and places per pair, through the running workbench and the page's own
+  result logic. `tools/real_data_fault_trial.cjs` was split into reusable parts for it (`client`, `keys`, `verdict`,
+  sizes on the planting functions); its own output is byte-for-byte the same as before (checked with a re-run).
+- **Measured.** [fault-size-curve.md](../evaluation/fault-size-curve.md). Found: spikes 13 / 14 / 16 / 16 of 20,
+  offsets 5 / 8 / 14 / 15, unit errors 14 / 19 / 20 / 20. Under "Problems": 2 / 9 / 15 / 16, 2 / 2 / 5 / 0 and
+  4 / 10 / 20 / 20.
+- **Finding.** A larger partial offset is less often a problem: the spread-ratio probe reads the extra spread of an
+  offset over half the file as noise. Checked case by case on the five pairs concerned; not changed here.
+- **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
+- **Tests.** `tools/test_fault_size_curve.cjs` (Wilson values equal to the Python function, the same places at every
+  size, planted sizes, counting, `verdict`); added to CI. It fails on main, whose planting functions take no size.
+
+## Increment 99 — AegisFlow against two simple methods (2026-12-13)
+
+The fourth of four improvements chosen from the literature review: simple methods are strong baselines (Sarfraz et
+al., 2024), so AegisFlow is compared with two of them on the same data. No product code changed. Precision on
+labelled public data (also suggested) would need another download and was not done.
+
+- **Tool.** `tools/baseline_methods.cjs` replays the real-data trial's plantings (same seed and order) and judges four
+  methods with one per-column rule: a range check, a three-sigma check, AegisFlow with any card, and AegisFlow's problem
+  cards. It also re-checks the trial's own rule on the same plantings (106 of 120, as documented).
+- **Measured.** [baseline-methods.md](../evaluation/baseline-methods.md). Found of 120: 10, 29, 58 and 90. Columns
+  flagged per unmodified pair (median of 13): 10, 7, 10 and 3. Three sigma finds more calibration offsets than the
+  problem group (9 against 3 of 20).
+- **Documents.** The report, the thesis summary (section 2, EN) and the demo (TR).
+- **Tests.** `tools/test_baseline_methods.cjs` (both simple rules at their bounds, empty cells, AegisFlow's two flag
+  sets, the counting rule, the summary); added to CI.
+
+## Increment 100 — sensor card: the expected sampling interval (2026-12-13)
+
+Chosen from the literature review: a schema per sensor, as in data validation for machine learning (Breck et al.,
+2019). The sensor dictionary already kept a plain name, a unit and physical limits per column; the time column now also
+takes the expected sampling interval in seconds, and the panel is called the sensor card.
+
+- **Check.** `saIntervalHits` (apps/local/sensor.js) takes the positive steps between readable timestamps. When their
+  median is more than 10 % away from the card's interval, the file gets a problem card "readings every 60 s instead of
+  every 30 s (399 steps off)" with the first records whose step is off. A few long gaps do not move the median; the
+  profile's gap check covers those. Unreadable, empty, repeated and backward timestamps are skipped.
+- **Why it adds something.** The comparison judges the new file against the reference; a reference sampled at the same
+  wrong interval hides the fault. The card holds what the engineer knows about the sensor.
+- **Store.** `labels.json` entries accept `interval` (seconds, above 0, at most a year); the editor shows it on the time
+  column's row instead of the limits.
+- **Seen on screen.** The healthy example with 30 s on `ts`: one problem card as above; with the field empty again, clean.
+- **Tests.** `test_label_store.py` (accepted and refused intervals), `test_sensor.cjs` (tolerance bounds, long gaps,
+  messy timestamps, no card, the model and the advice key).
+
+## Increment 101 — what the local model adds (2026-12-13)
+
+Chosen from the literature review: a reviewer will ask what the model is for. Model-based judges have known biases
+(Zheng et al., 2023) and multi-agent systems fail in recognisable ways (Cemri et al., 2025), so the model's share is
+measured instead of described. No product code changed.
+
+- **Tool.** `tools/model_contribution.py` runs the 560 cases of the v2 agent corpus twice: with the recorded
+  `qwen3:4b` answers (replayed by request hash, no model needed) and with the model unreachable.
+- **Measured.** [model-contribution.md](../evaluation/model-contribution.md). The specialists' and the loop's claims,
+  with the Judge's verdicts on them, are the same in 560 of 560 cases; only the approval request for the model's
+  remediation draft differs (559 cases; the one other case had a recorded timeout). The Judge kept 960 of A23's 1,040
+  claims as advice, rejected 80 and accepted none. A23's first choice is right in all 426 cases the loop settled alone
+  and in the 14 stuck-sensor cases where the loop also supported a calibration offset. Agreement with users' decisions
+  is not measured (no decisions by people in the corpus).
+- **Documents.** The report, the evaluation index, the thesis summary (section 6), the README limits and the demo (TR).
+- **Tests.** `tests/test_model_contribution.py`: one group replayed both ways matches the documented pattern; a changed
+  rule claim or verdict is noticed; the summary's split by the loop.
+
+## Increment 102 — a saved analysis as W3C PROV-JSON (2026-12-13)
+
+Chosen from the literature review: the tool already kept file hashes and a sealed investigation trace; exporting them in
+the W3C provenance model (PROV-DM, Moreau and Missier, 2013) in its JSON form lets someone check a result without the
+tool.
+
+- **Export.** `apps/local/provenance.py` turns one saved analysis into a PROV-JSON document. The analysis is an activity
+  that used the new file and the reference, was associated with the AegisFlow software (its engine names) and generated
+  the result (state, findings, problems, records, investigation trace hash). The reference is derived from the reference
+  files when their SHA-256 were saved. A model comment is an entity attributed to the local model (its state only, not its
+  words); a person's verdict is generated by a review activity and attributed to the person. No file contents, host or
+  user names.
+- **Where.** `GET /api/analyses/<id>/prov` (same access key as the rest); a "Provenance (PROV-JSON)" button on each
+  history row downloads it. New analyses save the reference files' SHA-256 (`refDigests` in the saved view); older ones
+  name the reference by its digest only.
+- **Seen on screen.** After the unit-error example the document's `unit_error.csv` and `reference.csv` hashes equalled
+  `shasum -a 256` of the example files.
+- **Tests.** `apps/local/test_provenance.py`: PROV-JSON sections only, every relation joins declared nodes, every prefix
+  declared, typed times; reference files, comment and verdict; a view without hashes; the endpoint (200, 404, 403). The
+  document was not checked with a PROV library (none is installed).

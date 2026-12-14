@@ -123,6 +123,35 @@ zekâ yorumu ve "36 ajanın 34 tanesi" satırı aşağıdakiyle aynı göründü
 
 Sunumda söylenecek: "Model kapalı olsa da kontroller ve sonuç aynıdır; yalnızca öneri kutusu boş kalır."
 
+## İsteğe bağlı: sensör kartı
+
+Sensör kartı her sütun için anlaşılır ad, birim, fiziksel alt ve üst sınır tutar; zaman sütunu için de beklenen
+örnekleme aralığını. Bu değerler kontrol ekler: sınır dışındaki okuma ya da karttakinden farklı aralıkla örneklenmiş
+dosya sorun sayılır.
+
+2026-12-13'te şöyle denendi:
+
+1. **Sağlam dosya** örneği çalıştırıldı. Sonuç "Tutarsızlık bulunmadı" oldu.
+2. Sayfanın altındaki **Sensör kartları: ad, birim, sınırlar ve örnekleme aralığı** bölümü açıldı. `ts` satırındaki
+   **Beklenen aralık (sn)** alanına 30 yazılıp **Kaydet**'e tıklandı. Örnek dosyalar dakikada bir kayıt içerir.
+3. Aynı örnek yeniden çalıştırıldı. "Sorunlar" altında tek kart çıktı: "ts: okumalar 30 sn yerine 60 sn arayla geliyor
+   (399 adım farklı)". Referans da 60 saniyelik olduğu için karşılaştırma bu farkı görmez; farkı kart yakalar.
+
+Denemeden sonra alan boşaltılıp kaydedildi. Sunumda söylenecek: "Kural, sensörü bilen kişinin bilgisinden gelir.
+Referansla karşılaştırma yalnızca değişimi görür; kart ise beklenen değeri bilir."
+
+## İsteğe bağlı: kaynak izi (W3C PROV-JSON)
+
+**Geçmiş** sayfasında her analizin satırında **Kaynak izi (PROV-JSON)** düğmesi vardır. Bu düğme analizi W3C PROV
+standardının JSON biçiminde bir dosya olarak indirir. Dosyada şunlar bulunur: kullanılan yeni dosya ve referans dosyaları
+(SHA-256 özetleriyle), analizi yapan yazılım ve motor sürümleri, sonuç, varsa model yorumu ve kişinin kararı.
+
+2026-12-13'te **Birim hatası** örneği çalıştırıldıktan sonra belge alındı. Belgedeki `unit_error.csv` ve `reference.csv`
+özetleri, diskteki dosyaların `shasum -a 256` çıktısıyla aynıydı (8256505236f6… ve c5b603de4f51…).
+
+Sunumda söylenecek: "Kayıtlar uluslararası bir kaynak izi standardında dışa verilebiliyor; bir denetçi dosyaların
+değişmediğini araç olmadan da kontrol edebilir."
+
 ## Sınırlar
 
 Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere dayanır.
@@ -131,20 +160,38 @@ Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere d
    - Bulguları ve "olası açıklama"ları sabit kontroller ve sabit sınamalar üretir.
    - Yerel model yalnızca bir öneri ekler; Hakem bu öneriyi denetler. Model kapalıyken bulgular aynıdır
      ([Model kapalıyken](#model-kapalıyken)).
+   - Ölçüm (2026-12-13, 560 kayıtlı simüle vaka): model kapalıyken kurallara dayalı iddialar 560 vakanın 560'ında aynı
+     kaldı. Hakem modelin 1.040 mekanizma iddiasının 960'ını öneri olarak tuttu, 80'ini reddetti, hiçbirini bulgu olarak kabul
+     etmedi. Modelin ölçülen tek katkısı, döngünün iki aday bıraktığı 14 takılı sensör vakasında doğru adayı öne
+     koymasıdır. Kullanıcı kararlarıyla uyuşma ölçülmedi. Kaynak:
+     [model-contribution.md](evaluation/model-contribution.md).
 2. **Küçük ve yavaş kaymalar yalnızca "değişim" olarak çıkabilir.**
    - Gerçek veriye 20 kalibrasyon kayması (+2 standart sapma) yerleştirildi; normal ayarda bunların 13'ü bulundu.
    - Bulunan 13 kaymanın yalnızca 4'ü "Sorunlar" altındaydı; 9'u katlanmış "İncelenecek değişimler" altında kaldı.
    - 1.000 kayıtta yavaşça 3 °C yükselen sentetik bir sıcaklık yalnızca bir incelenecek değişim verdi, sorun vermedi.
+   - Hata büyüklüğü eğrisi (2026-12-13): dosyanın yarısına eklenen kayma büyüdükçe bulunma oranı artıyor (0,5 standart
+     sapmada 20'de 5, 3 standart sapmada 20'de 15), ama "Sorunlar" altına düşme oranı artmıyor (2 standart sapmada 5,
+     3 standart sapmada 0). Yayılım sondası dosyanın tamamının yayılımına bakıyor; dosyanın yarısındaki büyük bir kayma
+     yayılımı şişirdiği için kayma değil gürültü artışı gibi okunuyor. Kaynak:
+     [fault-size-curve.md](evaluation/fault-size-curve.md).
+   - Basit yöntemlerle karşılaştırma (2026-12-13): referansın en küçük ve en büyük değeri dışına çıkan değere bakan
+     yöntem 120 hatanın 10'unu, "ortalama ± 3 standart sapma" yöntemi 29'unu, AegisFlow'un "Sorunlar" grubu 90'ını
+     buldu. Basit yöntemler hata eklenmemiş çiftlerde 13 sütunun ortanca 10 ve 7'sini işaretliyor, AegisFlow'un
+     "Sorunlar" grubu 3'ünü. Kalibrasyon kaymasında ise üç sigma yöntemi daha iyi (20'de 9'a karşı 3). Kaynak:
+     [baseline-methods.md](evaluation/baseline-methods.md).
    - Kaynaklar: [thesis-summary.md](evaluation/thesis-summary.md) ve
      [real-data-uci-air-quality.md](evaluation/real-data-uci-air-quality.md).
 3. **Değiştirilmemiş gerçek veride de uyarı çıkıyor.**
    - Hata eklenmemiş 26 iki haftalık dosya çiftinin hiçbiri temiz çıkmadı.
    - Çift başına medyan 3 sorun (en fazla 15) ve 10 incelenecek değişim (en fazla 23) çıktı.
-4. **Uzun sağlam dosyalarda şans eseri uyarı artar.**
-   - Sıçrama eşiği her değer için aynıdır; dosya uzadıkça eşiği şans eseri aşan değer bulunma olasılığı artar.
-   - Saf gürültüden üretilen 40'ar dosyada sıçrama çıkan dosya sayısı: 1.000 satırda 0, 20.000 satırda 6,
-     90.000 satırda 21, 100.000 satırda 22. Seviye kayması hiçbirinde çıkmadı.
-   - Eşik değiştirilmedi. Kaynak: [thesis-summary.md](evaluation/thesis-summary.md), bölüm 4.
+4. **Uzun sağlam dosyalarda eşik dosya uzunluğuyla büyür.**
+   - Her değer ayrı bir testtir; eşik sabit kalırsa dosya uzadıkça eşiği şans eseri aşan değer bulunma olasılığı
+     artar. Sabit eşikle saf gürültüden üretilen 40 dosyanın 22'sinde (100.000 satır) şans eseri sıçrama çıkıyordu.
+   - Eşik artık, test edilen değer sayısına göre Bonferroni sınırının altına inmiyor (sütun ve kontrol başına %5).
+     Aynı dosyalarda sıçrama çıkan dosya sayısı: 1.000 satırda 0, 20.000 satırda 2, 90.000 ve 100.000 satırda 3.
+   - Yaklaşık 7.400 değerden kısa dosyalar eskisi gibi değerlendirilir. Daha uzun dosyalarda bir sıçramanın sayılması
+     için daha büyük olması gerekir (100.000 değerde 4,5 yerine 5,03 robust standart sapma).
+   - Kaynak: [thesis-summary.md](evaluation/thesis-summary.md), bölüm 4.
 5. **Kesinlik (precision) bilinmiyor.**
    - Gerçek veride doğal hata etiketi yok. Bu yüzden uyarıların ne kadarının gerçek hata olduğu hesaplanamıyor.
    - Bulma oranı yalnızca yerleştirilen hatalarla ölçüldü: normal ayarda 120 hatanın 106'sı bulundu.

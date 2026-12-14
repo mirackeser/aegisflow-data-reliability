@@ -159,6 +159,7 @@ function svItem(a){
    h('button',{type:'button',class:'primary',onclick:()=>saOpenSaved(a.id)},t('sv.open')),
    h('button',{type:'button',class:'secondary sv-pick-button'+(svPicked.includes(a.id)?' on':''),'aria-pressed':svPicked.includes(a.id)?'true':'false',
     onclick:()=>svTogglePick(a.id)},t('sv.compare')),
+   h('button',{type:'button',class:'text-button',title:t('sv.prov.x'),onclick:()=>svProv(a.id)},t('sv.prov')),
    h('button',{type:'button',class:'text-button',disabled:svRemoving===a.id,onclick:()=>svRemove(a)},t('sv.remove'))));
 }
 // ---------- comparing two analyses ----------
@@ -236,6 +237,15 @@ function svComparePanel(){
    notable.length?h('ul',{},notable.map(svSensorRow)):h('p',{class:'hint',text:t('sv.cmp.sensors.same')}),
    quiet.length?h('details',{open:svPrinting||null},h('summary',{text:t('sv.cmp.sensors.quiet',{n:N(quiet.length)})}),h('ul',{},quiet.map(svSensorRow))):null,
    h('p',{class:'hint',text:t('sv.cmp.sensors.x')})):null);
+}
+// The saved analysis as a W3C PROV-JSON document (provenance.py): what was used, what made it, what came out and
+// who reviewed it, with the files' SHA-256. Fetched from this computer's workbench and saved as a file.
+async function svProv(id){
+ try{
+  const doc=await request('/api/analyses/'+encodeURIComponent(id)+'/prov');
+  const url=URL.createObjectURL(new Blob([JSON.stringify(doc,null,1)],{type:'application/json'})),a=h('a',{href:url,download:'aegisflow-'+id+'.prov.json',class:'sr-only'});
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ }catch(error){setNotice(error.message);}
 }
 // A file download built in the page: nothing is sent anywhere.
 function svDownload(){

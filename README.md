@@ -17,7 +17,12 @@ Notice faulty sensor data before it reaches a report or a decision:
 2. Find differences from the reference (shifted or scaled values, missing values, missing rows, added or missing
    columns) and problems inside the file (spikes, stuck values, error codes, rows out of time order).
 3. Show each finding in plain words with its measurements, and the candidate explanations that fixed probes support.
-4. Save the result in a local history and as a PDF report.
+4. Save the result in a local history and as a PDF report, and export a saved analysis as a W3C PROV-JSON document
+   (the files used with their SHA-256, the software, the result and the person's verdict).
+
+A sensor card per column (plain name, unit, physical lower and upper limit, and for the time column the expected
+sampling interval) adds checks of its own: readings outside the limits, or a file sampled at another interval than the
+card says, count as problems.
 
 ## Setup
 
@@ -69,14 +74,17 @@ Measured numbers only; the details and how to re-run them are in
 ## Limits
 
 - **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
-  suggestion that the Judge checks; with the model off the findings are the same.
+  suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
+  cases, [What the local model adds](docs/evaluation/model-contribution.md)).
 - **Precision on real data is unknown.** Real data has no fault labels, so detection was measured only on planted
   faults, and the share of warnings that are real faults cannot be computed.
 - **One real dataset.** One device, one city, one year.
 - **Small and slow shifts may appear only as "changes to review".** 9 of the 13 calibration offsets found on real
   data are there, and a slow +3 °C drift over 1,000 rows gave only a change.
-- **Long healthy files get more chance warnings.** In 40 files of pure noise, 0 had a spike at 1,000 rows and 22 at
-  100,000 rows. The threshold was not changed.
+- **Long healthy files: the threshold grows with the length.** With a fixed spike threshold, 22 of 40 pure-noise files
+  of 100,000 rows had a chance spike. The threshold now never falls below a Bonferroni bound for the number of values
+  tested (5 % per column and check); the same files give 3 of 40. Files below about 7,400 values are judged as before;
+  in longer files a spike must be larger to count (5.03 instead of 4.5 robust standard deviations at 100,000).
 - **The reference decides the result.** It must come from comparable conditions; a reference with the same fault
   hides it.
 - **No root cause, no production use.** Explanations are candidates supported by fixed probes, not proven causes. The
