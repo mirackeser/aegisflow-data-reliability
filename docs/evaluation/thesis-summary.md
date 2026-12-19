@@ -193,7 +193,7 @@ Sources: [real-data-uci-air-quality.md](real-data-uci-air-quality.md), [plant.md
 A reviewer looked at the tool as a possible buyer (main `d4bb0d5`; by their account set up as the README says and tried
 with more than 20 files). The verdict: not a product to buy today, but worth a free or low-cost pilot; the main risk is alarm fatigue. The five small
 items it raised first (A1–A5) were fixed in the following change (status increment 95). The rest is listed here as
-future work; none of it was built.
+future work; none of it was built then. Items done later are marked *Done* with their date.
 
 A final review of the same kind (main `371662d`) judged the tool complete as a capstone project and a candidate for a
 free pilot. It raised six more small items (A1–A6: error codes in the level shift and in the flat-line advice, the
@@ -236,7 +236,8 @@ the same result when it is off. *Measured 2026-12-13 on the simulated agent corp
 ([model-contribution.md](model-contribution.md)): the rule-based claims are the same without the model in 560 of 560
 cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; its first suggestion puts the
 right mechanism first in the 14 cases where the loop supported two. Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
-measured, the data has no fault labels); chance warnings grow with the file's length (measured, section 4); some slow
+measured, the data has no fault labels); chance warnings no longer grow with the file's length
+since the length bound (3 of 40 pure-noise files at 100,000 rows, section 4); some slow
 shifts appear only as changes.
 
 **Pilot acceptance criteria proposed by the reviewer** (not measured):
