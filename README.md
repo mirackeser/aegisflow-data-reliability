@@ -70,6 +70,8 @@ Measured numbers only; the details and how to re-run them are in
 | 30 generated healthy file pairs, normal sensitivity | 0 / 30 with any finding |
 | 120 faults planted into real data (UCI Air Quality, 6 kinds × 20), normal | 106 found; 93 of them under "Problems" |
 | 26 unmodified real two-week pairs, normal | none clean; per pair a median of 3 problems and 10 changes to review |
+| The same 120 faults, one per-column rule for all methods | range 10, three sigma 29, AegisFlow "Problems" 90 |
+| 40 pure-noise files of 100,000 rows, normal | 3 / 40 with a chance warning (22 / 40 with a fixed threshold) |
 
 ## Limits
 
