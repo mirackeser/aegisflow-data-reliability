@@ -7,7 +7,7 @@ The core is a set of fixed, rule-based checks. A local model (`qwen3:4b`) only a
 Judge checks; without the model the result is the same. The tool does not find root causes, and its precision on real
 data is unknown (see [Limits](#limits)).
 
-![The analysis page with a result: "2 problems found", the summary tiles and the first finding, a pressure column about ten times the reference](docs/media/analysis-screen.png)
+![The analysis page with a result: "2 problems found", what to do next, the summary tiles and the start of the problems list](docs/media/analysis-screen.png)
 
 ## Goal
 

@@ -49,7 +49,7 @@ function flowGraph(plan,describe,options={}){
 function histogramSvg(bins,{amountLabel=v=>v,label=''}={}){
  const W=440,H=190,left=8,bottom=34,top=18,max=Math.max(1,...bins.map(b=>b.count));
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'hist-svg',role:'img','aria-label':label});
- svg.append(svgEl('defs',{},svgEl('linearGradient',{id:'hist-gradient',x1:'0',y1:'0',x2:'0',y2:'1'},svgEl('stop',{offset:'0','stop-color':'#35f0d8'}),svgEl('stop',{offset:'1','stop-color':'#8b5cf6'}))));
+ svg.append(svgEl('defs',{},svgEl('linearGradient',{id:'hist-gradient',x1:'0',y1:'0',x2:'0',y2:'1'},svgEl('stop',{offset:'0','stop-color':'#426B5A'}),svgEl('stop',{offset:'1','stop-color':'#B89B68'}))));
  const slot=(W-left*2)/bins.length,plotH=H-bottom-top;
  for(const f of [0.5,1])svg.append(svgEl('line',{x1:left,x2:W-left,y1:top+plotH*(1-f),y2:top+plotH*(1-f),class:'grid-line'}));
  bins.forEach((b,i)=>{
@@ -64,7 +64,7 @@ function histogramSvg(bins,{amountLabel=v=>v,label=''}={}){
 function trendSvg(points,{label=''}={}){
  const W=440,H=170,l=28,r=16,t=18,b=26,max=Math.max(1,...points.map(p=>p.value));
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'trend-svg',role:'img','aria-label':label});
- svg.append(svgEl('defs',{},svgEl('linearGradient',{id:'trend-area',x1:'0',y1:'0',x2:'0',y2:'1'},svgEl('stop',{offset:'0','stop-color':'#35f0d8','stop-opacity':'0.35'}),svgEl('stop',{offset:'1','stop-color':'#35f0d8','stop-opacity':'0'}))));
+ svg.append(svgEl('defs',{},svgEl('linearGradient',{id:'trend-area',x1:'0',y1:'0',x2:'0',y2:'1'},svgEl('stop',{offset:'0','stop-color':'#426B5A','stop-opacity':'0.35'}),svgEl('stop',{offset:'1','stop-color':'#426B5A','stop-opacity':'0'}))));
  const px=i=>points.length===1?(l+W-r)/2:l+i*(W-l-r)/(points.length-1),py=v=>t+(1-v/max)*(H-t-b);
  for(const f of [0,0.5,1]){svg.append(svgEl('line',{x1:l,x2:W-r,y1:py(max*f),y2:py(max*f),class:'grid-line'}),svgText(String(Math.round(max*f)),{x:l-6,y:py(max*f)+4,class:'axis-label','text-anchor':'end'}));}
  const line=points.map((p,i)=>`${px(i)},${py(p.value)}`).join(' ');
