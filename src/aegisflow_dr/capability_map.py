@@ -4,7 +4,10 @@
 The catalog is a design catalog: every role there is ``planned``. This map states, per role, how much of
 it code in this repository covers, and names that code so a test can confirm it is there: a deterministic
 check, an agent-runtime executor (``aegisflow_dr.agents``) or a sensor-team duty (``aegisflow_dr.sensor_team``).
-Nothing here is an autonomous agent; only A29/A30 ask the local model, and only for advisory text.
+Nothing here is an autonomous agent. A02, A22, A23, A29 and A30 can ask the optional local model, and only for
+advisory text the Judge checks. A23 is ``unavailable`` because the role is the model's suggestion itself: its executor
+(``agents.executors.reasoning:hypothesis_generator``) runs only when the local model answers. A29 is ``disabled`` outside
+the sensor team (read-only policy); in the sensor analysis it asks the model for remediation options.
 """
 from __future__ import annotations
 

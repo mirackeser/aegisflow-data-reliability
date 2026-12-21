@@ -33,6 +33,23 @@ class ReadmeResultsTests(unittest.TestCase):
             with self.subTest(measurement=measurement):
                 self.assertTrue(any(in_order(report, re.findall(r'\d+', result)) for report in reports), result)
 
+    def test_limits_state_what_the_code_does_not_do(self):
+        # Each stated limit is checked against the code that causes it.
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        limits = ' '.join(readme.split('## Limits', 1)[1].split('\n## ', 1)[0].split())
+        local = ROOT / 'apps' / 'local'
+        self.assertIn('the freshness check does not run and is not counted', limits)
+        self.assertNotIn('sa-asof', (local / 'index.html').read_text(encoding='utf-8'))
+        self.assertIn("reason==='no_as_of'", (local / 'sensor.js').read_text(encoding='utf-8'))
+        self.assertIn('with the app or the tab closed nothing is watched', limits)
+        self.assertIn('nothing works in the background while no page is open',
+                      ' '.join((local / 'watch_store.py').read_text(encoding='utf-8').split()))
+        self.assertIn('as Base64 text (an encoding, not encryption)', limits)
+        store = (local / 'reference_store.py').read_text(encoding='utf-8')
+        self.assertIn('references.json', store)
+        self.assertIn('0o600', store)
+        self.assertNotIn('encrypt', store.lower())
+
     def test_an_unmeasured_number_is_caught(self):
         readme = '## Results\n\n| Measurement | Result |\n| --- | --- |\n| A | 987654 found |\n\n## Limits\n'
         self.assertEqual(results_rows(readme), [('A', '987654 found')])

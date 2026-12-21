@@ -1313,3 +1313,22 @@ engine checks.
   sidebar menu with an icon and a translated label per entry, no check-time field in the form, the folded advanced
   section, no skipped-freshness line, the side-by-side model and decision boxes, and the count line for one. Two
   mutations (a radial gradient, the field put back) fail it.
+
+## Increment 104 — review corrections in the documents (2026-12-21)
+
+An outside review of main `bd19faf` (code and CI only, the app was not run) raised points that were checked against the
+code before anything changed.
+
+- **Agent roles.** The review read "A23 unavailable, A29 disabled" as missing code. Both executors exist: A23 runs only
+  when the local model answers (the page says "needs a model"), A29 is off outside the sensor team. The map stays as it
+  is; its module comment said only A29/A30 ask the model and now names all five (A02, A22, A23, A29, A30).
+- **Limits.** The README now states three limits the review found: uploaded files get no freshness check since the
+  check-time field was removed, folder watching works only while the page is open, and saved references are Base64 text
+  with owner-only permissions, not encrypted.
+- **Layers page.** `docs/layers.md` still described increment 15 ("no product UI"). It now describes the current app,
+  checks, agent runtime, evidence, corrections and security, with what is not there.
+- **Not changed.** CUSUM stays out (decided earlier). The check-time field stays removed (decided on 2026-12-20).
+- **Tests.** `tests/test_layers_doc.py` checks that every path the layers page names exists and that its counts and
+  model roles match the code; `tests/test_capability_map.py` checks that the roles whose executors ask the model are
+  the registry's model roles and are named in the comment; `tests/test_readme_results.py` checks each new limit
+  against the code behind it. A changed role list in the comment fails the test.

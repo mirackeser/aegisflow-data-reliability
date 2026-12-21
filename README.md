@@ -89,6 +89,12 @@ Measured numbers only; the details and how to re-run them are in
   in longer files a spike must be larger to count (5.03 instead of 4.5 robust standard deviations at 100,000).
 - **The reference decides the result.** It must come from comparable conditions; a reference with the same fault
   hides it.
+- **Freshness needs a check time.** The analysis form no longer asks for one, so for uploaded files the freshness
+  check does not run and is not counted; the built-in examples still run it.
+- **Folder watching needs the page open.** The browser tab picks up and analyses new files; with the app or the tab
+  closed nothing is watched. It is not a background service.
+- **Stored files are not encrypted.** Saved references are kept in `references.json` as Base64 text (an encoding, not
+  encryption), protected only by owner-only file permissions on this computer.
 - **No root cause, no production use.** Explanations are candidates supported by fixed probes, not proven causes. The
   model's comment is advisory. There is no production connection and no live agent operation.
 

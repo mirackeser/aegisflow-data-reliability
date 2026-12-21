@@ -53,6 +53,20 @@ class CapabilityMapTests(unittest.TestCase):
             self.assertEqual(status[role], ("partial", ["aegisflow_dr.hypotheses:investigate"]), role)
         self.assertEqual(status["A23"], ("unavailable", []))
 
+    def test_the_docstring_names_every_role_that_can_ask_the_model(self):
+        import re
+        from aegisflow_dr.agents.registry import ROLES
+        root = Path(__file__).resolve().parents[1] / "src" / "aegisflow_dr" / "agents" / "executors"
+        asking = set()
+        for path in root.glob("*.py"):
+            source = path.read_text("utf-8")
+            for function in re.findall(r"def (\w+)\(run\):(?:(?!\ndef ).)*?run\.ask\(", source, flags=re.S):
+                asking.update(spec.agent_id for spec in ROLES if spec.executor_ref.split(":")[1] == function)
+        model_kinds = {spec.agent_id for spec in ROLES if spec.kind in ("llm", "hybrid")}
+        self.assertEqual(asking, model_kinds)
+        self.assertEqual(asking, {"A02", "A22", "A23", "A29", "A30"})
+        self.assertIn("A02, A22, A23, A29 and A30 can ask the optional local model", " ".join(cm.__doc__.split()))
+
     def test_names_and_priorities_come_from_the_catalog(self):
         first = self.report["roles"][0]
         self.assertEqual((first["agent_id"], first["name"], first["priority"], first["status"]), ("A01", "Global Supervisor", "P0", "implemented"))
