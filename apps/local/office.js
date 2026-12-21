@@ -53,7 +53,7 @@ let ofRun=null,ofSelected=null,ofBusy=false,ofError='',ofTask='unit',ofTimer=nul
 const OF_K=5.2,OF_C=Math.cos(Math.PI/6)*OF_K,OF_S=Math.sin(Math.PI/6)*OF_K;
 const ofP=(x,y,z=0)=>[(x-y)*OF_C,(x+y)*OF_S-z*OF_K*0.9];
 const ofPts=points=>points.map(([x,y,z])=>ofP(x,y,z).map(v=>v.toFixed(1)).join(',')).join(' ');
-const OF_COLOR={idle:'#5b6b82',working:'#35f0d8',done:'#3ee6a0',waiting:'#8a97ab',failed:'#ff6f7f'};
+const OF_COLOR={idle:'#A7AFB8',working:'#B89B68',done:'#398568',waiting:'#C9CFCB',failed:'#C45D5D'};
 
 function ofBox(x,y,w,d,hgt,top,left,right){
  return [svgEl('polygon',{points:ofPts([[x,y+d,0],[x+w,y+d,0],[x+w,y+d,hgt],[x,y+d,hgt]]),fill:left}),
@@ -70,7 +70,7 @@ function ofDesk(desk,state){
  g.append(svgEl('ellipse',{class:'of-glow',cx:ofP(x,y)[0],cy:ofP(x,y)[1],rx:OF_K*4.2,ry:OF_K*2.2}));
  // the person behind the desk: a body and a head, coloured by state
  const [bx,by]=ofP(x-1.8,y-1.8,4.6);
- g.append(...ofBox(x-3.2,y-3.2,2.8,2.8,1.6,'#3b4b63','#2c3a4f','#26334a'));  // the chair
+ g.append(...ofBox(x-3.2,y-3.2,2.8,2.8,1.6,'#5E6762','#4A524E','#3D4441'));  // the chair
  g.append(svgEl('path',{class:'of-body',d:`M${bx-OF_K*1.7} ${by+OF_K*1.6}Q${bx-OF_K*1.7} ${by-OF_K*1.5} ${bx} ${by-OF_K*1.5}Q${bx+OF_K*1.7} ${by-OF_K*1.5} ${bx+OF_K*1.7} ${by+OF_K*1.6}Z`,fill:OF_COLOR[state]}));
  g.append(svgEl('circle',{class:'of-head',cx:bx,cy:by-OF_K*2.7,r:OF_K*1.25}));
  // the desk with a screen

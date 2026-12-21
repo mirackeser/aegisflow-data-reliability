@@ -177,7 +177,7 @@ function afPanel(run=afRun){
   h('div',{class:'af-stage-agents'},s.agents.map(afChip)));
  const selectedHere=afSelected&&flow.stages.some(s=>s.agents.some(a=>a.id===afSelected));
  return h('section',{class:'panel af-panel '+status,id:'af-panel','aria-labelledby':'af-title','aria-busy':status==='running'?'true':null},
-  h('div',{class:'panel-heading'},h('h2',{id:'af-title'},saIcon('spark'),h('span',{text:t('af.title')})),chip(t('af.status.'+status),status==='done'?'ok':status==='running'?'info':'muted')),
+  h('div',{class:'panel-heading'},h('h2',{id:'af-title'},h('span',{text:t('af.title')})),chip(t('af.status.'+status),status==='done'?'ok':status==='running'?'info':'muted')),
   h('p',{class:'af-lead',role:'status',text:lead}),
   record?h('p',{class:'af-count'},h('strong',{text:t('af.count',{n:N(flow.worked),of:N(flow.total)})}),flow.worked<flow.total?h('span',{text:' '+t('af.count.x')}):null):null,
   visible.length?h('ol',{class:'af-flow'},visible.map(stage)):null,
@@ -188,7 +188,7 @@ function afPanel(run=afRun){
   selectedHere?afDetail(record,afSelected):visible.length?h('p',{class:'hint af-tip',text:t('af.tip')}):null,
   flow.notRun.length?h('details',{class:'af-notrun'},h('summary',{text:t('af.notrun',{n:N(flow.notRun.length)})}),
    h('ul',{},flow.notRun.map(n=>h('li',{},h('strong',{text:afName(n.id)}),h('span',{text:' — '+tt('af.skip.'+n.reason,t('af.skip.other'))}))))):null,
-  run?.runId?h('p',{class:'sa-noprint'},h('a',{href:'/office',class:'route primary af-office',text:t('af.office')})):null,
+  run?.runId?h('p',{class:'sa-noprint'},h('a',{href:'/office',class:'route secondary af-office',text:t('af.office')})):null,
   run?.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(run.runId),class:'text-link',onclick:e=>ccOpenRun(e,run.runId)},t('af.open'))):null);
 }
 // Only the panel is repainted, so focus stays on the agent the person clicked.

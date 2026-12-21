@@ -1287,3 +1287,29 @@ tool.
 - **Tests.** `apps/local/test_provenance.py`: PROV-JSON sections only, every relation joins declared nodes, every prefix
   declared, typed times; reference files, comment and verdict; a view without hashes; the endpoint (200, 404, 403). The
   document was not checked with a PROV library (none is installed).
+
+## Increment 103 — enterprise look and a simpler analysis form (2026-12-20)
+
+The owner found the page cluttered and too close to an "AI dashboard" template, and supplied a design guideline
+(Executive Graphite / Swiss Corporate). This increment applies it to the existing pages without changing what the
+engine checks.
+
+- **Tokens.** One light palette in `:root` of `apps/local/style.css`: off-white background, white surfaces, graphite
+  text, forest green (`#426B5A`) for actions and selection, champagne (`#B89B68`) only for small accents, and the
+  guideline's success, warning and error colours. Radii 6–8 px, one subtle shadow, transitions of about 150 ms.
+- **Removed decoration.** Neon teal and purple, radial and decorative gradients, glows, the blurred header, the grid
+  pattern and the sparkle icon on the model and agent boxes. Badges are small and muted.
+- **Shell.** The menu is a fixed dark sidebar (240 px) with thin line icons (inline SVG: the page's content policy
+  blocks `data:` images and was not loosened); on narrow screens it becomes a top bar.
+- **Analysis form.** The optional "check time" field is gone: the freshness check no longer runs from this form and is
+  not listed as "optional, not done". Saved references and the folder watch fold under "Saved references and folder
+  watch". The examples are plain buttons. The model advice and the person's decision sit side by side.
+- **Wording.** The English count line reads "Differences from the reference: 1 · findings inside the file: 1"; it said
+  "1 differences" before.
+- **Seen on screen.** With the demo files: "2 problems found", tiles 2 · 12 / 13 ("all checks ran") · 400 → 400 · 4 → 4,
+  the same two findings, the model's "Unit change" with the Judge's "Advisory", 36 of 36 agents. History, agent office,
+  quality and the agent run page were opened in the new look. The README screenshot was replaced.
+- **Tests.** `apps/local/test_design.py`: the palette tokens, no old neon colours, glows, gradients or `data:` URIs, a
+  sidebar menu with an icon and a translated label per entry, no check-time field in the form, the folded advanced
+  section, no skipped-freshness line, the side-by-side model and decision boxes, and the count line for one. Two
+  mutations (a radial gradient, the field put back) fail it.

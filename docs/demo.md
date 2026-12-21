@@ -45,8 +45,8 @@ python3 apps/local/workbench.py --state-dir /tmp/aegis-demo --open
 | Süre | Ne yapılır | Ne söylenir |
 | --- | --- | --- |
 | 0:00–0:30 | Analiz sayfası açık. | Sağlam bir dönemin dosyası referanstır; yeni dosya onunla karşılaştırılır. |
-| 0:30–1:00 | `reference.csv` dosyasını **Referans dosyalar (sağlam)** alanına bırak. `sentetik_yeni_dosya.csv` dosyasını **Kontrol edilecek yeni dosya** alanına bırak. Hassasiyet **Normal (önerilen)** kalsın, kontrol zamanı boş kalsın. **Analiz et**'e tıkla. | Dosyanın tamamı incelenir, örnekleme yapılmaz. |
-| 1:00–2:30 | Sonucu ve iki bulguyu göster. | Araç bir neden kanıtlamaz; ölçümle desteklenen açıklamayı gösterir. Yapılmayan kontrolü de saklamaz: kontrol zamanı girilmediği için güncellik "isteğe bağlı, yapılmadı" görünür. |
+| 0:30–1:00 | `reference.csv` dosyasını **Referans dosyalar (sağlam)** alanına bırak. `sentetik_yeni_dosya.csv` dosyasını **Kontrol edilecek yeni dosya** alanına bırak. Hassasiyet **Normal (önerilen)** kalsın. **Analiz et**'e tıkla. | Dosyanın tamamı incelenir, örnekleme yapılmaz. |
+| 1:00–2:30 | Sonucu ve iki bulguyu göster. | Araç bir neden kanıtlamaz; ölçümle desteklenen açıklamayı gösterir. |
 | 2:30–3:15 | **Yapay zekâ yorumu** ve **Ajan iş akışı** kutularını göster. İstersen **Ajan ofisinde izle →** bağlantısına tıkla. | Çekirdek kurallara dayalı kontrollerdir. Model yalnızca öneri verir; Hakem denetler. Model kapalı olsa da bulgular aynıdır. |
 | 3:15–4:00 | **Senin kararın** altında **Gerçek sorun**'u seç, ardından **Kararı kaydet**'e tıkla. | Son karar kişinindir. |
 | 4:00–4:30 | **PDF olarak kaydet**'e tıkla. | Tarayıcının yazdırma penceresi açılır; hedef olarak PDF seçilir. PDF'te kaydedilen karar yazar, karar düğmeleri yoktur. |
@@ -67,12 +67,12 @@ başlatılmıştı).
 - **Öneri:** "Ne yapmalısın: Sensörün birimini ve kalibrasyonunu referans dönemle karşılaştır."
 - **Kutucuklar:**
   - SORUN 2 ("referans farkı ve dosya içi sorun");
-  - REFERANSLA UYAN KONTROL 12 / 13 ("isteğe bağlı güncellik kontrolü yapılmadı");
+  - REFERANSLA UYAN KONTROL 12 / 13 ("tüm kontroller çalıştı");
   - KAYIT 400 → 400;
   - SÜTUN 4 → 4.
-- **Kontroller:** "13 kontrolün hepsi çalıştı." ve "Güncellik kontrolü: isteğe bağlı, yapılmadı (kontrol zamanı
-  girilmedi)." Kontrol zamanı boş bırakıldığı için güncellik kontrolü yapılmaz; bu bir hata sayılmaz. Teknik tabloda
-  GÜNCELLİK hücresi "İsteğe bağlı, yapılmadı" gösterir.
+- **Kontroller:** "Dosyanın tamamı incelendi: 400 kayıt (örnekleme yok)." ve "13 kontrolün hepsi çalıştı." Kontrol
+  zamanı alanı 2026-12-20'de formdan kaldırıldı; geç gelen veri (güncellik) kontrolü bu sayfada yapılmaz ve sonuçta
+  "yapılmadı" diye de listelenmez. Yerleşik örnekler kendi dışa aktarma zamanlarıyla gelir; onlarda bu kontrol çalışır.
 - **Bulgu 1 — Dağılım kayması, `pressure_kpa`:**
   - Ekranda "referansın yaklaşık 10 katı değer gösteriyor" yazar.
   - Ortalama 100,104'ten 999,457'ye çıkar. Dağılım değişimi (PSI) 5,943'tür; sınır 0,25'tir.

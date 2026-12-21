@@ -1099,7 +1099,7 @@ function saStepList(){
 function saHero(){
  return h('section',{class:'sa-hero','aria-labelledby':'sa-hero-title'},
   h('div',{class:'sa-hero-copy'},
-   h('p',{class:'sa-kicker'},saIcon('spark'),h('span',{text:t('sa.hero.kicker')})),
+   h('p',{class:'sa-kicker'},h('span',{text:t('sa.hero.kicker')})),
    h('h2',{id:'sa-hero-title',text:t('sa.hero.title')}),
    h('p',{class:'sa-lede',text:t('sa.hero.x')})),
   saStepList());
@@ -1136,9 +1136,7 @@ function saFilesPanel(){
   h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')}),h('small',{text:t('sa.files.local')})),
   h('div',{class:'sa-zones'},saZone('refs'),h('span',{class:'sa-vs','aria-hidden':'true',text:'vs'}),saZone('file')),
   h('p',{class:'hint sa-file-limits',id:'sa-file-limits',text:saFileLimitsText()}),
-  saLibraryRow(),
   h('div',{class:'sa-run-row'},
-   h('div',{class:'bl-field sa-asof'},h('label',{for:f.asOf.id,text:t('sa.asof.label')}),f.asOf,h('small',{text:t('sa.asof.x')})),
    h('div',{class:'bl-field sa-sens'},h('label',{for:f.sens.id,text:t('sa.sens.label')}),f.sens,h('small',{text:t('sa.sens.x')})),
    h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy||saBatchActive(),'aria-busy':saBusy?'true':null,onclick:saRunAll},
     saBusy?h('span',{class:'sa-spinner','aria-hidden':'true'}):saIcon('play'),
@@ -1199,7 +1197,7 @@ function saVerdict(r){
     saSavedNote(r))),
   h('dl',{class:'sa-tiles'},
    (ft=>saTile(t(ft.label),N(ft.value),ft.tone,t(ft.note.key,Object.fromEntries(Object.entries(ft.note.params).map(([k,v])=>[k,N(v)])))))(saFindingsTile(m)),
-   saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):c.optional?t('sa.tile.checks.optional'):t('sa.tile.checks.all')),
+   saTile(t('sa.tile.checks'),t('sa.tile.checks.v',{ok:N(c.ok),run:N(c.ok+c.changed)}),c.changed?'warn':'ok',c.skipped?t('sa.tile.checks.x',{n:N(c.skipped)}):t('sa.tile.checks.all')),
    saTile(t('sa.tile.records'),`${saRange(vol.baseline_min,vol.baseline_max)} → ${N(m.records)}`,'',t('sa.tile.records.x')),
    saTile(t('sa.tile.columns'),`${N(r.refHeader.length)} → ${N(r.curHeader.length)}`,'',t('sa.tile.columns.x'))),
   saCoverageBox(r),
@@ -1216,7 +1214,7 @@ function saCoverageBox(r){
   h('p',{},saIcon(cov.skipped.length?'skip':'check'),h('span',{text:t(cov.skipped.length?'sa.cov.some':'sa.cov.all',{ran:N(cov.ran),n:N(cov.skipped.length)})})),
   cov.skipped.length?h('ul',{class:'sa-cov-skipped'},cov.skipped.map(n=>h('li',{},
    h('strong',{text:t('bl.check.'+n.check)+(n.column?' · '+snName(n.column):'')}),h('span',{text:' — '+blReason(n)})))):null,
-  cov.optional.length?h('p',{},saIcon('skip'),h('span',{text:t('sa.cov.optional')})):null);
+  null);
 }
 // What the file reader converted, in one sentence per file.
 function saNoteText(n){
@@ -1240,7 +1238,7 @@ function saMatrix(r){
    h('div',{class:'sa-counts'},chip(t('sa.count.ok',{n:N(hm.counts.ok)}),'ok'),chip(t('sa.count.changed',{n:N(hm.counts.changed)}),hm.counts.changed?'warn':'muted'),
     chip(t('sa.count.skipped',{n:N(hm.counts.skipped)}),'muted'))),
   h('p',{class:'hint',text:t('sa.matrix.x')}),
-  h('ul',{class:'sa-file-checks'},file.map(([k,check])=>h('li',{class:'sa-file-check '+hm.file[k].state},
+  h('ul',{class:'sa-file-checks'},file.filter(([k])=>hm.file[k].state!=='optional').map(([k,check])=>h('li',{class:'sa-file-check '+hm.file[k].state},
    h('span',{class:'sa-file-check-name',text:t('sa.matrix.'+k)}),h('span',{class:'sa-cell '+hm.file[k].state},saCellBody(hm.file[k],check))))),
   h('div',{class:'sa-table-wrap',tabindex:'0',role:'region','aria-labelledby':'sa-matrix-title'},
    h('table',{class:'sa-table'},
@@ -1454,7 +1452,7 @@ const SA_JUDGE_TONE={accepted:'ok',advisory:'info',rejected:'bad'};
 function saComments(){
  const c=saAi||{state:'running'},waiting=c.state==='running'||c.state==='busy';
  return h('section',{class:'panel sa-ai '+c.state,id:'sa-ai','aria-labelledby':'sa-ai-title','aria-busy':waiting?'true':null},
-  h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title'},saIcon('spark'),h('span',{text:t('sa.ai.title')})),chip(t('flow.verdict.advisory'),'info')),
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-ai-title'},h('span',{text:t('sa.ai.title')})),chip(t('flow.verdict.advisory'),'info')),
   h('p',{class:'hint',text:t('sa.ai.x')}),
   h('p',{class:'sa-ai-state',role:'status'},waiting?h('span',{class:'sa-spinner','aria-hidden':'true'}):null,
    h('span',{text:t(saCommentKey(c,saResult?.model?.inFile?.length||0),{code:c.code?tt('flow.code.'+c.code,c.code):''})})),
@@ -1471,6 +1469,16 @@ function saSkipped(r){
  if(!r.model.skipped.length)return null;
  return h('section',{class:'panel','aria-labelledby':'sa-skipped-title'},h('div',{class:'panel-heading'},h('h2',{id:'sa-skipped-title',text:t('sa.skipped.title')}),chip(N(r.model.skipped.length),'muted')),
   h('ul',{class:'bl-list'},r.model.skipped.map(n=>h('li',{},blIcon('skipped'),h('div',{},h('strong',{text:t('bl.check.'+n.check)}),n.column?h('code',{text:snName(n.column)}):null,h('p',{class:'hint',text:blReason(n)}))))));
+}
+// Saved references and the folder watch: used now and then, so folded under the files; it opens by itself while a
+// reference is being named or a folder is watched.
+let saAdvOpen=false;
+function saAdvanced(){
+ const lib=saLibraryRow(),watch=saWatchPanel();
+ if(!lib&&!watch)return null;
+ const open=saAdvOpen||saLibNaming||!!saLibMessage||saWatchOpen||!!saWatch?.watching;
+ return h('details',{class:'sa-fold-panel sa-advanced sa-noprint',open:open||null,ontoggle:e=>{saAdvOpen=e.target.open;}},
+  h('summary',{},h('span',{text:t('sa.fold.advanced')})),h('div',{class:'sa-adv-body'},lib,watch));
 }
 // A technical section folded away behind its title; printing opens it.
 function saFold(key,panel){
@@ -1506,18 +1514,16 @@ function renderSensor(){
    saPrintEvent=true;saPrinted=new Date().toISOString();saPrinting=true;render();});
   addEventListener('afterprint',()=>{if(!saPrintEvent)return;saPrintEvent=false;saPrinting=false;render();});
  }
- $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'primary',id:'sa-print',onclick:saPrint},saIcon('print'),h('span',{text:t('sa.print')}))]:[]));
+ $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'secondary',id:'sa-print',onclick:saPrint},saIcon('print'),h('span',{text:t('sa.print')}))]:[]));
  if(!connected){root.replaceChildren(saHero(),saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}
  root.replaceChildren(...[
   saPrintHead(r),
-  saHero(),
   saFilesPanel(),
+  saAdvanced(),
   saBatchPanel(),
-  saWatchPanel(),
   r?saVerdict(r):null,
   r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
-  r?saComments():null,
-  r?saReviewPanel(r):null,
+  r?h('div',{class:'sa-pair'},saComments(),saReviewPanel(r)):null,
   r&&(!r.reopened||afRun)?afPanel():null,
   r&&!saNoCommon(r)?saFold('sa.fold.matrix',saMatrix(r)):null,
   r?saFold('sa.fold.profile',profilePanel(r.profile)):null,
