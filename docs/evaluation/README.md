@@ -92,8 +92,8 @@ The readings use the same aggregates and documented thresholds as the probes. Th
 mapping of documented signatures, not independent diagnosis. v1 keeps its prompts; both recordings were recorded again on 2026-12-22/23 after a deterministic calibration fix.
 
 [What the local model adds](model-contribution.md) runs the v2 corpus twice, with the recorded model answers and with
-the model unreachable: the rule-based claims are the same in all 560 cases, and the model's measurable addition is the
-order of the loop's candidates on 14 stuck-sensor cases.
+the model unreachable: the rule-based claims are the same in all 560 cases, and after the calibration fix the loop settles every
+catalog case alone, so the model adds advice (a remediation draft, a planner note) but no measured information.
 
 ## Measured quality page
 

@@ -261,8 +261,8 @@ page), fixed in status increment 96. Its other points were added to the lists be
 **Model and accuracy** (limits, not fixes; see section 4): the core is rule-based and the local model only advises, with
 the same result when it is off. *Measured 2026-12-13 on the simulated agent corpus
 ([model-contribution.md](model-contribution.md)): the rule-based claims are the same without the model in 560 of 560
-cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; its first suggestion puts the
-right mechanism first in the 14 cases where the loop supported two. Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
+cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; after the calibration fix the loop
+settles all 440 catalog cases alone, so the model's suggestion adds no information there (re-measured 2026-12-23). Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
 measured, the data has no fault labels); chance warnings no longer grow with the file's length
 since the length bound (3 of 40 pure-noise files at 100,000 rows, section 4); some slow
 shifts appear only as changes.
