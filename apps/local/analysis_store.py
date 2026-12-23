@@ -77,9 +77,21 @@ def _summary(value):
         raise InputRejected("The summary columns are malformed")
     out = []
     for column in columns:
-        if type(column) is not dict or set(column) != {"name", "mean", "status"} or column["status"] not in STATUSES:
+        # ``shift`` (the file mean minus the reference mean, in reference standard deviations) and ``change`` (the record
+        # where A20 found the level moving inside the file) are optional: analyses saved before them lack them.
+        if (type(column) is not dict or set(column) - {"shift", "change"} != {"name", "mean", "status"}
+                or column["status"] not in STATUSES):
             raise InputRejected("A summary column is malformed")
-        out.append({"name": _name(column["name"]), "mean": _number(column["mean"]), "status": column["status"]})
+        item = {"name": _name(column["name"]), "mean": _number(column["mean"]), "status": column["status"]}
+        if "shift" in column:
+            item["shift"] = _number(column["shift"])
+            if item["shift"] is not None and abs(item["shift"]) > 1e6:
+                raise InputRejected("A sensor shift is out of range")
+        if "change" in column:
+            if column["change"] is not None and (type(column["change"]) is not int or not 1 <= column["change"] <= 10_000_000):
+                raise InputRejected("A change record is malformed")
+            item["change"] = column["change"]
+        out.append(item)
     summary = {"state": value["state"], "findings": value["findings"], "records": value["records"], "columns": out}
     for key in ("problems", "mismatch"):
         if key in value:

@@ -101,6 +101,18 @@ class AnalysisStoreTests(unittest.TestCase):
         ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]
         self.assertEqual([item["id"] for item in store.overview()["analyses"]], ids[:1:-1])
 
+    def test_a_column_may_carry_its_shift_from_the_reference_and_its_change_point(self):
+        store = AnalysisStore(self.tmp.name)
+        summary = analysis()["summary"]
+        column = {"name": "t", "mean": 1.0, "status": "ok", "shift": -0.4, "change": 120}
+        saved = store.save(analysis(summary={**summary, "columns": [column, {**column, "name": "u", "shift": None, "change": None}]}))
+        self.assertEqual(store.get(saved["id"])["summary"]["columns"],
+                         [column, {**column, "name": "u", "shift": None, "change": None}])
+        for bad in ({**column, "shift": "1"}, {**column, "shift": 2e6}, {**column, "shift": float("inf")}, {**column, "change": 0},
+                    {**column, "change": 1.5}, {**column, "change": True}, {**column, "change": 10_000_001}, {**column, "other": 1}):
+            with self.assertRaises(InputRejected, msg=bad):
+                store.save(analysis(summary={**summary, "columns": [bad]}))
+
     def test_optional_problem_count_and_structure_mismatch(self):
         # Final round: the history tells "only changes to review" and "no column in common" apart. Both keys are optional
         # so analyses saved before them still load and save unchanged.

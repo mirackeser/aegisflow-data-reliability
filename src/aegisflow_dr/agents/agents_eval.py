@@ -17,7 +17,8 @@ produced by replaying that recording (``ReplayModel``), so CI regenerates it exa
 hash is a typed MODEL_UNAVAILABLE with a clear message, never a guess. Latencies in the report are the recorded live
 latencies; the replay clock advances by them so budgets and deadlines behave as they did live.
 
-Two protocols exist (``PROTOCOLS``). The description above is v1 (prompt version 2), committed and never re-scored.
+Two protocols exist (``PROTOCOLS``). The description above is v1 (prompt version 2); its prompts are
+frozen. Both recordings were recorded again on 2026-12-22/23 after a deterministic calibration fix, same prompts.
 v2 runs the same scenarios on fresh groups 160-199 (salt ``aegisflow-agents-eval-v2``) with prompt version 3, where A23
 reads deterministic qualitative readings (``aegisflow_dr.readings``) instead of the catalog list; it has its own
 recording, saved facts and report (docs/superpowers/specs/2026-11-28-a23-readings-design.md). A recording carries its
@@ -65,7 +66,7 @@ class Protocol:
     """One version of this evaluation: its groups, split salt, prompt version and committed files.
 
     A recording, its saved facts and its report carry the version, so each is always replayed and scored under its own
-    protocol. v1 (groups 120-159, prompt version 2) is committed and never re-scored; v2 (groups 160-199, prompt version
+    protocol. v1 (groups 120-159, prompt version 2) keeps its frozen prompts; v2 (groups 160-199, prompt version
     3, A23 with qualitative readings; docs/superpowers/specs/2026-11-28-a23-readings-design.md) is a fresh corpus.
     """
     version: str

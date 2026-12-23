@@ -62,6 +62,9 @@ function afClaim(claim,mechanisms={}){
    return issues?{key:'af.c.a15.issues',params:{gaps:p.gaps||0,dup:p.duplicates||0,back:p.out_of_order||0}}:{key:'af.c.a15.ok',params:{}};}
   case 'a20.summary':return p.shifted?{key:'af.c.a20.shift',params:{n:p.shifted,of:p.measured}}:{key:'af.c.a20.none',params:{of:p.measured}};
   case 'a20.psi':return p.shifted?{key:'af.c.a20.column',params:{column:p.column}}:null;
+  case 'a20.segments':return null;
+  case 'a20.change_point':return {key:'af.c.a20.cp',params:{column:p.column,record:p.record,shape:p.shape==='step'?'step':'gradual',shift:p.mean_shift_sd}};
+  case 'a20.drift':return {key:'af.c.a20.drift',params:{column:p.column,total:p.total_sd}};
   case 'a22.retrieved':return {key:p.citations?'af.c.a22.found':'af.c.a22.none',params:{n:p.citations}};
   case 'a23.suggested':return {key:'af.c.a23.suggested',params:{mechs:list(p.mechanisms)}};
   case 'a23.compared':return list(p.model_only).length?{key:list(p.agreed).length?'af.c.a23.mixed':'af.c.a23.only',params:{agreed:list(p.agreed),only:list(p.model_only)}}
@@ -94,9 +97,11 @@ function afClaim(claim,mechanisms={}){
   case 'a18.time_keys':return {key:p.shared_timestamps||p.incomplete_records?'af.c.a18.issues':'af.c.a18.ok',params:{n:p.timestamps,dup:p.shared_timestamps,gaps:p.incomplete_records}};
   case 'a19.completeness':return p.missing||p.surplus?{key:'af.c.a19.gap',params:{n:p.present,of:p.expected,missing:p.missing,surplus:p.surplus}}:{key:'af.c.a19.ok',params:{n:p.present}};
   case 'a21.cross_sensor':return p.related?{key:p.broken?'af.c.a21.broken':'af.c.a21.ok',params:{n:p.related,broken:p.broken}}:{key:'af.c.a21.none',params:{of:p.sensors}};
+  case 'a21.lag':return {key:'af.c.a21.lag',params:{a:p.a,b:p.b,lag:p.current_lag,ref:p.reference_lag}};
   case 'a21.pair':return p.broken?{key:'af.c.a21.pair',params:{a:p.a,b:p.b,before:p.reference_r,after:p.current_r}}:null;
   case 'a30.sensor_summary':return p.corrections?{key:'af.c.a30.some',params:{n:p.corrections}}:{key:'af.c.a30.none',params:{}};
-  case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract'),params:{column:p.column,value:p.value}};
+  case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract')+(p.from_record>1?'_from':''),params:{column:p.column,value:p.value,from:p.from_record}};
+  case 'a30.manual':return {key:'af.c.a30.manual',params:{column:p.column,mech:p.mechanism,reason:p.reason}};
   case 'a31.sandbox':return list(p.still_flagged).length?{key:'af.c.a31.partial',params:{columns:list(p.still_flagged)}}:{key:'af.c.a31.cleared',params:{columns:list(p.cleared)}};
   case 'a32.regression':return {key:p.passed?'af.c.a32.ok':'af.c.a32.new',params:{n:p.new_findings,rows:p.backfill_records}};
   case 'a03.reason':case 'a04.wave':case 'a35.agent':return null;
@@ -128,6 +133,8 @@ function afParams(params){
  if(params.agents)out.agents=join(params.agents.map(afName));
  for(const k of ['mechs','agreed','only'])if(params[k])out[k]=join(params[k].map(m=>tt('hy.mech.'+m,m)));
  if(params.mech)out.mech=tt('hy.mech.'+params.mech,params.mech);
+ if(params.shape)out.shape=t('sa.cp.shape.'+params.shape);
+ if(params.reason)out.reason=tt('af.r.'+params.reason,params.reason);
  if(params.probe)out.probe=tt('hy.probe.'+params.probe,params.probe);
  if(params.check)out.check=tt('pf.check.'+params.check,tt('bl.check.'+params.check,params.check));
  for(const k of ['lag','sla'])if(params[k]!==undefined)out[k]=blDur(params[k]);

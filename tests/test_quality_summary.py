@@ -111,9 +111,9 @@ class RealDataTests(unittest.TestCase):
         self.assertEqual((card["available"], card["report"], card["sensitivity"]),
                          (True, "docs/evaluation/real-data-uci-air-quality.md", "normal"))
         self.assertEqual((card["found"]["numerator"], card["found"]["denominator"]), (106, 120))
-        self.assertEqual((card["found_problems"]["numerator"], card["found_problems"]["denominator"]), (93, 120))
+        self.assertEqual((card["found_problems"]["numerator"], card["found_problems"]["denominator"]), (100, 120))
         self.assertEqual(card["clean_pairs"], q.rate(0, 26))
-        self.assertEqual(card["unmodified"], {"problems": 3, "problems_max": 15, "changes": 10, "changes_max": 23})
+        self.assertEqual(card["unmodified"], {"problems": 5, "problems_max": 15, "changes": 9, "changes_max": 22})
         self.assertIsNone(card["precision"])
 
     def test_the_normal_column_is_read_not_the_others(self):

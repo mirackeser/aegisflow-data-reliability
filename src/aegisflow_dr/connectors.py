@@ -8,6 +8,7 @@ same deterministic inspection as an upload; nothing is written back to the sourc
 """
 from __future__ import annotations
 
+from contextlib import closing
 import csv
 import io
 from pathlib import Path
@@ -32,10 +33,14 @@ def _authorizer(action: int, *_arguments) -> int:
 
 def _open(path: Path) -> sqlite3.Connection:
     connection = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True, timeout=1)
-    connection.execute("PRAGMA query_only=ON")
-    connection.set_authorizer(_authorizer)
-    deadline = time.monotonic() + QUERY_SECONDS
-    connection.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, PROGRESS_STEPS)
+    try:
+        connection.execute("PRAGMA query_only=ON")
+        connection.set_authorizer(_authorizer)
+        deadline = time.monotonic() + QUERY_SECONDS
+        connection.set_progress_handler(lambda: 1 if time.monotonic() > deadline else 0, PROGRESS_STEPS)
+    except BaseException:
+        connection.close()
+        raise
     return connection
 
 
@@ -81,7 +86,7 @@ class SourceCatalog:
         if path.stat().st_size > MAX_SQLITE_BYTES:
             raise InputRejected("The database file is larger than the 200 MB limit")
         try:
-            with _open(path) as connection:
+            with closing(_open(path)) as connection:
                 names = self._table_names(connection)
                 described = []
                 for table in names:
@@ -110,7 +115,7 @@ class SourceCatalog:
         if path.stat().st_size > MAX_SQLITE_BYTES:
             raise InputRejected("The database file is larger than the 200 MB limit")
         try:
-            with _open(path) as connection:
+            with closing(_open(path)) as connection:
                 if type(table) is not str or table not in self._table_names(connection):
                     raise InputRejected("Unknown table")
                 cursor = connection.execute(f"SELECT * FROM {_quote(table)} LIMIT ?", (MAX_ROWS + 1,))

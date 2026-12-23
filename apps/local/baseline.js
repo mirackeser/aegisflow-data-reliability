@@ -281,7 +281,7 @@ function hyName(hp){return t('hy.mech.'+hp.mechanism)+(hp.column?' · '+hp.colum
 function hyProbeName(p){return t('hy.probe.'+p.probe)+(p.column?' · '+p.column:'');}
 function hyCheck(o){return o.source==='baseline'?t('bl.check.'+o.check):t('hy.check.'+o.check);}
 function hyValues(measured){
- const keys=Object.keys(measured||{});
+ const keys=Object.keys(measured||{}).filter(k=>!(k==='split_at'&&measured[k]===null));
  if(!keys.length)return t('hy.m.none');
  return keys.map(k=>`${tt('hy.m.'+k,k)} ${measured[k]===null?t('hy.m.undefined'):blNum(measured[k])}`).join(', ');
 }

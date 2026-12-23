@@ -628,3 +628,61 @@ console.log('sensor analysis core verified.');
  assert.ok(src.includes("(c.uncompared?' '+t('sv.sum.uncompared',{n:N(c.uncompared)})+'.':'')"));
  console.log('uncompared file in the batch and watch lists verified.');
 }
+{// Change point and drift evidence (A20, aegisflow_dr.segments): only strong evidence is shown, as text beside the checks.
+ const S=require('./sensor.js'),assert=require('assert');
+ const {t,tt}=require('./strings.js');
+ Object.assign(global,{t,tt,locale:()=>'en-GB',N:n=>Number(n).toLocaleString('en-GB'),when:iso=>iso});global.language='en';
+ const side=(mean,a,b)=>({mean,sd:1,median:mean,records:[a,b],count:b-a+1});
+ const change=(evidence,shape='step')=>({record:169,timestamp:'2026-01-01T02:48:00',before:side(20,1,168),after:side(22.5,169,336),
+  mean_shift:2.5,mean_shift_sd:2.5,median_shift:2.5,sd_ratio:1,statistic:150,reference_ceiling:10,shape,evidence});
+ const r={segments:{columns:[
+  {column:'temp_c',values:336,order:'timestamps',seasonal_period:null,change:change('strong'),drift:{slope_per_record:0.01,total:3,total_sd:3,reference_ceiling_sd:0.4,evidence:'step'}},
+  {column:'flow',values:336,order:'records',seasonal_period:null,change:change('within_reference','gradual'),drift:{slope_per_record:0.01,total:2,total_sd:2.2,reference_ceiling_sd:0.4,evidence:'strong'}},
+  {column:'quiet',values:336,order:'records',seasonal_period:null,change:change('insufficient'),drift:{slope_per_record:0,total:0,total_sd:0.1,reference_ceiling_sd:0.4,evidence:'insufficient'}}]}};
+ assert.equal(S.saStrongChange(r,'temp_c').record,169);
+ assert.equal(S.saStrongChange(r,'flow'),null);
+ assert.equal(S.saSegmentOf(r,'missing'),null);
+ assert.deepEqual(S.saSegmentLines(r,'temp_c'),['The level changes at record 169 (2026-01-01T02:48:00): a step, +2.5 reference standard deviations.']);
+ assert.deepEqual(S.saSegmentLines(r,'flow'),['Slow drift across the file: +2.2 reference standard deviations from start to end.']);
+ assert.deepEqual(S.saSegmentLines(r,'quiet'),[]);
+ assert.deepEqual(S.saSegmentLines({segments:null},'temp_c'),[]);  // an older server without the endpoint
+ console.log('change point and drift evidence lines verified.');
+}
+
+// Strong change point evidence on a sensor without a card changes the next step; with a card it does not.
+{
+ const S2=require('./sensor.js');
+ const seg={segments:{columns:[{column:'temp_c',change:{evidence:'strong'},drift:{evidence:'insufficient'}},
+  {column:'flow_lpm',change:{evidence:'within_reference'},drift:{evidence:'insufficient'}}]}};
+ const empty={findings:[],inFile:[],state:'consistent'};
+ assert.deepEqual(S2.saSegmentOnlyColumns(seg,empty),['temp_c']);
+ assert.equal(S2.saNextAction(empty,['temp_c']),'sa.do.segments');
+ assert.equal(S2.saNextAction(empty,[]),'sa.do.clean');
+ assert.deepEqual(S2.saSegmentOnlyColumns(seg,{findings:[{observation:{column:'temp_c'}}],inFile:[]}),[]);
+ console.log('change point next step verified');
+}
+
+// The proposed correction panel reads A30's proposals, A31's trial, A32's check and A30's items for a person.
+{
+ const S3=require('./sensor.js');
+ const record={approvals:[{items:[{agent:'A29',text_key:'a29.option',params:{}},{agent:'A30',text_key:'a30.correction',params:{column:'t',operation:'subtract',value:3,from_record:201}}]}],
+  agents:[{agent_id:'A31',result:{claims:[{text_key:'a31.sandbox',params:{cleared:['t'],still_flagged:[]}}]}},
+   {agent_id:'A32',result:{claims:[{text_key:'a32.regression',params:{passed:true,new_findings:0}}]}},
+   {agent_id:'A30',result:{claims:[{text_key:'a30.manual',params:{column:'p',mechanism:'calibration_offset',reason:'gradual_change'}}]}}]};
+ const got=S3.saFixItems(record,{'1':{decision:'approved'}});
+ assert.deepEqual(got.items.map(i=>[i.index,i.decision]),[[1,'approved']]);
+ assert.deepEqual(got.trial.cleared,['t']);assert.equal(got.regression.passed,true);
+ assert.deepEqual(got.manual.map(m=>m.reason),['gradual_change']);
+ assert.deepEqual(S3.saFixItems(null),{items:[],manual:[],trial:null,regression:null});
+ assert.equal(S3.saFixItems(record).items[0].decision,null);
+ console.log('proposed correction panel verified');
+}
+
+// Timing shifts between sensors come from A21's a21.lag claims.
+{
+ const S4=require('./sensor.js');
+ const rec={agents:[{agent_id:'A21',result:{claims:[{text_key:'a21.cross_sensor',params:{}},{text_key:'a21.lag',params:{a:'x',b:'y',current_lag:5,reference_lag:0}}]}}]};
+ assert.deepEqual(S4.saLagItems(rec).map(p=>p.current_lag),[5]);
+ assert.deepEqual(S4.saLagItems(null),[]);
+ console.log('timing shift items verified');
+}

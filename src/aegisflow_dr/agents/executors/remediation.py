@@ -69,14 +69,19 @@ def _sensor_corrections(run):
     if investigation is None or run.ctx.baseline is None:
         raise NeedsEvidence("NO_INVESTIGATION")
     triage(run.ctx)
-    found = _sensor_check(run, sensor_team.corrections, investigation, run.ctx.baseline, run.ctx.memo["aggregates"][1])
+    segments_ref, described = run.prior_evidence("A20", "segments")
+    found = _sensor_check(run, sensor_team.corrections, investigation, run.ctx.baseline, run.ctx.memo["aggregates"][1],
+                          described)
     ref = run.put("sensor_corrections", found)
     run.claim("a30.sensor_summary", {"corrections": len(found["corrections"]), "manual": len(found["manual"]),
                                      "manual_mechanisms": [m["mechanism"] for m in found["manual"]][:MAX_LIST],
-                                     "executed": False}, ref, investigation_ref)
+                                     "manual_reasons": [m["reason"] for m in found["manual"]][:MAX_LIST],
+                                     "executed": False}, ref, investigation_ref, *([segments_ref] if segments_ref else []))
+    for item in [m for m in found["manual"] if m["column"]][:MAX_LIST]:
+        run.claim("a30.manual", {"column": item["column"], "mechanism": item["mechanism"], "reason": item["reason"]}, ref)
     for item in found["corrections"][:MAX_LIST]:
         params = {"column": item["column"], "mechanism": item["mechanism"], "operation": item["operation"],
-                  "value": item["value"], "executed": False}
+                  "value": item["value"], "from_record": item["from_record"], "executed": False}
         run.claim("a30.correction", params, ref)
         run.propose("a30.correction", params)
 
@@ -110,10 +115,10 @@ def sandbox_validation(run):
             raise NeedsEvidence("NO_PROPOSAL")
         trial = _sensor_check(run, sensor_team.sandbox, run.ctx.baseline, run.ctx.payload, found["corrections"],
                               as_of=run.ctx.as_of)
-        trial_ref = run.put("sandbox_trial", {**trial, "applied_to": "in_memory_copy", "original_changed": False})
+        trial_ref = run.put("sandbox_trial", {**trial, "applied_to": "in_memory_copy"})
         run.claim("a31.sandbox", {"corrections": trial["corrections"], "cleared": bounded(trial["cleared"]),
                                   "still_flagged": bounded(trial["still_flagged"]), "findings_before": len(trial["before"]),
-                                  "findings_after": len(trial["after"]), "original_changed": False}, trial_ref, ref)
+                                  "findings_after": len(trial["after"]), "original_changed": trial["original_changed"]}, trial_ref, ref)
         return
     if run.prior("A30") is None:
         raise NeedsEvidence("NO_PROPOSAL")

@@ -145,3 +145,14 @@ console.log('role view verified.');
   console.log('candidate explanations bound to their comparison verified.');
  })().catch(error=>{console.error(error);process.exitCode=1;});
 }
+// A spread probe without a clear split shows no split value; with one it shows the record number.
+{
+ const vm=require('node:vm'),fs=require('node:fs');
+ const context=vm.createContext({btoa,Uint8Array,String,Number,Date,Math,Promise,console,Intl});
+ vm.runInContext(fs.readFileSync(__dirname+'/baseline.js','utf8'),context);
+ vm.runInContext("var t=k=>k,tt=(k,f)=>k,blNum=v=>String(v);",context);
+ assert.equal(context.hyValues({sd_ratio:1.8,mean_shift_sd:1.5,split_at:null}),'hy.m.sd_ratio 1.8, hy.m.mean_shift_sd 1.5');
+ assert.equal(context.hyValues({sd_ratio:0.97,mean_shift_sd:3,split_at:169}),'hy.m.sd_ratio 0.97, hy.m.mean_shift_sd 3, hy.m.split_at 169');
+ assert.equal(context.hyValues({sd_ratio:null}),'hy.m.sd_ratio hy.m.undefined');
+ console.log('spread probe values verified.');
+}

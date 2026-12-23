@@ -4,6 +4,7 @@ from dataclasses import replace
 import json
 from pathlib import Path
 import sqlite3
+from contextlib import closing
 import sys
 import tempfile
 import unittest
@@ -89,12 +90,12 @@ class UsageTests(unittest.TestCase):
         for statement in ('UPDATE metadata SET version=2', 'DELETE FROM metadata'):
             other = self.root / ('case-' + str(len(statement)) + '.db')
             initialize_usage(other)
-            with sqlite3.connect(other) as connection: connection.execute(statement)
+            with closing(sqlite3.connect(other)) as connection, connection: connection.execute(statement)
             with self.assertRaisesRegex(AdvisoryError, 'Unsupported usage ledger'): UsageLedger(other)
 
     def test_malformed_stored_policy_fails_closed(self):
         for value in (b'not-json', b'[]', b'{"unknown": 1}', b'{"max_tokens": false}'):
-            with sqlite3.connect(self.path) as connection: connection.execute('UPDATE metadata SET policy=?', (value,))
+            with closing(sqlite3.connect(self.path)) as connection, connection: connection.execute('UPDATE metadata SET policy=?', (value,))
             with self.assertRaises(AdvisoryError): UsageLedger(self.path)
 
     def test_system_clock_default_is_available(self):

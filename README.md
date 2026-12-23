@@ -20,6 +20,13 @@ Notice faulty sensor data before it reaches a report or a decision:
 4. Save the result in a local history and as a PDF report, and export a saved analysis as a W3C PROV-JSON document
    (the files used with their SHA-256, the software, the result and the person's verdict).
 
+5. Find a level that moves inside the file (a change point, step or gradual) and two related sensors that fall out of
+   step (one sensor's clock or sampling shifted), which the fixed checks cannot see.
+6. Propose a correction only for a strong, verified step; after a person approves it, make a corrected copy with a
+   report (values changed, mean and standard deviation before and after, the original's SHA-256 unchanged). The
+   uploaded file is never changed.
+7. Follow each sensor across saved analyses and show a slow drift across files that no single file shows.
+
 A sensor card per column (plain name, unit, physical lower and upper limit, and for the time column the expected
 sampling interval) adds checks of its own: readings outside the limits, or a file sampled at another interval than the
 card says, count as problems.
@@ -54,7 +61,9 @@ for f in apps/local/test_*.cjs; do node "$f"; done
 
 A five-minute demo with synthetic files, the clicks and the result seen on screen, with and without the local model:
 [docs/demo.md](docs/demo.md) (in Turkish). The page also has five one-click synthetic examples (unit error, calibration
-offset, missing values, missing rows, healthy file) in [`apps/local/examples/`](apps/local/examples/).
+offset, missing values, missing rows, healthy file) in [`apps/local/examples/`](apps/local/examples/). The full presentation walk-through, with the
+corrected copy, the clock shift and the slow drift across weekly files, is [docs/final/DEMO_GUIDE.md](docs/final/DEMO_GUIDE.md)
+(in Turkish); its files are in [`docs/demo/`](docs/demo/).
 
 The menu has four pages: **Analysis**, **History** (every analysis saved on this computer), **Agent office** (the 36
 agent roles on the last analysis) and **Quality** (measured results). The local workbench is described in
@@ -68,8 +77,8 @@ Measured numbers only; the details and how to re-run them are in
 | Measurement | Result |
 | --- | --- |
 | 30 generated healthy file pairs, normal sensitivity | 0 / 30 with any finding |
-| 120 faults planted into real data (UCI Air Quality, 6 kinds × 20), normal | 106 found; 93 of them under "Problems" |
-| 26 unmodified real two-week pairs, normal | none clean; per pair a median of 3 problems and 10 changes to review |
+| 120 faults planted into real data (UCI Air Quality, 6 kinds × 20), normal | 106 found; 100 of them under "Problems" |
+| 26 unmodified real two-week pairs, normal | none clean; per pair a median of 5 problems and 9 changes to review |
 | The same 120 faults, one per-column rule for all methods | range 10, three sigma 29, AegisFlow "Problems" 90 |
 | 40 pure-noise files of 100,000 rows, normal | 3 / 40 with a chance warning (22 / 40 with a fixed threshold) |
 
@@ -81,8 +90,11 @@ Measured numbers only; the details and how to re-run them are in
 - **Precision on real data is unknown.** Real data has no fault labels, so detection was measured only on planted
   faults, and the share of warnings that are real faults cannot be computed.
 - **One real dataset.** One device, one city, one year.
-- **Small and slow shifts may appear only as "changes to review".** 9 of the 13 calibration offsets found on real
-  data are there, and a slow +3 °C drift over 1,000 rows gave only a change.
+- **Small and slow shifts may appear only as "changes to review".** 2 of the 13 calibration offsets found on real
+  data are there (9 before the 2026-12-22 spread-probe change), and a slow +3 °C drift over 1,000 rows gave only a
+  change.
+- **Offsets cost warnings on healthy data.** Since the spread probe measures each side of a clear change point, more
+  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117. Whether they are real is unknown.
 - **Long healthy files: the threshold grows with the length.** With a fixed spike threshold, 22 of 40 pure-noise files
   of 100,000 rows had a chance spike. The threshold now never falls below a Bonferroni bound for the number of values
   tested (5 % per column and check); the same files give 3 of 40. Files below about 7,400 values are judged as before;

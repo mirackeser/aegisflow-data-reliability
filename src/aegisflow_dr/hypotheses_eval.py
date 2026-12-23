@@ -297,14 +297,17 @@ def render_markdown(report):
             "3 of the %d probes, and during development a fixed probe order with statuses settled once at the end gave the "
             "same truth and wrong-support results, only with more probes. The \"replanning disabled\" mutant is exposed "
             "only because it also removes status updates." % hypotheses.MAX_PROBES_DEFAULT,
-            "- `stuck_sensor` co-supports `calibration_offset` on `temp_c` in some development and validation cases, which "
-            "lowers its *truth only supported* rate: the stuck run moves the mean by at least half a baseline sd while the "
-            "spread ratio stays inside the offset band of `spread_ratio`.",
-            "- Read the *other supported hypotheses* column with the probe rules: a stuck run moves the mean while the "
-            "standard deviation can stay inside the `calibration_offset` band of `spread_ratio`, so both can be supported "
-            "together; a sign flip keeps the spread and moves the mean by many baseline sd, which is what `spread_ratio` "
-            "reads as a calibration offset; a larger seasonal amplitude raises the spread without moving the mean, which "
-            "is what it reads as a noise increase. These are limits of the fixed probes, not tuned away.",
+            "- `spread_ratio` measures the spread within segments when the change-point estimate finds one clear split "
+            "(changed on 2026-12-22, see below). With that, `stuck_sensor` no longer co-supports `calibration_offset` and "
+            "the larger seasonal amplitude no longer reads as a noise increase: the split separates the stuck or wider "
+            "part, so the within-segment spread is not inside the offset or noise band.",
+            "- Read the *other supported hypotheses* column with the probe rules: a sign flip keeps the spread and moves "
+            "the mean by many baseline sd, which is what `spread_ratio` reads as a calibration offset. These are limits of "
+            "the fixed probes, not tuned away.",
+            "- The 2026-12-22 change came from a real-data result, not from these splits: an offset over half of a real "
+            "file widened the whole-file spread, so larger offsets were less often classified (docs/evaluation/"
+            "fault-size-curve.md). No threshold changed; only what `spread_ratio` measures. The held-out split had been "
+            "scored before, so its new numbers are not an independent test of this change.",
             "- One case per group, groups generated independently; scenarios of the same group share one baseline, so rates "
             "across scenarios are not independent of each other.",
             "- Thresholds are not changed after the held-out split is scored; anything held-out reveals is reported as a "

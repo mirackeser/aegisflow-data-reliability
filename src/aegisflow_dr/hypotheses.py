@@ -20,6 +20,7 @@ from referencing import Registry
 from referencing.exceptions import NoSuchResource
 
 from .baseline import MIN_DELTAS, compare
+from .changepoint import change_point
 from .pipeline import InputRejected
 from .profiling import _runs, kind_of, parse_timestamp, profile_csv, read_table
 
@@ -218,11 +219,36 @@ def _spread_ratio_rules(m):
     return {"calibration_offset": calibration, "noise_increase": noise}
 
 
+def _split_spread(values, reference_mean):
+    """Spread and mean of the new values once a clear single change point splits them, else None.
+
+    An offset that starts inside the file widens the spread of the whole file (by about sqrt(1 + d**2 / 4) for an
+    offset of d sd over half the records), so the whole-file ratio would read it as more noise. When the existing
+    change-point estimate (``changepoint.change_point``, its own ``clear`` threshold) finds one clear split, the spread
+    is the pooled within-segment standard deviation and the mean is that of the segment farther from the reference.
+    """
+    found = change_point(values)
+    if not found or not found["clear"]:
+        return None
+    k = found["index"]
+    parts = (values[:k], values[k:])
+    pooled = math.sqrt(sum(len(part) * pstdev(part) ** 2 for part in parts) / len(values))
+    means = [fmean(part) for part in parts]
+    return pooled, max(means, key=lambda m: abs(m - reference_mean)), k
+
+
 def _spread_ratio(current, column):
     entry, (_, cur_mean, cur_sd) = _base_entry(current, column), _current_stats(current, column)
     sd = entry and entry["sd"]
+    split_at = None  # record number (1-based) where the second segment starts
+    if entry is not None and cur_mean is not None:
+        numbers = current.numbers(column)
+        split = _split_spread([v for _, v in numbers], entry["mean"])
+        if split is not None:
+            cur_sd, cur_mean, k = split
+            split_at = numbers[k][0] + 1
     shift = None if cur_mean is None or entry is None else _ratio(cur_mean - entry["mean"], sd)
-    measured = {"sd_ratio": _ratio(cur_sd, sd), "mean_shift_sd": shift}
+    measured = {"sd_ratio": _ratio(cur_sd, sd), "mean_shift_sd": shift, "split_at": split_at}
     return _rounded(measured), _spread_ratio_rules(measured)
 
 

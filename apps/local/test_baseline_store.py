@@ -154,6 +154,24 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.store.remove("a"), {"removed": "a"})
         self.assertEqual(bs.BaselineStore(self.dir).overview()["baselines"], [])
 
+    def test_segments_need_the_baselines_own_reference_files(self):
+        from aegisflow_dr import segments as sg
+        references, current, as_of, _ = he.scenario(0, "calibration_offset")
+        self.store.save("plant", references)
+        result = self.store.segments("plant", current, list(references))
+        self.assertEqual(set(result), {"name", "segments"})
+        self.assertEqual(result["segments"], sg.describe(self.store.get("plant"), current, list(references)))
+        self.assertEqual(result["segments"]["references"], len(references))
+        with self.assertRaises(InputRejected):
+            self.store.segments("plant", current, [current])  # not the files the baseline was built from
+        with self.assertRaises(InputRejected):
+            self.store.segments("plant", current, list(references)[:-1] if len(references) > 1 else [])
+        for bad in ((5, list(references)), (current, "x"), (current, [5])):
+            with self.assertRaises(InputRejected):
+                self.store.segments("plant", *bad)
+        with self.assertRaises(KeyError):
+            self.store.segments("zzz", current, list(references))
+
     def test_investigate_mirrors_compare(self):
         references, current, as_of, _ = he.scenario(0, "partial_load")
         self.store.save("plant", references)

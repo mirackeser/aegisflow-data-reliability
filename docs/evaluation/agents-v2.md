@@ -37,7 +37,7 @@ Written in `aegisflow_dr/agents/agents_eval.py` (`EXPECTED_SELECTED`) from the b
 
 ## Model and recording
 
-Model `qwen3:4b` through Ollama on 127.0.0.1 (temperature 0, seed 7, thinking off, output constrained to each role's JSON Schema), prompt version 3, recorded on 2026-11-28: 1600 model calls over 560 live runs. The report replays the recording by the SHA-256 of each exact request; a request that was not recorded is MODEL_UNAVAILABLE, never a guess. Latencies are the live ones from the recording; the replay clock advances by them, so budgets and deadlines see the live timing.
+Model `qwen3:4b` through Ollama on 127.0.0.1 (temperature 0, seed 7, thinking off, output constrained to each role's JSON Schema), prompt version 3, recorded on 2026-12-23: 1600 model calls over 560 live runs. The report replays the recording by the SHA-256 of each exact request; a request that was not recorded is MODEL_UNAVAILABLE, never a guess. Latencies are the live ones from the recording; the replay clock advances by them, so budgets and deadlines see the live timing.
 
 Definitions. *Exact set*: the selected specialists (A07-A22) equal the expected set. *Precision* and *recall* pool every specialist decision of the split. *Schema-valid JSON*: calls whose reply parsed and validated, over calls that returned a reply (TIMEOUT and MODEL_UNAVAILABLE are counted separately). *Judge kept as advisory*: the role's model-based claims the Judge labelled advisory, over those it labelled advisory or rejected (model output is never accepted as a finding). *A23 top-1*: the first mechanism A23 lists is the injected one; *A23 any*: the injected mechanism is among its at most three; both over every case of a modelled scenario (no suggestion counts as no agreement); *mechanisms listed* tallies how many mechanisms each completed A23 suggestion named (a longer list makes *any* easier); *catalog-order echo*: among non-empty suggestions, the list equals the first catalog mechanisms that explain any of the case's observations, in catalog order (the model repeating the prompt's order rather than discriminating; this column and the repeated-mechanism count were added after a development and validation report had been rendered, and before held-out was scored). *Loop sole-supported*: the deterministic loop (`hypotheses.investigate`, as run by A24) supports exactly the injected mechanism and no other (mechanism level, columns ignored). For `clean` and the unmodelled scenarios, *misattributed* means a catalog mechanism other than `genuine_change` was suggested (A23) or supported (loop). Rates are `count/total = percent [95% Wilson interval]`; `n/a` means nothing to measure or the metric does not apply.
 
@@ -95,10 +95,10 @@ Judge on specialist (A07-A22) claims: accepted 3406/3406 = 100.0% [99.9–100.0]
 
 | Agent | Calls | Schema-valid JSON | TIMEOUT | MODEL_UNAVAILABLE | Judge kept as advisory | Rejected by reason | Latency p50 | Latency p95 |
 |---|---|---|---|---|---|---|---|---|
-| A02 | 338 | 338/338 = 100.0% [98.9–100.0] | 0 | 0 | 338/338 = 100.0% [98.9–100.0] | none | 1139 ms | 2507 ms |
+| A02 | 338 | 338/338 = 100.0% [98.9–100.0] | 0 | 0 | 338/338 = 100.0% [98.9–100.0] | none | 1505 ms | 3277 ms |
 | A22 | 0 | n/a | 0 | 0 | n/a | none | n/a | n/a |
-| A23 | 338 | 338/338 = 100.0% [98.9–100.0] | 0 | 0 | 624/676 = 92.3% [90.0–94.1] | mechanism_does_not_explain: 52 | 797 ms | 1943 ms |
-| A29 | 364 | 364/364 = 100.0% [99.0–100.0] | 0 | 0 | 364/364 = 100.0% [99.0–100.0] | none | 4702 ms | 5225 ms |
+| A23 | 338 | 338/338 = 100.0% [98.9–100.0] | 0 | 0 | 624/676 = 92.3% [90.0–94.1] | mechanism_does_not_explain: 52 | 874 ms | 2151 ms |
+| A29 | 364 | 364/364 = 100.0% [99.0–100.0] | 0 | 0 | 364/364 = 100.0% [99.0–100.0] | none | 5103 ms | 9848 ms |
 | A30 | 0 | n/a | 0 | 0 | n/a | none | n/a | n/a |
 
 A23 suggestions kept as advisory by the Judge: 312/338 = 92.3% [89.0–94.7]; rejected by reason: mechanism_does_not_explain: 26. Non-empty A23 suggestions that name one mechanism more than once: 0/338 = 0.0% [0.0–1.1].
@@ -110,7 +110,7 @@ A23 suggestions kept as advisory by the Judge: 312/338 = 92.3% [89.0–94.7]; re
 | unit_change | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
 | calibration_offset | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
 | noise_increase | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
-| stuck_sensor | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 16/26 = 61.5% [42.5–77.6] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
+| stuck_sensor | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
 | sampling_config_change | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
 | partial_load | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
 | duplicate_delivery | 26/26 | 26/26 = 100.0% [87.1–100.0] | 3: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
@@ -120,11 +120,11 @@ A23 suggestions kept as advisory by the Judge: 312/338 = 92.3% [89.0–94.7]; re
 | intermittent_loss | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | 26/26 = 100.0% [87.1–100.0] | n/a | n/a |
 | clean | 0/26 | 0/26 = 0.0% [0.0–12.9] | none | n/a | n/a | n/a | n/a | n/a | 0/26 = 0.0% [0.0–12.9] | 0/26 = 0.0% [0.0–12.9] |
 | unmodelled_sign_flip | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 0/26 = 0.0% [0.0–12.9] | n/a | n/a | n/a | n/a | 0/26 = 0.0% [0.0–12.9] | 26/26 = 100.0% [87.1–100.0] |
-| unmodelled_amplitude | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 15/26 = 57.7% [39.0–74.5] | n/a | n/a | n/a | n/a | 26/26 = 100.0% [87.1–100.0] | 11/26 = 42.3% [25.5–61.1] |
+| unmodelled_amplitude | 26/26 | 26/26 = 100.0% [87.1–100.0] | 1: 26 | 15/26 = 57.7% [39.0–74.5] | n/a | n/a | n/a | n/a | 26/26 = 100.0% [87.1–100.0] | 0/26 = 0.0% [0.0–12.9] |
 
 ### Runs
 
-Run statuses: completed: 364. Budget limits reached: none. Live wall time per run (364 recorded): p50 7024 ms, p95 8328 ms. Replay reproduced the live outcome in 364/364 = 100.0% [99.0–100.0]; requests missing from the recording: 0.
+Run statuses: completed: 364. Budget limits reached: none. Live wall time per run (364 recorded): p50 7678 ms, p95 14709 ms. Replay reproduced the live outcome in 364/364 = 100.0% [99.0–100.0]; requests missing from the recording: 0.
 
 ## Split: validation (5 groups)
 
@@ -180,10 +180,10 @@ Judge on specialist (A07-A22) claims: accepted 655/655 = 100.0% [99.4–100.0]; 
 
 | Agent | Calls | Schema-valid JSON | TIMEOUT | MODEL_UNAVAILABLE | Judge kept as advisory | Rejected by reason | Latency p50 | Latency p95 |
 |---|---|---|---|---|---|---|---|---|
-| A02 | 65 | 65/65 = 100.0% [94.4–100.0] | 0 | 0 | 65/65 = 100.0% [94.4–100.0] | none | 1151 ms | 2586 ms |
+| A02 | 65 | 65/65 = 100.0% [94.4–100.0] | 0 | 0 | 65/65 = 100.0% [94.4–100.0] | none | 1444 ms | 2563 ms |
 | A22 | 0 | n/a | 0 | 0 | n/a | none | n/a | n/a |
-| A23 | 65 | 65/65 = 100.0% [94.4–100.0] | 0 | 0 | 120/130 = 92.3% [86.4–95.8] | mechanism_does_not_explain: 10 | 800 ms | 1986 ms |
-| A29 | 70 | 70/70 = 100.0% [94.8–100.0] | 0 | 0 | 70/70 = 100.0% [94.8–100.0] | none | 4909 ms | 5300 ms |
+| A23 | 65 | 65/65 = 100.0% [94.4–100.0] | 0 | 0 | 120/130 = 92.3% [86.4–95.8] | mechanism_does_not_explain: 10 | 863 ms | 1959 ms |
+| A29 | 70 | 70/70 = 100.0% [94.8–100.0] | 0 | 0 | 70/70 = 100.0% [94.8–100.0] | none | 4876 ms | 6040 ms |
 | A30 | 0 | n/a | 0 | 0 | n/a | none | n/a | n/a |
 
 A23 suggestions kept as advisory by the Judge: 60/65 = 92.3% [83.2–96.7]; rejected by reason: mechanism_does_not_explain: 5. Non-empty A23 suggestions that name one mechanism more than once: 0/65 = 0.0% [0.0–5.6].
@@ -195,7 +195,7 @@ A23 suggestions kept as advisory by the Judge: 60/65 = 92.3% [83.2–96.7]; reje
 | unit_change | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
 | calibration_offset | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
 | noise_increase | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
-| stuck_sensor | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 3/5 = 60.0% [23.1–88.2] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
+| stuck_sensor | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
 | sampling_config_change | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
 | partial_load | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
 | duplicate_delivery | 5/5 | 5/5 = 100.0% [56.5–100.0] | 3: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
@@ -205,11 +205,11 @@ A23 suggestions kept as advisory by the Judge: 60/65 = 92.3% [83.2–96.7]; reje
 | intermittent_loss | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | 5/5 = 100.0% [56.5–100.0] | n/a | n/a |
 | clean | 0/5 | 0/5 = 0.0% [0.0–43.5] | none | n/a | n/a | n/a | n/a | n/a | 0/5 = 0.0% [0.0–43.5] | 0/5 = 0.0% [0.0–43.5] |
 | unmodelled_sign_flip | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 0/5 = 0.0% [0.0–43.5] | n/a | n/a | n/a | n/a | 0/5 = 0.0% [0.0–43.5] | 5/5 = 100.0% [56.5–100.0] |
-| unmodelled_amplitude | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 1/5 = 20.0% [3.6–62.5] | n/a | n/a | n/a | n/a | 5/5 = 100.0% [56.5–100.0] | 4/5 = 80.0% [37.5–96.4] |
+| unmodelled_amplitude | 5/5 | 5/5 = 100.0% [56.5–100.0] | 1: 5 | 1/5 = 20.0% [3.6–62.5] | n/a | n/a | n/a | n/a | 5/5 = 100.0% [56.5–100.0] | 0/5 = 0.0% [0.0–43.5] |
 
 ### Runs
 
-Run statuses: completed: 70. Budget limits reached: none. Live wall time per run (70 recorded): p50 7289 ms, p95 8783 ms. Replay reproduced the live outcome in 70/70 = 100.0% [94.8–100.0]; requests missing from the recording: 0.
+Run statuses: completed: 70. Budget limits reached: none. Live wall time per run (70 recorded): p50 7566 ms, p95 9561 ms. Replay reproduced the live outcome in 70/70 = 100.0% [94.8–100.0]; requests missing from the recording: 0.
 
 ## Split: heldout (9 groups)
 
@@ -253,8 +253,8 @@ Run statuses: completed: 70. Budget limits reached: none. Live wall time per run
 | A26 Evidence Collector | control | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
 | A27 Evidence Verification Agent | control | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
 | A28 Root Cause Ranking & Uncertainty Reviewer | rule | 117 | 117/117 = 100.0% [96.8–100.0] | 0/117 = 0.0% [0.0–3.2] (none) | 0/117 = 0.0% [0.0–3.2] (none) |
-| A29 Remediation Strategy Planner | llm | 126 | 125/126 = 99.2% [95.6–99.9] | 1/126 = 0.8% [0.1–4.4] (NEEDS_EVIDENCE/TIMEOUT: 1) | 0/126 = 0.0% [0.0–3.0] (none) |
-| A33 Human Approval Coordinator | control | 125 | 125/125 = 100.0% [97.0–100.0] | 0/125 = 0.0% [0.0–3.0] (none) | 0/125 = 0.0% [0.0–3.0] (none) |
+| A29 Remediation Strategy Planner | llm | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
+| A33 Human Approval Coordinator | control | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
 | A34 Policy & Data Access Reviewer | control | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
 | A35 AgentOps & Cost Analyst | control | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
 | A36 Evaluation & Feedback Curator | control | 126 | 126/126 = 100.0% [97.0–100.0] | 0/126 = 0.0% [0.0–3.0] (none) | 0/126 = 0.0% [0.0–3.0] (none) |
@@ -265,10 +265,10 @@ Judge on specialist (A07-A22) claims: accepted 1179/1179 = 100.0% [99.7–100.0]
 
 | Agent | Calls | Schema-valid JSON | TIMEOUT | MODEL_UNAVAILABLE | Judge kept as advisory | Rejected by reason | Latency p50 | Latency p95 |
 |---|---|---|---|---|---|---|---|---|
-| A02 | 117 | 117/117 = 100.0% [96.8–100.0] | 0 | 0 | 117/117 = 100.0% [96.8–100.0] | none | 1917 ms | 4134 ms |
+| A02 | 117 | 117/117 = 100.0% [96.8–100.0] | 0 | 0 | 117/117 = 100.0% [96.8–100.0] | none | 1623 ms | 3663 ms |
 | A22 | 0 | n/a | 0 | 0 | n/a | none | n/a | n/a |
-| A23 | 117 | 117/117 = 100.0% [96.8–100.0] | 0 | 0 | 216/234 = 92.3% [88.2–95.1] | mechanism_does_not_explain: 18 | 1023 ms | 2212 ms |
-| A29 | 126 | 125/125 = 100.0% [97.0–100.0] | 1 | 0 | 125/125 = 100.0% [97.0–100.0] | none | 5622 ms | 10926 ms |
+| A23 | 117 | 117/117 = 100.0% [96.8–100.0] | 0 | 0 | 216/234 = 92.3% [88.2–95.1] | mechanism_does_not_explain: 18 | 846 ms | 2224 ms |
+| A29 | 126 | 126/126 = 100.0% [97.0–100.0] | 0 | 0 | 126/126 = 100.0% [97.0–100.0] | none | 4948 ms | 11566 ms |
 | A30 | 0 | n/a | 0 | 0 | n/a | none | n/a | n/a |
 
 A23 suggestions kept as advisory by the Judge: 108/117 = 92.3% [86.0–95.9]; rejected by reason: mechanism_does_not_explain: 9. Non-empty A23 suggestions that name one mechanism more than once: 0/117 = 0.0% [0.0–3.2].
@@ -280,7 +280,7 @@ A23 suggestions kept as advisory by the Judge: 108/117 = 92.3% [86.0–95.9]; re
 | unit_change | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
 | calibration_offset | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
 | noise_increase | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
-| stuck_sensor | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 7/9 = 77.8% [45.3–93.7] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
+| stuck_sensor | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
 | sampling_config_change | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
 | partial_load | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
 | duplicate_delivery | 9/9 | 9/9 = 100.0% [70.1–100.0] | 3: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
@@ -290,11 +290,11 @@ A23 suggestions kept as advisory by the Judge: 108/117 = 92.3% [86.0–95.9]; re
 | intermittent_loss | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | 9/9 = 100.0% [70.1–100.0] | n/a | n/a |
 | clean | 0/9 | 0/9 = 0.0% [0.0–29.9] | none | n/a | n/a | n/a | n/a | n/a | 0/9 = 0.0% [0.0–29.9] | 0/9 = 0.0% [0.0–29.9] |
 | unmodelled_sign_flip | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 0/9 = 0.0% [0.0–29.9] | n/a | n/a | n/a | n/a | 0/9 = 0.0% [0.0–29.9] | 9/9 = 100.0% [70.1–100.0] |
-| unmodelled_amplitude | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 5/9 = 55.6% [26.7–81.1] | n/a | n/a | n/a | n/a | 9/9 = 100.0% [70.1–100.0] | 4/9 = 44.4% [18.9–73.3] |
+| unmodelled_amplitude | 9/9 | 9/9 = 100.0% [70.1–100.0] | 1: 9 | 5/9 = 55.6% [26.7–81.1] | n/a | n/a | n/a | n/a | 9/9 = 100.0% [70.1–100.0] | 0/9 = 0.0% [0.0–29.9] |
 
 ### Runs
 
-Run statuses: completed: 125, completed_with_gaps: 1. Budget limits reached: none. Live wall time per run (126 recorded): p50 8469 ms, p95 16523 ms. Replay reproduced the live outcome in 126/126 = 100.0% [97.0–100.0]; requests missing from the recording: 0.
+Run statuses: completed: 126. Budget limits reached: none. Live wall time per run (126 recorded): p50 7443 ms, p95 16221 ms. Replay reproduced the live outcome in 126/126 = 100.0% [97.0–100.0]; requests missing from the recording: 0.
 
 ## Reading these numbers
 

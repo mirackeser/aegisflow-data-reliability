@@ -47,7 +47,7 @@ const mechanisms=tuple('MECHANISMS'),probes=tuple('PROBES');
 assert.equal(mechanisms.length,12,'mechanism catalog not found');assert.equal(probes.length,8,'probe list not found');
 for(const m of mechanisms)assert.ok(STRINGS['hy.mech.'+m]&&STRINGS['hy.mech.'+m+'.x'],`mechanism ${m} has no name or explanation`);
 for(const p of probes)assert.ok(STRINGS['hy.probe.'+p],`probe ${p} has no name`);
-for(const m of ['r','sd_ratio','mean_shift_sd','share','ratio','cv','lag_ratio','longest_run_share'])assert.ok(STRINGS['hy.m.'+m],`measured value ${m} has no label`);
+for(const m of ['r','sd_ratio','mean_shift_sd','split_at','share','ratio','cv','lag_ratio','longest_run_share'])assert.ok(STRINGS['hy.m.'+m],`measured value ${m} has no label`);
 for(const key of ['status.supported','status.open','status.refuted','outcome.supports','outcome.refutes','outcome.neutral','ev.supports','ev.refutes','ev.neutral',
  'verdict.no_observations','verdict.none_supported','verdict.single_supported','verdict.multiple_supported',
  'stop.no_observations','stop.no_informative_probe','stop.probe_budget_exhausted','stop.resolved',

@@ -23,7 +23,9 @@ its saved baseline and, where given, the reference files themselves:
 Everything is deterministic and bounded by the table reader's limits; nothing is written back to any file. The
 corrections are proposals for a person: the copy is never saved and the original file is never changed.
 """
+from contextlib import closing
 import csv
+import hashlib
 import io
 import math
 import sqlite3
@@ -38,6 +40,10 @@ ERROR_WORDS = frozenset({"err", "error", "fault", "fail", "failed", "nan", "n/a"
                          "-inf", "overflow", "underflow", "---", "bad", "invalid", "#value!", "#div/0!", "#ref!",
                          "timeout", "offline"})
 RANGE_SD, MIN_PAIR_VALUES, RELATED, BROKEN, MAX_SENSORS, LISTED = 6.0, 30, 0.5, 0.3, 12, 20
+# Lag between related sensors: searched within +/- MAX_LAG records on at most LAG_VALUES records of each file; a timing
+# shift needs the best lag to move by LAG_MIN records from the references' and to raise |r| by LAG_GAIN over the
+# references' lag. Correlation and lag describe how two sensors move together, not which one causes the other.
+MAX_LAG, LAG_VALUES, LAG_MIN, LAG_GAIN = 12, 4000, 2, 0.1
 CORRECTABLE = ("unit_change", "calibration_offset")
 
 
@@ -149,7 +155,7 @@ def sql_crosscheck(payload, profile):
     header, rows, columns = _table(payload)
     numeric = [c for c in profile["columns"] if c["role"] == "numeric"]
     out = []
-    with sqlite3.connect(":memory:") as connection:
+    with closing(sqlite3.connect(":memory:")) as connection:
         names = ["c%d" % i for i in range(len(numeric))]  # positional names: no column name reaches the SQL text
         connection.execute("CREATE TABLE readings (%s)" % ", ".join(n + " REAL" for n in names) if names else
                            "CREATE TABLE readings (c0 REAL)")
@@ -250,8 +256,28 @@ def _pairs(columns, a, b):
             if x is not None and y is not None]
 
 
+def _lagged_r(columns, a, b, lag):
+    """Pearson r between ``a`` at record i and ``b`` at record i + ``lag`` (both filled), or None."""
+    xs, ys = columns[a][:LAG_VALUES], columns[b][:LAG_VALUES]
+    pairs = [(x, y) for x, y in ((_number(xs[i]), _number(ys[i + lag])) for i in range(max(0, -lag), min(len(xs), len(ys) - lag)))
+             if x is not None and y is not None]
+    return _pearson(pairs) if len(pairs) >= MIN_PAIR_VALUES else None
+
+
+def _best_lag(columns, a, b):
+    """(lag, r) with the largest |r| within +/- ``MAX_LAG`` records (the smaller lag on a tie), or (None, None)."""
+    best = (None, None)
+    for lag in sorted(range(-MAX_LAG, MAX_LAG + 1), key=abs):
+        r = _lagged_r(columns, a, b, lag)
+        if r is not None and (best[1] is None or abs(r) > abs(best[1]) + 1e-12):
+            best = (lag, r)
+    return best
+
+
 def cross_sensor(references, payload):
-    """A21: sensor pairs related in the references (|r| >= 0.5) whose correlation moved by 0.3 or more."""
+    """A21: sensor pairs related in the references (|r| >= 0.5) whose correlation moved by 0.3 or more, and the lag at
+    which each pair moves together: a pair whose best lag moved (a clock or sampling shift of one sensor) is reported
+    as ``timing_shift``."""
     if not references:
         raise InputRejected("Cross-sensor checks need the reference files")
     header, _, current = _table(payload)
@@ -260,6 +286,7 @@ def cross_sensor(references, payload):
         ref_header, _, ref_columns = _table(reference)
         for name in ref_header:
             pooled.setdefault(name, []).extend(ref_columns[name])
+    per_file = [_table(reference)[2] for reference in references]
     lengths = {len(values) for values in pooled.values()}
     if len(lengths) != 1:
         raise InputRejected("The reference files do not share the same columns")
@@ -274,14 +301,72 @@ def cross_sensor(references, payload):
             if r_before is None or abs(r_before) < RELATED:
                 continue
             moved = None if r_after is None else abs(r_after - r_before)
+            lags = sorted(lag for lag, _ in (_best_lag(cols, a, b) for cols in per_file if a in cols and b in cols)
+                          if lag is not None)
+            ref_lag = lags[len(lags) // 2] if lags else None
+            lag, r_lag = _best_lag(current, a, b)
+            at_ref = None if ref_lag is None else _lagged_r(current, a, b, ref_lag)
+            shifted = (ref_lag is not None and lag is not None and abs(lag - ref_lag) >= LAG_MIN
+                       and abs(r_lag) - abs(at_ref or 0.0) >= LAG_GAIN)
             pairs.append({"a": a, "b": b, "reference_r": _round(r_before, 4), "current_r": _round(r_after, 4),
-                          "broken": r_after is None or moved >= BROKEN})
+                          "broken": r_after is None or moved >= BROKEN, "reference_lag": ref_lag, "current_lag": lag,
+                          "current_r_at_lag": _round(r_lag, 4), "current_r_at_reference_lag": _round(at_ref, 4),
+                          "timing_shift": shifted})
     return {"sensors": len(shared), "pairs_checked": len(shared) * (len(shared) - 1) // 2, "related_pairs": pairs,
-            "broken": [[p["a"], p["b"]] for p in pairs if p["broken"]], "rule": "abs_r_0.5_moved_0.3"}
+            "broken": [[p["a"], p["b"]] for p in pairs if p["broken"]],
+            "timing_shifts": [[p["a"], p["b"]] for p in pairs if p["timing_shift"]], "rule": "abs_r_0.5_moved_0.3",
+            "lag_rule": {"max_lag": MAX_LAG, "values": LAG_VALUES, "min_lag_change": LAG_MIN, "min_r_gain": LAG_GAIN}}
 
 
-def corrections(investigation, baseline, profile):
-    """A30: one correction per supported unit change or calibration offset; others need a person."""
+def _change_of(segments, column):
+    """(A20's split of ``column`` or None, reason it does not allow a correction or None). ``segments`` is the record of
+    ``aegisflow_dr.segments.describe``; None means A20 gave no change point evidence."""
+    if segments is None:
+        return None, "no_change_point_evidence"
+    item = next((c for c in segments["columns"] if c["column"] == column), None)
+    if item is None:
+        return None, "no_change_point_evidence"
+    change = item["change"]
+    if change is None or change["evidence"] == "insufficient":
+        return None, None  # no change inside the file: the whole column may have changed (checked by quarters)
+    if change["evidence"] != "strong":
+        return None, "change_point_uncertain"
+    if change["shape"] != "step" or not change.get("flat_sides"):
+        return None, "gradual_change"
+    return change, None
+
+
+def _whole_file(segments, column, mechanism, old, new):
+    """Whether every quarter of the file shows the same change from the reference mean ``old`` as the whole file
+    (``new``): within half to one and a half times the shift, or the same power of ten for a unit change. A drift or an
+    offset that starts later fails, and goes to a person."""
+    item = next((c for c in segments["columns"] if c["column"] == column), None)
+    quarters = (item or {}).get("quarter_means") or []
+    if len(quarters) != 4 or any(q is None for q in quarters):
+        return False
+    if mechanism == "unit_change":
+        def power(x):
+            return round(math.log10(x / old)) if x and old and x / old > 0 else None
+        return len({power(q) for q in quarters} | {power(new)}) == 1
+    shift = new - old
+    return bool(shift) and all(0.5 <= (q - old) / shift <= 1.5 for q in quarters)
+
+
+def corrections(investigation, baseline, profile, segments=None):
+    """A30: one correction per supported unit change or calibration offset; others need a person.
+
+    The correction rests on A20's change point evidence (``segments``):
+
+    * no change inside the file and every quarter of it shifted alike (``quarter_means``): the whole column is
+      corrected (``from_record`` 1) by the difference (or the power of ten) between its mean and the reference mean;
+      when the quarters disagree (a drift, or an offset that starts where A20 could not see it) a person decides;
+    * a strong step at record k with flat sides (``flat_sides``: neither side drifts by more than a quarter of the
+      step): only records from k on are corrected, by the difference (or power of ten) between the
+      levels after and before the step in the file itself; the records before k keep their values;
+    * a gradual change, a change that is not strong (uncertain, within the references' own range, unchecked) or no
+      evidence at all: no correction, the item goes to a person with that reason.
+
+    A correction is a proposal: A31 tries it on a copy and a person approves it (A33); nothing is applied to the file."""
     means = {c["name"]: c.get("mean") for c in profile["columns"]}
     out, manual = [], []
     for hypothesis in investigation["hypotheses"]:
@@ -290,15 +375,26 @@ def corrections(investigation, baseline, profile):
         column, mechanism = hypothesis["column"], hypothesis["mechanism"]
         before, now = baseline["numeric"].get(column, {}).get("mean"), means.get(column)
         if mechanism not in CORRECTABLE or before in (None, 0) or now in (None, 0):
-            manual.append({"column": column, "mechanism": mechanism})
-        elif mechanism == "unit_change":
-            power = round(math.log10(abs(now / before)))
+            manual.append({"column": column, "mechanism": mechanism, "reason": "not_correctable"})
+            continue
+        change, reason = _change_of(segments, column)
+        if reason:
+            manual.append({"column": column, "mechanism": mechanism, "reason": reason})
+            continue
+        start, old, new = (change["record"], change["before"]["mean"], change["after"]["mean"]) if change else (1, before, now)
+        if not change and not _whole_file(segments, column, mechanism, before, now):
+            manual.append({"column": column, "mechanism": mechanism, "reason": "not_whole_file"})
+            continue
+        if mechanism == "unit_change":
+            power = round(math.log10(abs(new / old))) if old and new and new / old > 0 else 0
             if power == 0:
-                manual.append({"column": column, "mechanism": mechanism})
+                manual.append({"column": column, "mechanism": mechanism, "reason": "no_power_of_ten"})
             else:
-                out.append({"column": column, "mechanism": mechanism, "operation": "divide", "value": 10.0 ** power})
+                out.append({"column": column, "mechanism": mechanism, "operation": "divide", "value": 10.0 ** power,
+                            "from_record": start})
         else:
-            out.append({"column": column, "mechanism": mechanism, "operation": "subtract", "value": _round(now - before)})
+            out.append({"column": column, "mechanism": mechanism, "operation": "subtract", "value": _round(new - old),
+                        "from_record": start})
     return {"corrections": out, "manual": manual}
 
 
@@ -308,7 +404,7 @@ def _apply(payload, items):
     fixed = [list(row) for row in rows]
     for item in items:
         j = position[item["column"]]
-        for row in fixed:
+        for row in fixed[item.get("from_record", 1) - 1:]:
             number = _number(row[j])
             if number is not None:
                 value = number / item["value"] if item["operation"] == "divide" else number - item["value"]
@@ -320,6 +416,55 @@ def _apply(payload, items):
     return out.getvalue().encode("utf-8")
 
 
+def _column_stats(rows, j, first):
+    values = [v for v in (_number(r[j]) for r in rows[first:]) if v is not None]
+    if not values:
+        return None
+    ordered = sorted(values)
+    mid = len(ordered) // 2
+    middle = ordered[mid] if len(ordered) % 2 else (ordered[mid - 1] + ordered[mid]) / 2
+    mean = math.fsum(values) / len(values)
+    sd = math.sqrt(math.fsum((v - mean) ** 2 for v in values) / len(values))
+    return {"count": len(values), "mean": _round(mean), "sd": _round(sd), "median": _round(middle)}
+
+
+def corrected_copy(payload, items, baseline=None):
+    """A person approved ``items`` (A30 proposals): their corrected copy as bytes, and a report of what changed.
+
+    The copy is new bytes; ``payload`` is not modified (its SHA-256 is read before and after). Per item the report
+    gives the corrected column's mean, standard deviation and median before and after, over the corrected records
+    and over the whole column, with the difference from the reference mean when a baseline is given; and it checks
+    that every other column and every record before ``from_record`` is identical in the copy."""
+    if not items:
+        raise InputRejected("There is no approved correction")
+    digest = hashlib.sha256(payload).hexdigest()
+    copy = _apply(payload, items)
+    header, rows, _ = _table(payload)
+    _, fixed, _ = _table(copy)
+    position = {name: i for i, name in enumerate(header)}
+    touched = {position[item["column"]] for item in items}
+    report = []
+    for item in items:
+        j, first = position[item["column"]], item.get("from_record", 1) - 1
+        reference = (baseline or {}).get("numeric", {}).get(item["column"], {}).get("mean")
+        entry = {"column": item["column"], "operation": item["operation"], "value": item["value"],
+                 "from_record": first + 1, "records_changed": sum(1 for r in rows[first:] if _number(r[j]) is not None)}
+        for name, start in (("corrected_part", first), ("whole_column", 0)):
+            before, after = _column_stats(rows, j, start), _column_stats(fixed, j, start)
+            if reference is not None:
+                for stats in (before, after):
+                    if stats:
+                        stats["mean_minus_reference"] = _round(stats["mean"] - reference)
+            entry[name] = {"before": before, "after": after}
+        entry["records_before_unchanged"] = all(a[j] == b[j] for a, b in zip(rows[:first], fixed[:first]))
+        report.append(entry)
+    others = all([v for k, v in enumerate(a) if k not in touched] == [v for k, v in enumerate(b) if k not in touched]
+                 for a, b in zip(rows, fixed)) and len(rows) == len(fixed)
+    return copy, {"corrections": report, "other_columns_unchanged": others, "original_sha256": digest,
+                  "copy_sha256": hashlib.sha256(copy).hexdigest(),
+                  "original_changed": hashlib.sha256(payload).hexdigest() != digest}
+
+
 def _keys(findings):
     return sorted({(f["check"], f["column"] or "") for f in findings})
 
@@ -328,12 +473,16 @@ def sandbox(baseline, payload, items, as_of=None):
     """A31: apply the corrections to a copy in memory and compare that copy with the baseline again."""
     if not items:
         raise InputRejected("There is no correction to try")
+    digest = hashlib.sha256(payload).hexdigest()
     before = compare(baseline, payload, as_of=as_of)["findings"]
-    after = compare(baseline, _apply(payload, items), as_of=as_of)["findings"]
+    copy = _apply(payload, items)
+    after = compare(baseline, copy, as_of=as_of)["findings"]
     corrected = {item["column"] for item in items}
     return {"corrections": len(items), "before": [list(k) for k in _keys(before)], "after": [list(k) for k in _keys(after)],
             "cleared": sorted(c for c in corrected if not any(f["column"] == c for f in after)),
-            "still_flagged": sorted(c for c in corrected if any(f["column"] == c for f in after))}
+            "still_flagged": sorted(c for c in corrected if any(f["column"] == c for f in after)),
+            "original_sha256": digest, "copy_sha256": hashlib.sha256(copy).hexdigest(),
+            "original_changed": hashlib.sha256(payload).hexdigest() != digest}
 
 
 def regression(trial, profile):

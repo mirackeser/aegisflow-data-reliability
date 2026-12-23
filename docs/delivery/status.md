@@ -1332,3 +1332,40 @@ code before anything changed.
   model roles match the code; `tests/test_capability_map.py` checks that the roles whose executors ask the model are
   the registry's model roles and are named in the comment; `tests/test_readme_results.py` checks each new limit
   against the code behind it. A changed role list in the comment fails the test.
+
+## Increment 105 — offsets inside the file, the corrected copy, timing between sensors and sensor health (2026-12-23)
+
+- **Calibration offset that starts inside the file.** The spread probe (`hypotheses._spread_ratio`) read such an offset
+  as more noise, because the step widens the whole file's spread. When one clear change point splits the values, the
+  probe now uses the pooled spread within the two segments and the mean of the segment farther from the reference.
+- **Change points and drift (A20, `aegisflow_dr.segments`).** A Gaussian mean/variance split after the references'
+  cycle is removed (the period comes from the references; a mismatch of more than 10% makes the evidence "uncertain"),
+  a cycle and step fitted together by alternating least squares, spikes clipped against a running median, step or
+  gradual by SSE, flat sides (OLS slope plus two standard errors) and a Theil-Sen drift. The analysis page shows a
+  level moving inside the file as a change to review (yellow), never as "no inconsistency".
+- **A30 corrects only strong, verified steps.** A strong change point that is a step with flat sides, or a whole-file
+  shift every quarter of the file agrees with. Gradual, uncertain and unchecked cases go to a person with their reason
+  (`a30.manual`). A31 reads the original's SHA-256 before and after instead of reporting a constant.
+- **The corrected copy.** The analysis page lists A30's proposals with A31's trial and A32's check; a person approves
+  or rejects each one, and `/api/corrections/copy` makes a copy with only the approved items, for the very file the run
+  analysed (SHA-256 checked). The report gives the records changed, mean / sd / median before and after, the difference
+  from the reference, that every other column and earlier record is identical, and the original's hash.
+- **Timing between sensors (A21).** For pairs related in the references, the lag (±12 records) at which they move
+  together; a lag that moved by 2 or more records with the correlation 0.1 higher at the new lag is reported
+  (`a21.lag`). Demo: the fixed checks pass 13/13, A21 measures 4 records (r 0.48 → 0.99).
+- **Sensor health across analyses (History).** Each saved analysis keeps, per sensor, its distance from the reference
+  in sd and A20's change record. The History page shows a table of the last 12 analyses per sensor and a slow drift
+  across files (each of the last 3 analyses at least 0.2 sd farther, ending at 0.5 sd or more).
+- **Measured.** `docs/evaluation/segments.md` and `docs/final/EXPERIMENTAL_EVALUATION.md`: on the unseen set
+  held_out_2 the change points raise AegisFlow's recall from 0.549 to 0.784 with no false alarm on healthy files;
+  the 60 automatic corrections are all on offsets (value error median 0.041, largest 0.180). The first unseen run (v1)
+  corrected 2 drifts as offsets; that is why the rule was tightened and new sets were drawn. On real UCI data the
+  proposals were off by a median 17.9%, which is written as a limitation.
+- **Documents.** `docs/final/`: architecture, agent catalog, workflow, evaluation, limits, demo guide and defence guide.
+- **Agent evaluation.** The calibration fix changes A24, A25 and A28 claims (one v1 case moves from two supported
+  hypotheses to one), so both committed recordings were recorded again with the live local model (qwen3:4b,
+  2026-12-22 and 2026-12-23, 1600 model calls over 560 runs each; prompts unchanged, every replay matched). The model
+  side did not change (A23 kept 76.9% in v1). The deterministic loop did: stuck_sensor is now the sole supported
+  hypothesis in every case (v1 66.7% to 100%, v2 61.5% to 100% on development), and the loop no longer misattributes
+  the unmodelled amplitude change (v1 52.4% to 0%, v2 42.3% to 0% on development). The one v2 held-out A29 timeout
+  of the old recording did not recur.

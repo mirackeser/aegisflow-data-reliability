@@ -126,7 +126,38 @@ function svSummary(analyses){
  return {count:analyses.length,bad,review,ok,partial,uncompared,files,sensors,latest,reviews,from:ordered[0].saved_at,to:latest.saved_at,sentences};
 }
 
-if(typeof module!=='undefined')module.exports={svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
+// ---------- sensor health across analyses ----------
+// One row per sensor over the last SV_HEALTH_N compared analyses made against the reference files used most often
+// (oldest first): its state, its distance from the reference mean (``shift``, in reference standard deviations) and the
+// record where its level moved inside the file. ``creep`` is a sensor drifting slowly across files: in each of its last
+// SV_CREEP_N analyses the distance from the reference grew by at least SV_CREEP_STEP standard deviations, away from the
+// reference in one direction, and the last is at least SV_CREEP_MIN. It describes past results, not a forecast.
+const SV_HEALTH_N=12,SV_CREEP_N=3,SV_CREEP_STEP=0.2,SV_CREEP_MIN=0.5;
+function svCreep(shifts){
+ const last=shifts.slice(-SV_CREEP_N);
+ if(last.length<SV_CREEP_N||last.some(v=>v===null||v===undefined))return null;
+ const sign=Math.sign(last[last.length-1]);
+ if(!sign||last.some(v=>Math.sign(v)!==sign&&v!==0))return null;
+ for(let i=1;i<last.length;i++)if(Math.abs(last[i])-Math.abs(last[i-1])<SV_CREEP_STEP)return null;
+ return Math.abs(last[last.length-1])>=SV_CREEP_MIN?last:null;
+}
+function svHealth(analyses){
+ const compared=analyses.filter(a=>!a.summary.mismatch).sort((x,y)=>x.saved_at.localeCompare(y.saved_at));
+ if(!compared.length)return {ref:null,others:0,columns:[],rows:[]};
+ const {ref,others}=svTrendRef(compared.map(a=>({ref:a.references.join(', ')})));
+ const same=compared.filter(a=>a.references.join(', ')===ref).slice(-SV_HEALTH_N);
+ const names=[...new Set(same.flatMap(a=>a.summary.columns.filter(c=>c.mean!==null).map(c=>c.name)))];
+ const rows=names.map(name=>{
+  const cells=same.map(a=>{const c=a.summary.columns.find(c=>c.name===name);
+   return c?{id:a.id,at:a.saved_at,file:a.file,status:c.status,shift:c.shift===undefined?null:c.shift,change:c.change===undefined?null:c.change}:null;});
+  const seen=cells.filter(Boolean),changed=seen.filter(c=>c.status==='changed');
+  return {name,cells,seen:seen.length,changed:changed.length,lastChanged:changed.length?changed[changed.length-1].at:null,
+   moved:seen.filter(c=>c.change!==null).length,creep:svCreep(seen.map(c=>c.shift))};
+ }).sort((a,b)=>(b.creep?1:0)-(a.creep?1:0)||b.changed-a.changed||a.name.localeCompare(b.name));
+ return {ref,others,columns:same.map(a=>({id:a.id,at:a.saved_at,file:a.file})),rows};
+}
+
+if(typeof module!=='undefined')module.exports={svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
 
 // ---------- browser ----------
 let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
@@ -285,6 +316,32 @@ function svChart(name,points){
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
  return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('sv-ok',t('sv.status.ok')),key('sv-changed',t('sv.status.changed'))));
 }
+function svHealthPanel(list){
+ const hl=svHealth(list);
+ if(!hl.rows.length||hl.columns.length<2)return null;
+ const num=v=>v===null?'—':(v>0?'+':'')+Number(v).toLocaleString(locale(),{maximumFractionDigits:2});
+ const cell=c=>c?h('td',{class:'sv-hcell '+c.status+(c.change!==null?' moved':''),
+  title:t('sv.health.cell',{at:when(c.at),file:c.file,state:t('sv.status.'+c.status),shift:num(c.shift)})+(c.change!==null?' · '+t('sv.health.moved',{n:N(c.change)}):'')},
+  h('span',{class:'sr-only',text:t('sv.status.'+c.status)}),c.change!==null?h('span',{'aria-hidden':'true',text:'↕'}):null)
+  :h('td',{class:'sv-hcell none'},h('span',{class:'sr-only',text:t('sv.health.none')}));
+ const creeping=hl.rows.filter(r=>r.creep);
+ return h('section',{class:'panel sv-health','aria-labelledby':'sv-health-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sv-health-title',text:t('sv.health.title')}),
+   creeping.length?chip(t('sv.health.creep.chip',{n:N(creeping.length)}),'warn'):chip(t('sv.health.n',{n:N(hl.columns.length)}),'info')),
+  h('p',{class:'hint',text:t('sv.health.x',{ref:hl.ref,n:N(hl.columns.length)})+(hl.others?' '+t('sv.health.others',{n:N(hl.others)}):'')}),
+  creeping.length?h('ul',{class:'sv-creep'},creeping.map(r=>h('li',{},h('strong',{text:snName(r.name)+': '}),
+   h('span',{text:t('sv.health.creep',{list:r.creep.map(num).join(' → ')})})))):null,
+  h('div',{class:'sv-health-wrap'},h('table',{class:'sv-health-table'},
+   h('caption',{class:'sr-only',text:t('sv.health.title')}),
+   h('thead',{},h('tr',{},h('th',{scope:'col',text:t('sv.trend.pick')}),
+    ...hl.columns.map((c,i)=>h('th',{scope:'col',class:'sv-hcol',title:c.file+' · '+when(c.at),text:N(i+1)})),
+    h('th',{scope:'col',text:t('sv.health.summary')}))),
+   h('tbody',{},hl.rows.map(r=>h('tr',{class:r.creep?'creep':null},h('th',{scope:'row',text:snName(r.name)}),...r.cells.map(cell),
+    h('td',{class:'sv-hsum',text:t(r.changed?'sv.health.row':'sv.health.row.ok',{k:N(r.changed),n:N(r.seen),at:r.lastChanged?when(r.lastChanged):''})
+     +(r.moved?' · '+t('sv.health.row.moved',{n:N(r.moved)}):'')})))))),
+  h('ul',{class:'sa-keys'},[['ok','sv.status.ok'],['changed','sv.status.changed'],['moved','sv.health.key.moved']].map(([cls,key])=>
+   h('li',{},h('span',{class:'sa-key sv-hkey '+cls,'aria-hidden':'true'}),h('span',{text:t(key)})))));
+}
 function svTrendPanel(list){
  const sensors=svSensors(list);
  if(!sensors.length)return null;
@@ -360,6 +417,7 @@ function renderSaved(){
   svPrintHead(list),
   svSummaryPanel(list),
   svComparePanel(),
+  list.length?svHealthPanel(list):null,
   list.length?svTrendPanel(oldestFirst):null,
   list.length?h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
    h('div',{class:'panel-heading'},h('h2',{id:'sv-list-title',text:t('sv.list.title')}),h('small',{text:t('sv.list.keep')})),

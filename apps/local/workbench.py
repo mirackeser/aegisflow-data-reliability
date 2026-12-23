@@ -58,7 +58,8 @@ from aegisflow_dr.storage.runs import InvestigationRuns
 from aegisflow_dr.coordination.judge import review
 
 # JSON bodies carry base64 file bytes (4/3 of the 5 MB CSV limit each, plus the JSON around them).
-BASELINE_BODY_LIMITS = {'save': 36000000, 'compare': 7000000, 'investigate': 7000000, 'remove': 2048}
+BASELINE_BODY_LIMITS = {'save': 36000000, 'compare': 7000000, 'investigate': 7000000, 'segments': 43000000,
+                        'remove': 2048}
 # An agent run carries at most seven 5 MB files as base64 (the file, a second file and five reference files:
 # 7 x 6,666,668 bytes), plus names and the as-of time.
 AGENT_RUN_BODY_LIMIT = 47_500_000
@@ -575,7 +576,8 @@ def make_server(workbench, token, port=0, catalog=None):
                 except (ValueError, TypeError):
                     self.respond(400, b'{}')
                 return
-            if self.path in ('/api/baselines/save', '/api/baselines/compare', '/api/baselines/investigate', '/api/baselines/remove'):
+            if self.path in ('/api/baselines/save', '/api/baselines/compare', '/api/baselines/investigate',
+                             '/api/baselines/segments', '/api/baselines/remove'):
                 body = self.read_body('application/json', BASELINE_BODY_LIMITS[self.path.rsplit('/', 1)[1]])
                 if body is None:
                     return
@@ -595,6 +597,12 @@ def make_server(workbench, token, port=0, catalog=None):
                     elif self.path.endswith('/investigate'):
                         result = workbench.baselines.investigate(request.get('name'), from_base64(request.get('csv_b64')),
                                                                  request.get('as_of'))
+                    elif self.path.endswith('/segments'):
+                        encoded = request.get('references_b64')
+                        if type(encoded) is not list:
+                            raise InputRejected('references_b64 must be a list of base64 strings')
+                        result = workbench.baselines.segments(request.get('name'), from_base64(request.get('csv_b64')),
+                                                              [from_base64(item) for item in encoded])
                     else:
                         result = workbench.baselines.remove(request.get('name'))
                     self.respond(200, json.dumps(result).encode())
@@ -765,6 +773,23 @@ def make_server(workbench, token, port=0, catalog=None):
                 except InputRejected as error:
                     self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
                 except (KeyError, ValueError, TypeError):
+                    self.respond(400, b'{}')
+                return
+            if self.path == '/api/corrections/copy':
+                body = self.read_body('application/json', AGENT_RUN_BODY_LIMIT)
+                if body is None:
+                    return
+                try:
+                    request = json.loads(body)
+                    if type(request) is not dict:
+                        raise ValueError('Object required')
+                    copy, report = workbench.agents.corrected_copy(request.get('run_id'), from_base64(request.get('csv_b64')))
+                    self.respond(200, json.dumps({'csv_b64': base64.b64encode(copy).decode('ascii'), 'report': report}).encode())
+                except KeyError:
+                    self.respond(404, b'{"error": "UNKNOWN_RUN"}')
+                except InputRejected as error:
+                    self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
+                except (ValueError, TypeError):
                     self.respond(400, b'{}')
                 return
             if self.path in ('/api/agents/run', '/api/agents/approval'):

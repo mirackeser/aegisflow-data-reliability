@@ -116,6 +116,14 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(sorted(p.name for p in self.dir.iterdir()),
                          ["a.csv", "b.sqlite", "folder.csv", "notes.txt"])
 
+    def test_a_connection_that_fails_to_set_up_is_closed(self):
+        connection = mock.MagicMock()
+        connection.execute.side_effect = sqlite3.OperationalError("locked")
+        with mock.patch.object(connectors.sqlite3, "connect", return_value=connection):
+            with self.assertRaises(sqlite3.OperationalError):
+                connectors._open(self.dir / "b.sqlite")
+        connection.close.assert_called_once_with()
+
     def test_connection_refuses_writes(self):
         with connectors._open(self.dir / "b.sqlite") as connection:
             for statement in ('DELETE FROM "or""ders"', "CREATE TABLE t (x)", "ATTACH DATABASE ':memory:' AS m",

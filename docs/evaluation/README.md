@@ -89,7 +89,7 @@ and frozen before v2 was recorded on fresh groups 160 to 199 (`--protocol 2`, `a
 - one remediation draft (A29) timed out.
 
 The readings use the same aggregates and documented thresholds as the probes. The agreement therefore shows correct
-mapping of documented signatures, not independent diagnosis. v1 stays as committed.
+mapping of documented signatures, not independent diagnosis. v1 keeps its prompts; both recordings were recorded again on 2026-12-22/23 after a deterministic calibration fix.
 
 [What the local model adds](model-contribution.md) runs the v2 corpus twice, with the recorded model answers and with
 the model unreachable: the rule-based claims are the same in all 560 cases, and the model's measurable addition is the

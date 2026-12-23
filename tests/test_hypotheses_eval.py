@@ -311,8 +311,9 @@ class MeasurementTests(unittest.TestCase):
                        "Replanning adds nothing measurable on this corpus", "no scenario used more than 3 of the 6 probes",
                        "same truth and wrong-support results, only with more probes",
                        "exposed only because it also removes status updates",
-                       "`stuck_sensor` co-supports `calibration_offset` on `temp_c` in some development and validation cases",
-                       "the stuck run moves the mean", "stays inside the offset band"):
+                       "`stuck_sensor` no longer co-supports `calibration_offset`",
+                       "No threshold changed; only what `spread_ratio` measures",
+                       "its new numbers are not an independent test of this change"):
             self.assertIn(phrase, self.text)
         # Generality of the numbers (final review I3, I5).
         for phrase in ("misattribution for these two changes only",
@@ -338,7 +339,9 @@ class MeasurementTests(unittest.TestCase):
             self.assertEqual(flip["stop_reasons"], {"resolved": flip["cases"]})
             self.assertEqual(flip["other_mechanisms"], {"calibration_offset/pressure_kpa": flip["cases"]})
         for bucket in self.report["splits"].values():
-            self.assertGreater(bucket["scenarios"]["stuck_sensor"]["other_mechanisms"]["calibration_offset/temp_c"], 0)
+            rows = bucket["scenarios"]
+            self.assertEqual(rows["stuck_sensor"]["other_mechanisms"], {})
+            self.assertEqual(rows["unmodelled_amplitude"]["other_mechanisms"], {})
 
     def test_header_names_heldout_when_it_is_scored(self):
         report = {"version": he.VERSION, "scope": he.SCOPE, "groups": len(he.GROUPS),
