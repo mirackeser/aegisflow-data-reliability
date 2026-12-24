@@ -180,6 +180,7 @@ function svItem(a){
    h('p',{class:'sv-when',text:when(a.saved_at)}),
    h('h3',{class:'sv-title',text:svStateLabel(a.summary)}),
    h('p',{class:'sv-files',text:t('sa.chosen',{ref:a.references.join(', '),file:a.file})}),
+   typeof lgChip==='function'&&lgChip(a.id)?h('p',{class:'sv-review'},lgChip(a.id)):null,
    a.review?h('p',{class:'sv-review'},chip(t('rv.your',{verdict:t('rv.'+a.review.verdict)}),SV_REVIEW_TONE[a.review.verdict]),
     a.review.note?h('span',{class:'sv-review-note',text:a.review.note}):null)
     :svAwaiting(a)?h('p',{class:'sv-review'},chip(t('rv.awaiting'),'muted'))
@@ -391,7 +392,8 @@ function svPrintHead(list){
   h('p',{class:'sa-print-brand',text:'AegisFlow · '+t('page.analyze.title')}),
   h('h1',{text:t('sv.report.title')}),
   sum.count?h('p',{text:t('sv.report.period',{period:t('sv.period.'+svPeriodKey),from:when(sum.from),to:when(sum.to)})}):null,
-  h('p',{text:t('sv.report.generated',{at:when(svPrinted||new Date().toISOString())})}));
+  h('p',{text:t('sv.report.generated',{at:when(svPrinted||new Date().toISOString())})}),
+  typeof lgResult!=='undefined'&&lgResult?h('p',{text:t('lg.print',{head:lgResult.head,state:t(lgState(lgResult).key,Object.fromEntries(Object.entries(lgState(lgResult).params).map(([k,v])=>[k,N(v)])))})}):null);
 }
 function svPrint(){
  svPrinted=new Date().toISOString();svPrinting=true;render();
@@ -416,6 +418,7 @@ function renderSaved(){
  root.replaceChildren(...[
   svPrintHead(list),
   svSummaryPanel(list),
+  typeof lgPanel==='function'?lgPanel():null,
   svComparePanel(),
   list.length?svHealthPanel(list):null,
   list.length?svTrendPanel(oldestFirst):null,

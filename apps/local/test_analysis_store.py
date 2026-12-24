@@ -204,6 +204,11 @@ class AnalysisHttpTests(unittest.TestCase):
         self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[1], {"removed": saved["id"]})
         self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[0], 404)
         self.assertEqual(self.call("/saved")[0], 200)
+        # every change above left one entry in the sealed record book; refused or failed changes left none
+        self.assertEqual(self.call("/api/ledger", token="wrong")[0], 403)
+        status, book = self.call("/api/ledger")
+        self.assertEqual((status, book["intact"], book["entries"], book["missing"]), (200, True, 4, []))
+        self.assertEqual([e["kind"] for e in book["recent"]], ["removed", "reviewed", "annotated", "saved"])
 
     def test_convert_turns_a_turkish_csv_into_engine_csv(self):
         source = "zaman;sıcaklık\n2026-01-01T00:00:00;21,5\n".encode("cp1254")

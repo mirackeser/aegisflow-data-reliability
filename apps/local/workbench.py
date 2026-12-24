@@ -22,6 +22,7 @@ from decision_store import DecisionStore
 from schema_store import SchemaStore
 from baseline_store import BaselineStore, from_base64
 from analysis_store import AnalysisStore
+from ledger_store import LedgerStore
 from reference_store import ReferenceStore
 from watch_store import FolderWatch
 from label_store import LabelStore
@@ -110,6 +111,9 @@ class Workbench:
         self.schemas = SchemaStore(self.root)
         self.baselines = BaselineStore(self.root)
         self.analyses = AnalysisStore(self.root)
+        self.ledger = LedgerStore(self.root)
+        self.ledger.seal_existing(self.analyses.stored())
+        self.record_lock = Lock()  # a change to a saved analysis and its ledger entry happen together
         self.references = ReferenceStore(self.root)
         self.watch = FolderWatch(self.root, self.references)
         self.labels = LabelStore(self.root)
@@ -138,6 +142,25 @@ class Workbench:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, self.root / 'state.json')
+
+    def change_analysis(self, action, request):
+        """Save, annotate, review or remove a saved analysis and append the matching entry to the sealed record book."""
+        if action == 'save':
+            before = {item['id'] for item in self.analyses.stored()}
+            result = self.analyses.save(request)
+            after = {item['id']: item for item in self.analyses.stored()}
+            for gone in sorted(before - set(after)):
+                self.ledger.append('dropped', gone, None)
+            self.ledger.append('saved', result['id'], after[result['id']])
+            return result
+        if action == 'remove':
+            self.analyses.remove(request.get('id'))
+            self.ledger.append('removed', request.get('id'), None)
+            return {'removed': request.get('id')}
+        result = self.analyses.annotate(request) if action == 'annotate' else self.analyses.review(request)
+        item = next(i for i in self.analyses.stored() if i['id'] == result['id'])
+        self.ledger.append('annotated' if action == 'annotate' else 'reviewed', result['id'], item)
+        return result
 
     def snapshot(self):
         with self.lock:
@@ -361,7 +384,7 @@ def make_server(workbench, token, port=0, catalog=None):
             pages = ('/', '/analyze', '/office', '/saved', '/overview', '/sources', '/investigations', '/activity', '/knowledge', '/history', '/evidence', '/quality', '/agents', '/flow', '/incident', '/report')
             assets = {**{page: ('index.html', 'text/html; charset=utf-8') for page in pages},
                       '/app.js': ('app.js', 'text/javascript'), '/i18n.js': ('i18n.js', 'text/javascript'),
-                      '/presentation.js': ('presentation.js', 'text/javascript'), '/charts.js': ('charts.js', 'text/javascript'), '/strings.js': ('strings.js', 'text/javascript'), '/workspace.js': ('workspace.js', 'text/javascript'), '/knowledgebase.js': ('knowledgebase.js', 'text/javascript'), '/schemaregistry.js': ('schemaregistry.js', 'text/javascript'), '/profile.js': ('profile.js', 'text/javascript'), '/baseline.js': ('baseline.js', 'text/javascript'), '/flow.js': ('flow.js', 'text/javascript'), '/command.js': ('command.js', 'text/javascript'), '/incident.js': ('incident.js', 'text/javascript'), '/report.js': ('report.js', 'text/javascript'), '/quality.js': ('quality.js', 'text/javascript'), '/sensor.js': ('sensor.js', 'text/javascript'), '/agentflow.js': ('agentflow.js', 'text/javascript'), '/saved.js': ('saved.js', 'text/javascript'), '/office.js': ('office.js', 'text/javascript'), '/challenge.js': ('challenge.js', 'text/javascript'),
+                      '/presentation.js': ('presentation.js', 'text/javascript'), '/charts.js': ('charts.js', 'text/javascript'), '/strings.js': ('strings.js', 'text/javascript'), '/workspace.js': ('workspace.js', 'text/javascript'), '/knowledgebase.js': ('knowledgebase.js', 'text/javascript'), '/schemaregistry.js': ('schemaregistry.js', 'text/javascript'), '/profile.js': ('profile.js', 'text/javascript'), '/baseline.js': ('baseline.js', 'text/javascript'), '/flow.js': ('flow.js', 'text/javascript'), '/command.js': ('command.js', 'text/javascript'), '/incident.js': ('incident.js', 'text/javascript'), '/report.js': ('report.js', 'text/javascript'), '/quality.js': ('quality.js', 'text/javascript'), '/sensor.js': ('sensor.js', 'text/javascript'), '/agentflow.js': ('agentflow.js', 'text/javascript'), '/saved.js': ('saved.js', 'text/javascript'), '/office.js': ('office.js', 'text/javascript'), '/challenge.js': ('challenge.js', 'text/javascript'), '/network.js': ('network.js', 'text/javascript'), '/ledger.js': ('ledger.js', 'text/javascript'),
                       **{'/examples/' + name: ('examples/' + name, 'text/csv; charset=utf-8') for name in SENSOR_EXAMPLES},
                       '/style.css': ('style.css', 'text/css'), '/favicon.svg': ('favicon.svg', 'image/svg+xml')}
             page = self.path.split('?', 1)[0]
@@ -385,6 +408,9 @@ def make_server(workbench, token, port=0, catalog=None):
                 self.respond(200, json.dumps(workbench.labels.overview()).encode())
             elif self.path == '/api/watch' and self.authorized():
                 self.respond(200, json.dumps(workbench.watch.status()).encode())
+            elif self.path == '/api/ledger' and self.authorized():
+                # The sealed record book: is the hash chain whole, and does every saved analysis match its last seal?
+                self.respond(200, json.dumps(workbench.ledger.verify(workbench.analyses.stored())).encode())
             elif self.path == '/api/analyses' and self.authorized():
                 self.respond(200, json.dumps(workbench.analyses.overview()).encode())
             elif self.path.startswith('/api/analyses/') and self.path.endswith('/prov') and self.authorized():
@@ -693,15 +719,8 @@ def make_server(workbench, token, port=0, catalog=None):
                     request = json.loads(body)
                     if type(request) is not dict:
                         raise ValueError('Object required')
-                    if self.path.endswith('/save'):
-                        result = workbench.analyses.save(request)
-                    elif self.path.endswith('/annotate'):
-                        result = workbench.analyses.annotate(request)
-                    elif self.path.endswith('/review'):
-                        result = workbench.analyses.review(request)
-                    else:
-                        workbench.analyses.remove(request.get('id'))
-                        result = {'removed': request.get('id')}
+                    with workbench.record_lock:
+                        result = workbench.change_analysis(self.path.rsplit('/', 1)[1], request)
                     self.respond(200, json.dumps(result).encode())
                 except KeyError:
                     self.respond(404, b'{"error": "NOT_FOUND"}')

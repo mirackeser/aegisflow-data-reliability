@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: Apache-2.0
+// Two views over one analysis, drawn from what the analysis already measured:
+//  * the relation map: sensors that move together in the reference files, and whether they still do in the new file
+//    (Pearson correlation on the records where both have a number);
+//  * the fault timeline: where in the new file each sensor's evidence starts (strong change points, the first record
+//    of each in-file finding), and which sensor changed first.
+// Neither view is a verdict: a broken relation or an early start is evidence to look at, like the other cards.
+'use strict';
+
+const NW_MAX=12,NW_LINK=0.5,NW_BREAK=0.3,NW_MIN_PAIRS=30,NW_EMPTY_RUN=8;
+const NW_EVENT_CHECKS=['flatline','constant_column','empty_rate','outlier','level_shift'];
+
+function nwPearson(xs,ys){
+ let n=0,sx=0,sy=0;
+ for(let i=0;i<xs.length;i++)if(xs[i]!==null&&ys[i]!==null){n++;sx+=xs[i];sy+=ys[i];}
+ if(n<NW_MIN_PAIRS)return null;
+ const mx=sx/n,my=sy/n;let sxy=0,sxx=0,syy=0;
+ for(let i=0;i<xs.length;i++)if(xs[i]!==null&&ys[i]!==null){const a=xs[i]-mx,b=ys[i]-my;sxy+=a*b;sxx+=a*a;syy+=b*b;}
+ return sxx>0&&syy>0?sxy/Math.sqrt(sxx*syy):null;
+}
+// ``columns``: {name: [number|null, ...]} of one table. The reference correlation pools the reference files' records.
+function nwCorrelations(names,refColumns,curColumns){
+ const edges=[];
+ for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
+  const a=names[i],b=names[j];
+  const refPairs=refColumns.map(t=>[t[a]||[],t[b]||[]]);
+  const ref=nwPearson(refPairs.flatMap(p=>p[0]),refPairs.flatMap(p=>p[1])),cur=nwPearson(curColumns[a]||[],curColumns[b]||[]);
+  if(ref===null&&cur===null)continue;
+  if(Math.max(Math.abs(ref??0),Math.abs(cur??0))<NW_LINK)continue;
+  const broken=ref!==null&&Math.abs(ref)>=NW_LINK&&(cur===null||Math.abs(cur-ref)>=NW_BREAK);
+  const fresh=(ref===null||Math.abs(ref)<NW_LINK)&&cur!==null&&Math.abs(cur)>=NW_LINK;
+  edges.push({a,b,ref:ref===null?null:Number(ref.toFixed(3)),cur:cur===null?null:Number(cur.toFixed(3)),state:broken?'broken':fresh?'new':'kept'});
+ }
+ return edges;
+}
+// Per sensor: 'problem' (a definite card), 'change' (only changes to review) or 'ok', from the result model.
+function nwStates(names,model,isChange){
+ const state=Object.fromEntries(names.map(n=>[n,'ok']));
+ for(const card of [...model.findings,...model.inFile]){
+  const col=card.observation?.column||card.column;
+  if(!(col in state))continue;
+  if(!isChange(card))state[col]='problem';else if(state[col]==='ok')state[col]='change';
+ }
+ return state;
+}
+// Runs of at least NW_EMPTY_RUN empty readings in a row, as 1-based record ranges.
+function nwEmptyRuns(values){
+ const runs=[];let start=-1;
+ for(let i=0;i<=values.length;i++){
+  if(i<values.length&&values[i]===null){if(start<0)start=i;continue;}
+  if(start>=0&&i-start>=NW_EMPTY_RUN)runs.push({from:start+1,to:i});
+  start=-1;
+ }
+ return runs;
+}
+// The events of the timeline, ordered by record: strong change points, the first record of every in-file finding and
+// every run of empty readings (a gap too short for the profile's empty-value finding still shows where it is).
+function nwEvents(names,profile,segments,curColumns={}){
+ const events=[],known=new Set(names);
+ for(const name of names)for(const run of nwEmptyRuns(curColumns[name]||[]))
+  events.push({column:name,record:run.from,last:run.to,count:run.to-run.from+1,kind:'empty_run'});
+ for(const seg of segments?.columns||[]){
+  if(!known.has(seg.column))continue;
+  if(seg.change?.evidence==='strong'&&Number.isInteger(seg.change.record))events.push({column:seg.column,record:seg.change.record,kind:'change'});
+ }
+ for(const f of profile?.findings||[]){
+  if(!known.has(f.column)||!NW_EVENT_CHECKS.includes(f.check))continue;
+  const recs=(f.records||[]).filter(Number.isInteger);
+  if(recs.length)events.push({column:f.column,record:Math.min(...recs),last:Math.max(...recs),count:f.count??recs.length,kind:f.check});
+ }
+ return events.sort((x,y)=>x.record-y.record||x.column.localeCompare(y.column)||x.kind.localeCompare(y.kind));
+}
+// The sensor whose evidence starts first, and the others in the order they follow, with the gap in records.
+function nwOrder(events){
+ const first=new Map();
+ for(const e of events)if(!first.has(e.column))first.set(e.column,e);
+ const list=[...first.values()];
+ return list.map((e,i)=>({column:e.column,record:e.record,kind:e.kind,after:i?e.record-list[0].record:0}));
+}
+function nwModel({names,refColumns,curColumns,model,profile,segments,records,isChange}){
+ const shown=names.slice(0,NW_MAX);
+ const events=nwEvents(shown,profile,segments,curColumns);
+ return {names:shown,cut:names.length-shown.length,records,states:nwStates(shown,model,isChange),
+  edges:nwCorrelations(shown,refColumns,curColumns),events,order:nwOrder(events)};
+}
+
+// ---------- drawing ----------
+const NW_NS='http://www.w3.org/2000/svg';
+function nwSvg(tag,attrs={},...kids){
+ const el=document.createElementNS(NW_NS,tag);
+ for(const [k,v] of Object.entries(attrs))if(v!==null&&v!==undefined)el.setAttribute(k,String(v));
+ for(const kid of kids.flat())if(kid!==null&&kid!==undefined)el.append(kid);
+ return el;
+}
+const nwR=v=>v===null?'—':Number(v).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2});
+function nwMap(net){
+ const W=420,H=300,cx=W/2,cy=H/2,rad=Math.min(W,H)/2-48,n=net.names.length;
+ const pos=Object.fromEntries(net.names.map((name,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;return [name,[cx+rad*Math.cos(a),cy+rad*Math.sin(a)]];}));
+ const lines=net.edges.map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b],w=1+3*Math.abs(e.ref??e.cur);
+  return nwSvg('line',{x1,y1,x2,y2,class:'nw-edge '+e.state,'stroke-width':w.toFixed(1)},
+   nwSvg('title',{},t('nw.edge.title',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})));});
+ const labels=net.edges.map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b];
+  return nwSvg('text',{x:((x1+x2)/2).toFixed(1),y:((y1+y2)/2-4).toFixed(1),class:'nw-edge-label '+e.state,'text-anchor':'middle'},nwR(e.ref)+' → '+nwR(e.cur));});
+ const nodes=net.names.map(name=>{const [x,y]=pos[name];
+  return nwSvg('g',{class:'nw-node '+net.states[name]},nwSvg('circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:9}),
+   nwSvg('text',{x:x.toFixed(1),y:(y+(y<cy?-16:24)).toFixed(1),'text-anchor':'middle'},snName(name)),
+   nwSvg('title',{},snName(name)+': '+t('nw.state.'+net.states[name])));});
+ return nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-map',role:'img','aria-label':t('nw.map.aria',{n:N(net.names.length),k:N(net.edges.length)})},lines,labels,nodes);
+}
+function nwTimeline(net){
+ const W=760,left=120,right=20,row=30,top=12,H=top+row*net.names.length+28,span=Math.max(net.records,1);
+ const x=r=>left+(W-left-right)*(r-1)/Math.max(span-1,1);
+ const rows=net.names.map((name,i)=>{const y=top+row*i+row/2;
+  const mine=net.events.filter(e=>e.column===name);
+  return nwSvg('g',{class:'nw-row'},
+   nwSvg('text',{x:left-8,y:y+4,'text-anchor':'end',class:'nw-row-label'},snName(name)),
+   nwSvg('line',{x1:left,y1:y,x2:W-right,y2:y,class:'nw-track'}),
+   ...mine.map(e=>e.kind==='change'
+    ?nwSvg('path',{d:`M${x(e.record).toFixed(1)} ${y-8} l6 -8 h-12 z`,class:'nw-mark change'},nwSvg('title',{},t('nw.ev.change',{n:N(e.record)})))
+    :nwSvg('rect',{x:x(e.record).toFixed(1),y:y-5,width:Math.max(3,x(e.last)-x(e.record)).toFixed(1),height:10,rx:2,class:'nw-mark '+e.kind},
+      nwSvg('title',{},e.kind==='empty_run'?t('nw.ev.empty',{n:N(e.count),from:N(e.record),to:N(e.last)})
+       :t('nw.ev.check',{check:t('pf.check.'+e.kind),from:N(e.record),to:N(e.last)})))));});
+ const ticks=[1,Math.round(span/4),Math.round(span/2),Math.round(3*span/4),span].filter((v,i,a)=>v>=1&&a.indexOf(v)===i);
+ const axis=nwSvg('g',{class:'nw-axis'},...ticks.map(v=>nwSvg('text',{x:x(v).toFixed(1),y:H-8,'text-anchor':'middle'},N(v))));
+ return nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-timeline',role:'img','aria-label':t('nw.tl.aria')},rows,axis);
+}
+function nwPanel(r){
+ const net=r?.net;
+ if(!net||net.names.length<2)return null;
+ const broken=net.edges.filter(e=>e.state==='broken'),order=net.order;
+ const orderText=order.length?t(order.length>1?'nw.first.more':'nw.first',{column:snName(order[0].column),n:N(order[0].record),
+  rest:order.slice(1).map(o=>t('nw.after',{column:snName(o.column),k:N(o.after)})).join(', ')}):t('nw.first.none');
+ return h('section',{class:'panel nw-panel','aria-labelledby':'nw-title'},
+  h('div',{class:'ch-head'},h('h2',{id:'nw-title',text:t('nw.title')}),
+   broken.length?chip(t('nw.broken.chip',{n:N(broken.length)}),'warn'):chip(t('nw.kept.chip'),'ok')),
+  h('p',{class:'hint',text:t('nw.x')}),
+  h('div',{class:'nw-grid'},
+   h('figure',{class:'nw-fig'},nwMap(net),h('figcaption',{class:'hint',text:net.edges.length?t('nw.map.cap'):t('nw.map.none')}),
+    h('ul',{class:'nw-key'},['kept','broken','new'].map(s=>h('li',{},h('span',{class:'nw-key-line '+s,'aria-hidden':'true'}),h('span',{text:t('nw.key.'+s)}))))),
+   h('figure',{class:'nw-fig'},nwTimeline(net),h('figcaption',{},h('strong',{text:orderText})),
+    h('p',{class:'hint',text:t('nw.tl.cap')}))),
+  broken.length?h('ul',{class:'nw-broken'},broken.map(e=>h('li',{text:t('nw.broken',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})}))):null,
+  net.cut?h('p',{class:'hint',text:t('nw.cut',{n:N(net.cut)})}):null);
+}
+
+if(typeof module!=='undefined')module.exports={NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};
