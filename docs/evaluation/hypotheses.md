@@ -44,7 +44,7 @@ Every probe threshold and the probe budget (`max_probes = 6`) are fixed in `docs
 | unit_change | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
 | calibration_offset | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
 | noise_increase | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
-| stuck_sensor | 30/30 = 100.0% [88.6–100.0] | 17/30 = 56.7% [39.2–72.6] | 0/30 = 0.0% [0.0–11.3] | 13/30 = 43.3% [27.4–60.8] | n/a | n/a |
+| stuck_sensor | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
 | sampling_config_change | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
 | partial_load | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
 | duplicate_delivery | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
@@ -54,7 +54,7 @@ Every probe threshold and the probe budget (`max_probes = 6`) are fixed in `docs
 | intermittent_loss | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] | n/a | n/a |
 | clean | n/a | n/a | n/a | n/a | 0/30 = 0.0% [0.0–11.3] | 0/30 = 0.0% [0.0–11.3] |
 | unmodelled_sign_flip | n/a | n/a | n/a | n/a | 30/30 = 100.0% [88.6–100.0] | 30/30 = 100.0% [88.6–100.0] |
-| unmodelled_amplitude | n/a | n/a | n/a | n/a | 30/30 = 100.0% [88.6–100.0] | 22/30 = 73.3% [55.5–85.8] |
+| unmodelled_amplitude | n/a | n/a | n/a | n/a | 30/30 = 100.0% [88.6–100.0] | 0/30 = 0.0% [0.0–11.3] |
 
 Verdicts, stop reasons and probes used per case (budget 6):
 
@@ -63,7 +63,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | unit_change | 30 | 3.00 | 3 | single_supported: 30 | resolved: 30 | none |
 | calibration_offset | 30 | 3.00 | 3 | single_supported: 30 | resolved: 30 | none |
 | noise_increase | 30 | 3.00 | 3 | single_supported: 30 | resolved: 30 | none |
-| stuck_sensor | 30 | 3.00 | 3 | single_supported: 17, multiple_supported: 13 | no_informative_probe: 20, resolved: 10 | calibration_offset/temp_c: 13 |
+| stuck_sensor | 30 | 3.00 | 3 | single_supported: 30 | resolved: 30 | none |
 | sampling_config_change | 30 | 1.00 | 1 | single_supported: 30 | resolved: 30 | none |
 | partial_load | 30 | 3.00 | 3 | single_supported: 30 | resolved: 30 | none |
 | duplicate_delivery | 30 | 2.00 | 2 | single_supported: 30 | resolved: 30 | none |
@@ -73,7 +73,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | intermittent_loss | 30 | 1.00 | 1 | single_supported: 30 | resolved: 30 | none |
 | clean | 30 | 0.00 | 0 | no_observations: 30 | no_observations: 30 | none |
 | unmodelled_sign_flip | 30 | 3.00 | 3 | single_supported: 30 | resolved: 30 | calibration_offset/pressure_kpa: 30 |
-| unmodelled_amplitude | 30 | 3.00 | 3 | none_supported: 8, single_supported: 22 | no_informative_probe: 8, resolved: 22 | noise_increase/temp_c: 22 |
+| unmodelled_amplitude | 30 | 3.00 | 3 | none_supported: 30 | no_informative_probe: 30 | none |
 
 ## Split: validation (18 groups)
 
@@ -82,7 +82,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | unit_change | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
 | calibration_offset | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
 | noise_increase | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
-| stuck_sensor | 18/18 = 100.0% [82.4–100.0] | 13/18 = 72.2% [49.1–87.5] | 0/18 = 0.0% [0.0–17.6] | 5/18 = 27.8% [12.5–50.9] | n/a | n/a |
+| stuck_sensor | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
 | sampling_config_change | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
 | partial_load | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
 | duplicate_delivery | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
@@ -92,7 +92,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | intermittent_loss | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] | n/a | n/a |
 | clean | n/a | n/a | n/a | n/a | 0/18 = 0.0% [0.0–17.6] | 0/18 = 0.0% [0.0–17.6] |
 | unmodelled_sign_flip | n/a | n/a | n/a | n/a | 18/18 = 100.0% [82.4–100.0] | 18/18 = 100.0% [82.4–100.0] |
-| unmodelled_amplitude | n/a | n/a | n/a | n/a | 18/18 = 100.0% [82.4–100.0] | 10/18 = 55.6% [33.7–75.4] |
+| unmodelled_amplitude | n/a | n/a | n/a | n/a | 18/18 = 100.0% [82.4–100.0] | 0/18 = 0.0% [0.0–17.6] |
 
 Verdicts, stop reasons and probes used per case (budget 6):
 
@@ -101,7 +101,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | unit_change | 18 | 3.00 | 3 | single_supported: 18 | resolved: 18 | none |
 | calibration_offset | 18 | 3.00 | 3 | single_supported: 18 | resolved: 18 | none |
 | noise_increase | 18 | 3.00 | 3 | single_supported: 18 | resolved: 18 | none |
-| stuck_sensor | 18 | 3.00 | 3 | single_supported: 13, multiple_supported: 5 | no_informative_probe: 12, resolved: 6 | calibration_offset/temp_c: 5 |
+| stuck_sensor | 18 | 3.00 | 3 | single_supported: 18 | resolved: 18 | none |
 | sampling_config_change | 18 | 1.00 | 1 | single_supported: 18 | resolved: 18 | none |
 | partial_load | 18 | 3.00 | 3 | single_supported: 18 | resolved: 18 | none |
 | duplicate_delivery | 18 | 2.00 | 2 | single_supported: 18 | resolved: 18 | none |
@@ -111,7 +111,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | intermittent_loss | 18 | 1.00 | 1 | single_supported: 18 | resolved: 18 | none |
 | clean | 18 | 0.00 | 0 | no_observations: 18 | no_observations: 18 | none |
 | unmodelled_sign_flip | 18 | 3.00 | 3 | single_supported: 18 | resolved: 18 | calibration_offset/pressure_kpa: 18 |
-| unmodelled_amplitude | 18 | 3.00 | 3 | none_supported: 8, single_supported: 10 | no_informative_probe: 8, resolved: 10 | noise_increase/temp_c: 10 |
+| unmodelled_amplitude | 18 | 3.00 | 3 | none_supported: 18 | no_informative_probe: 18 | none |
 
 ## Split: heldout (12 groups)
 
@@ -120,7 +120,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | unit_change | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
 | calibration_offset | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
 | noise_increase | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
-| stuck_sensor | 12/12 = 100.0% [75.8–100.0] | 4/12 = 33.3% [13.8–60.9] | 0/12 = 0.0% [0.0–24.2] | 8/12 = 66.7% [39.1–86.2] | n/a | n/a |
+| stuck_sensor | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
 | sampling_config_change | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
 | partial_load | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
 | duplicate_delivery | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
@@ -130,7 +130,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | intermittent_loss | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] | n/a | n/a |
 | clean | n/a | n/a | n/a | n/a | 0/12 = 0.0% [0.0–24.2] | 0/12 = 0.0% [0.0–24.2] |
 | unmodelled_sign_flip | n/a | n/a | n/a | n/a | 12/12 = 100.0% [75.8–100.0] | 12/12 = 100.0% [75.8–100.0] |
-| unmodelled_amplitude | n/a | n/a | n/a | n/a | 12/12 = 100.0% [75.8–100.0] | 7/12 = 58.3% [31.9–80.7] |
+| unmodelled_amplitude | n/a | n/a | n/a | n/a | 12/12 = 100.0% [75.8–100.0] | 0/12 = 0.0% [0.0–24.2] |
 
 Verdicts, stop reasons and probes used per case (budget 6):
 
@@ -139,7 +139,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | unit_change | 12 | 3.00 | 3 | single_supported: 12 | resolved: 12 | none |
 | calibration_offset | 12 | 3.00 | 3 | single_supported: 12 | resolved: 12 | none |
 | noise_increase | 12 | 3.00 | 3 | single_supported: 12 | resolved: 12 | none |
-| stuck_sensor | 12 | 3.00 | 3 | single_supported: 4, multiple_supported: 8 | no_informative_probe: 11, resolved: 1 | calibration_offset/temp_c: 8 |
+| stuck_sensor | 12 | 3.00 | 3 | single_supported: 12 | resolved: 12 | none |
 | sampling_config_change | 12 | 1.00 | 1 | single_supported: 12 | resolved: 12 | none |
 | partial_load | 12 | 3.00 | 3 | single_supported: 12 | resolved: 12 | none |
 | duplicate_delivery | 12 | 2.00 | 2 | single_supported: 12 | resolved: 12 | none |
@@ -149,7 +149,7 @@ Verdicts, stop reasons and probes used per case (budget 6):
 | intermittent_loss | 12 | 1.00 | 1 | single_supported: 12 | resolved: 12 | none |
 | clean | 12 | 0.00 | 0 | no_observations: 12 | no_observations: 12 | none |
 | unmodelled_sign_flip | 12 | 3.00 | 3 | single_supported: 12 | resolved: 12 | calibration_offset/pressure_kpa: 12 |
-| unmodelled_amplitude | 12 | 3.00 | 3 | none_supported: 5, single_supported: 7 | no_informative_probe: 5, resolved: 7 | noise_increase/temp_c: 7 |
+| unmodelled_amplitude | 12 | 3.00 | 3 | none_supported: 12 | no_informative_probe: 12 | none |
 
 ## Reading these numbers
 
@@ -162,7 +162,8 @@ Verdicts, stop reasons and probes used per case (budget 6):
 - A `resolved` stop or a `single_supported` verdict does not mean the supported hypothesis is correct. On development and validation the unmodelled sign flip ends `resolved` with `calibration_offset` as the only supported hypothesis: the loop settles confidently on a wrong mechanism when the true change is outside the catalog.
 - `clean` produces no observations at all on development and validation (stop reason `no_observations`), so no hypothesis is ever generated for it there. Its *any hypothesis* rate is therefore not evidence of a low false-support rate: clean never tests false support of a hypothesis.
 - Replanning adds nothing measurable on this corpus. On development and validation no scenario used more than 3 of the 6 probes, and during development a fixed probe order with statuses settled once at the end gave the same truth and wrong-support results, only with more probes. The "replanning disabled" mutant is exposed only because it also removes status updates.
-- `stuck_sensor` co-supports `calibration_offset` on `temp_c` in some development and validation cases, which lowers its *truth only supported* rate: the stuck run moves the mean by at least half a baseline sd while the spread ratio stays inside the offset band of `spread_ratio`.
-- Read the *other supported hypotheses* column with the probe rules: a stuck run moves the mean while the standard deviation can stay inside the `calibration_offset` band of `spread_ratio`, so both can be supported together; a sign flip keeps the spread and moves the mean by many baseline sd, which is what `spread_ratio` reads as a calibration offset; a larger seasonal amplitude raises the spread without moving the mean, which is what it reads as a noise increase. These are limits of the fixed probes, not tuned away.
+- `spread_ratio` measures the spread within segments when the change-point estimate finds one clear split (changed on 2026-12-22, see below). With that, `stuck_sensor` no longer co-supports `calibration_offset` and the larger seasonal amplitude no longer reads as a noise increase: the split separates the stuck or wider part, so the within-segment spread is not inside the offset or noise band.
+- Read the *other supported hypotheses* column with the probe rules: a sign flip keeps the spread and moves the mean by many baseline sd, which is what `spread_ratio` reads as a calibration offset. These are limits of the fixed probes, not tuned away.
+- The 2026-12-22 change came from a real-data result, not from these splits: an offset over half of a real file widened the whole-file spread, so larger offsets were less often classified (docs/evaluation/fault-size-curve.md). No threshold changed; only what `spread_ratio` measures. The held-out split had been scored before, so its new numbers are not an independent test of this change.
 - One case per group, groups generated independently; scenarios of the same group share one baseline, so rates across scenarios are not independent of each other.
 - Thresholds are not changed after the held-out split is scored; anything held-out reveals is reported as a weakness.

@@ -31,6 +31,7 @@ from aegisflow_dr.agents.registry import ROLES
 from aegisflow_dr.agents.runtime import Budget, Case, run_case, verify_record
 from aegisflow_dr.baseline import load_baseline
 from aegisflow_dr.pipeline import InputRejected
+from aegisflow_dr.sensor_team import corrected_copy
 
 HISTORY = 50
 STORE_FILE, STORE_REJECTED, STORE_FORMAT = "agent-runs.json", "agent-runs.rejected.json", "1"
@@ -308,6 +309,33 @@ class RunManager:
                                         "executed": False}
             self._persist()
             return dict(run.decisions)
+
+    def corrected_copy(self, run_id, payload):
+        """The analysed file with the approved A30 corrections applied, as a new copy, and its report.
+
+        The file must be the one this run analysed (same SHA-256); only proposals a person approved are applied; the
+        file given is not modified and nothing is written to disk. KeyError for an unknown run, InputRejected else."""
+        payload = _file(payload, "file", True, MAX_FILE_BYTES)
+        with self._cond:
+            run = self._get(run_id)
+            record, decisions = run.record, dict(run.decisions)
+            expected, baseline_name = run.meta.get("sha256"), run.meta.get("baseline")
+        if record is None:
+            raise InputRejected("The run has not finished")
+        if sha256(payload).hexdigest() != expected:
+            raise InputRejected("This is not the file the run analysed")
+        items = (record.get("approvals") or [{}])[0].get("items") or []
+        approved = [dict(item["params"]) for i, item in enumerate(items) if item.get("text_key") == "a30.correction"
+                    and decisions.get(str(i), {}).get("decision") == "approved"]
+        baseline = None
+        if baseline_name is not None and self._baselines is not None:
+            try:
+                baseline = self._baselines.get(baseline_name)
+            except KeyError:
+                baseline = None
+        copy, report = corrected_copy(payload, approved, baseline)
+        return copy, {**report, "run_id": run_id, "approved": len(approved), "made_at": _now(),
+                      "note": "Applied to a new copy; the analysed file is unchanged."}
 
     def records(self):
         """(record, decisions) of every finished run with a sealed record, oldest first."""

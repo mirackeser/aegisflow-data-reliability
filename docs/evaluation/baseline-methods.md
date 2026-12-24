@@ -4,7 +4,8 @@ Simple methods are strong baselines in time-series anomaly detection (Sarfraz et
 of them on the same planted faults and unmodified pairs as the [real-data trial](real-data-uci-air-quality.md), with
 one counting rule for all methods.
 
-Measured on 2026-12-13 at normal sensitivity. Tool: [`tools/baseline_methods.cjs`](../../tools/baseline_methods.cjs).
+Measured on 2026-12-13 at normal sensitivity, and again on 2026-12-22 after the spread-probe change (the tables show
+the new numbers; the change is described in [fault-size-curve.md](fault-size-curve.md)). Tool: [`tools/baseline_methods.cjs`](../../tools/baseline_methods.cjs).
 
 ## Methods
 
@@ -36,10 +37,10 @@ The two simple methods were not tuned; their only parameter is the rule itself.
 
 | Fault | Range | Three sigma | AegisFlow, any card | AegisFlow, problems |
 | --- | --- | --- | --- | --- |
-| Spike (+10 sd) | 2 | 10 | 5 | 19 |
-| Stuck sensor (24 h) | 0 | 0 | 7 | 14 |
-| Calibration offset (+2 sd) | 2 | 9 | 9 | 3 |
-| Unit error (× 10) | 6 | 10 | 7 | 17 |
+| Spike (+10 sd) | 2 | 10 | 5 | 17 |
+| Stuck sensor (24 h) | 0 | 0 | 7 | 12 |
+| Calibration offset (+2 sd) | 2 | 9 | 9 | 9 |
+| Unit error (× 10) | 6 | 10 | 7 | 15 |
 | Dropout (48 h empty) | 0 | 0 | 10 | 17 |
 | Duplicate rows (5) | 0 | 0 | 20 | 20 |
 | **All (of 120)** | **10 (8 %) [5–15]** | **29 (24 %) [17–33]** | **58 (48 %) [40–57]** | **90 (75 %) [67–82]** |
@@ -51,21 +52,24 @@ The two simple methods were not tuned; their only parameter is the rule itself.
 | Range | 10 | 12 | 0 | 242 |
 | Three sigma | 7 | 11 | 0 | 177 |
 | AegisFlow, any card | 10 | 13 | 0 | 256 |
-| AegisFlow, problems | 3 | 13 | 0 | 111 |
+| AegisFlow, problems | 5 | 13 | 0 | 121 |
 
 ## What it shows
 
 - **The simple methods flag most columns on healthy real data.** Two weeks of hourly air-quality data rarely stay within
   the previous two weeks' range: the range method flags a median of 10 of 13 columns on unmodified pairs, three sigma 7.
   A fault on an already flagged column adds nothing, so they find few planted faults (10 and 29 of 120).
-- **AegisFlow's problem group separates better.** It flags a median of 3 columns on unmodified pairs and finds 90 of 120
+- **AegisFlow's problem group separates better.** It flags a median of 5 columns on unmodified pairs and finds 90 of 120
   planted faults with the same per-column rule. With its changes to review included it flags a median of 10 columns,
   like the range method; that is why the changes are folded.
 - **Structural faults need structural checks.** Stuck values, empty stretches and duplicate rows stay inside the
-  reference's range; the value methods find none of them, AegisFlow finds 14, 17 and 20.
-- **The exception is the calibration offset.** Three sigma finds 9 of 20 and AegisFlow's problem group 3: an offset of
-  2 sd over half a window is mostly a change to review in AegisFlow (see [fault-size-curve.md](fault-size-curve.md) for
-  why a partial offset is not read as an offset).
+  reference's range; the value methods find none of them, AegisFlow finds 12, 17 and 20.
+- **Calibration offsets after the change.** Before 2026-12-22, three sigma found 9 of 20 offsets and AegisFlow's
+  problem group 3, because an offset over half a window was read as more noise. With the spread measured on each side
+  of a clear change point, the problem group finds 9, like three sigma.
+- **The cost of the change.** The problem group now flags more columns on unmodified pairs (median 5 instead of 3, 121
+  column flags instead of 111). A fault on a column that is already flagged counts as missed, so spikes (19 to 17),
+  stuck values (14 to 12) and unit errors (17 to 15) lost two each; the total stays 90 of 120.
 
 ## Limits
 

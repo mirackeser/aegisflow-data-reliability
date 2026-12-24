@@ -373,8 +373,31 @@ class ProbeMeasurementTests(unittest.TestCase):
         self.assertEqual(measured, {"r": 10.0, "sd_ratio": 10.0})
         self.assertEqual(outcomes, {"unit_change": "supports"})
         measured, outcomes = hy._spread_ratio(view(numeric_base(mean=8.0, sd=10.0), ["v"], rows), "v")
-        self.assertEqual(measured, {"sd_ratio": 1.0, "mean_shift_sd": 0.2})
+        self.assertEqual(measured, {"sd_ratio": 1.0, "mean_shift_sd": 0.2, "split_at": None})
         self.assertEqual(outcomes, {"calibration_offset": NEUTRAL, "noise_increase": "refutes"})
+
+    def test_an_offset_inside_the_file_is_measured_within_segments(self):
+        import random
+        rng = random.Random(7)
+        for size in (2.0, 3.0):
+            rows = [["%.6f" % (rng.gauss(0, 1) + (size if i >= 168 else 0))] for i in range(336)]
+            measured, outcomes = hy._spread_ratio(view(numeric_base(mean=0.0, sd=1.0), ["v"], rows), "v")
+            self.assertTrue(160 <= measured["split_at"] <= 180, measured)
+            self.assertTrue(0.8 <= measured["sd_ratio"] <= 1.25, measured)
+            self.assertGreaterEqual(measured["mean_shift_sd"], 0.5 * size)
+            self.assertEqual(outcomes, {"calibration_offset": "supports", "noise_increase": "refutes"})
+
+    def test_whole_file_noise_and_offset_keep_the_whole_file_spread(self):
+        import random
+        rng = random.Random(11)
+        noisy = [["%.6f" % rng.gauss(0, 2)] for _ in range(336)]
+        measured, outcomes = hy._spread_ratio(view(numeric_base(mean=0.0, sd=1.0), ["v"], noisy), "v")
+        self.assertIsNone(measured["split_at"])
+        self.assertEqual(outcomes["noise_increase"], "supports")
+        shifted = [["%.6f" % (rng.gauss(0, 1) + 3)] for _ in range(336)]
+        measured, outcomes = hy._spread_ratio(view(numeric_base(mean=0.0, sd=1.0), ["v"], shifted), "v")
+        self.assertIsNone(measured["split_at"])
+        self.assertEqual(outcomes["calibration_offset"], "supports")
 
     def test_undefined_inputs_give_null_and_neutral(self):
         rows = [["1"], ["3"]]
@@ -382,7 +405,7 @@ class ProbeMeasurementTests(unittest.TestCase):
         self.assertEqual(measured, {"r": None, "sd_ratio": None})
         self.assertEqual(outcomes, {"unit_change": NEUTRAL})
         measured, outcomes = hy._spread_ratio(view(numeric_base(sd=0.0), ["v"], rows), "v")
-        self.assertEqual(measured, {"sd_ratio": None, "mean_shift_sd": None})
+        self.assertEqual(measured, {"sd_ratio": None, "mean_shift_sd": None, "split_at": None})
         self.assertEqual(set(outcomes.values()), {NEUTRAL})
         for probe in (hy._scale_ratio, hy._spread_ratio):
             for header, cells in ((["v"], [[""], ["x"]]), (["w"], [["1"], ["2"]])):
@@ -392,7 +415,7 @@ class ProbeMeasurementTests(unittest.TestCase):
         measured, outcomes = hy._scale_ratio(view({"numeric": {}, "references": []}, ["v"], rows), "v")
         self.assertEqual(measured, {"r": None, "sd_ratio": None})
         measured, outcomes = hy._spread_ratio(view({"numeric": {}, "references": []}, ["v"], rows), "v")
-        self.assertEqual(measured, {"sd_ratio": None, "mean_shift_sd": None})
+        self.assertEqual(measured, {"sd_ratio": None, "mean_shift_sd": None, "split_at": None})
         measured, _ = hy._flat_share(view(numeric_base(), ["v"], [[""], ["a"]]), "v")
         self.assertEqual(measured, {"share": None})
         measured, _ = hy._empty_runs(view(numeric_base(), ["v"], [["1"]]), "v")

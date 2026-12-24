@@ -629,7 +629,7 @@ function incUpdateFindings(d,view){
    h('td',{text:ccFindingSentence(f)}),h('td',{},h('span',{text:incAt(f.first_t)}),h('small',{text:t('cc.ev.source.'+f.source)})))))));
 }
 function incProbeLine(p,ruled){
- const values=p.measured?Object.entries(p.measured).map(([k,v])=>`${tt('hy.m.'+k,k)} ${v===null?t('hy.m.undefined'):ccNum(v,3)}`).join(', '):null;
+ const values=p.measured?Object.entries(p.measured).filter(([k,v])=>!(k==='split_at'&&v===null)).map(([k,v])=>`${tt('hy.m.'+k,k)} ${v===null?t('hy.m.undefined'):ccNum(v,3)}`).join(', '):null;
  const head=t('hy.probe.'+p.probe)+(p.column?' · '+p.column:'');
  const text=p.outcome?t('inc.probe.'+p.outcome,{probe:head}):t('inc.probe.mixed',{probe:head,n:N(p.concerned),s:N(p.supports),r:N(p.refutes),u:N(p.neutral)});
  return h('li',{class:'inc-probe '+(p.outcome?HY_OUTCOME_STATUS[p.outcome]:'mixed')},p.outcome?hyIcon(HY_OUTCOME_STATUS[p.outcome]):null,

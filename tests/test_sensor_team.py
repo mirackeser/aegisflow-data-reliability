@@ -14,6 +14,7 @@ from aegisflow_dr.baseline import build_baseline, compare
 from aegisflow_dr.hypotheses import investigate, observations_from
 from aegisflow_dr.pipeline import InputRejected
 from aegisflow_dr.profiling import profile_csv
+from aegisflow_dr.segments import describe
 
 AS_OF = "2026-01-02T02:40:00"
 
@@ -134,18 +135,24 @@ class Duties(unittest.TestCase):
     def test_corrections_sandbox_and_regression(self):
         for payload, operation in ((sensor_csv(scale=10), "divide"), (sensor_csv(offset=3), "subtract")):
             profile = profile_csv(payload)
-            fix = S.corrections(investigate(BASELINE, payload, as_of=AS_OF), BASELINE, profile)
-            self.assertEqual([c["operation"] for c in fix["corrections"]], [operation])
+            evidence = describe(BASELINE, payload, [REFERENCE])
+            fix = S.corrections(investigate(BASELINE, payload, as_of=AS_OF), BASELINE, profile, evidence)
+            self.assertEqual([(c["operation"], c["from_record"]) for c in fix["corrections"]], [(operation, 1)])
             trial = S.sandbox(BASELINE, payload, fix["corrections"], as_of=AS_OF)
             self.assertEqual(trial["still_flagged"], [])
             self.assertTrue(S.regression(trial, profile)["passed"])
+            # Without A20's evidence nothing is corrected automatically: the item goes to a person.
+            unproven = S.corrections(investigate(BASELINE, payload, as_of=AS_OF), BASELINE, profile)
+            self.assertEqual((unproven["corrections"], [m["reason"] for m in unproven["manual"] if m["reason"] != "not_correctable"]),
+                             ([], ["no_change_point_evidence"]))
         record = {"hypotheses": [{"status": "refuted", "column": "temp_c", "mechanism": "unit_change"},
                                  {"status": "supported", "column": "temp_c", "mechanism": "noise_increase"},
                                  {"status": "supported", "column": "temp_c", "mechanism": "unit_change"},
                                  {"status": "supported", "column": "gone", "mechanism": "calibration_offset"}]}
-        fix = S.corrections(record, BASELINE, profile_csv(REFERENCE))
-        self.assertEqual((fix["corrections"], [m["mechanism"] for m in fix["manual"]]),
-                         ([], ["noise_increase", "unit_change", "calibration_offset"]))
+        fix = S.corrections(record, BASELINE, profile_csv(REFERENCE), describe(BASELINE, REFERENCE, [REFERENCE]))
+        self.assertEqual((fix["corrections"], [(m["mechanism"], m["reason"]) for m in fix["manual"]]),
+                         ([], [("noise_increase", "not_correctable"), ("unit_change", "no_power_of_ten"),
+                               ("calibration_offset", "not_correctable")]))
         holes = sensor_csv(offset=3, edit=lambda i, c: c[:1] + ([""] if i == 2 else c[1:2]) + c[2:])
         trial = S.sandbox(BASELINE, holes, [{"column": "temp_c", "operation": "subtract", "value": 3.0},
                                             {"column": "flow_lpm", "operation": "divide", "value": 10.0}], as_of=AS_OF)
@@ -155,6 +162,141 @@ class Duties(unittest.TestCase):
         self.assertTrue(verdict["new_findings"])
         with self.assertRaises(InputRejected):
             S.sandbox(BASELINE, holes, [])
+
+    def test_an_offset_inside_the_file_is_corrected_only_from_where_it_starts(self):
+        for start, size in ((100, 3.0), (150, 3.0), (200, 2.0)):
+            def late(i, cells):
+                return cells[:1] + ["%.3f" % (float(cells[1]) + (size if i >= start else 0))] + cells[2:]
+            payload, original = sensor_csv(edit=late), sensor_csv()
+            kept = bytes(payload)
+            profile = profile_csv(payload)
+            evidence = describe(BASELINE, payload, [REFERENCE])
+            fix = S.corrections(investigate(BASELINE, payload, as_of=AS_OF), BASELINE, profile, evidence)
+            [item] = fix["corrections"]
+            self.assertEqual((item["column"], item["operation"]), ("temp_c", "subtract"))
+            self.assertLessEqual(abs(item["from_record"] - (start + 1)), 3, (start, item))
+            self.assertAlmostEqual(item["value"], size, delta=0.15)  # the estimate against the planted offset
+            fixed = [line.split(",") for line in S._apply(payload, [item]).decode().splitlines()[1:]]
+            clean = [line.split(",") for line in original.decode().splitlines()[1:]]
+            # Other sensors and the time column are unchanged, and so are the records before the correction starts.
+            self.assertEqual([r[:1] + r[2:] for r in fixed], [r[:1] + r[2:] for r in clean])
+            self.assertEqual([r[1] for r in fixed[:item["from_record"] - 1]],
+                             [line.split(",")[1] for line in payload.decode().splitlines()[1:item["from_record"]]])
+            # After the correction the series is back near the healthy one: mean error well under the offset.
+            error = [abs(float(a[1]) - float(b[1])) for a, b in zip(fixed, clean)]
+            self.assertLess(sum(error) / len(error), 0.1 * size)
+            trial = S.sandbox(BASELINE, payload, [item], as_of=AS_OF)
+            self.assertEqual((trial["cleared"], trial["still_flagged"]), (["temp_c"], []))
+            self.assertFalse(trial["original_changed"])
+            self.assertEqual(payload, kept)  # the file handed in is not modified
+            self.assertTrue(S.regression(trial, profile)["passed"])
+
+    def test_a_sensor_that_lags_behind_its_partner_is_a_timing_shift(self):
+        import math
+        import random
+
+        def pair(seed, lag, n=400):
+            rng = random.Random(seed)
+            base = [math.sin(2 * math.pi * i / 24) + 0.3 * math.sin(2 * math.pi * i / 7) + rng.gauss(0, 0.1)
+                    for i in range(n + 40)]
+            rows = ["ts,a,b"] + ["2026-01-01T00:00:00+00:00,%.4f,%.4f" % (base[i + 20], 2 * base[i + 20 - lag] + rng.gauss(0, 0.1))
+                                 for i in range(n)]
+            return ("\n".join(rows) + "\n").encode()
+        references = [pair(1, 0), pair(2, 0)]
+        for lag in (3, 5, -4):
+            found = S.cross_sensor(references, pair(10 + lag, lag))
+            [item] = found["related_pairs"]
+            self.assertEqual((item["reference_lag"], item["current_lag"], item["timing_shift"]), (0, lag, True), lag)
+            self.assertGreater(abs(item["current_r_at_lag"]), abs(item["current_r_at_reference_lag"]) + 0.1)
+            self.assertEqual(found["timing_shifts"], [["a", "b"]])
+        for seed in (20, 21, 22):  # in step, as in the references
+            found = S.cross_sensor(references, pair(seed, 0))
+            self.assertEqual((found["timing_shifts"], found["related_pairs"][0]["current_lag"]), ([], 0), seed)
+        self.assertEqual(S.cross_sensor(references, pair(30, 1))["timing_shifts"], [])  # one record: below LAG_MIN
+        self.assertEqual(found["lag_rule"], {"max_lag": 12, "values": 4000, "min_lag_change": 2, "min_r_gain": 0.1})
+
+    def test_a_whole_file_correction_needs_every_quarter_to_agree(self):
+        column = {"column": "temp_c", "change": None, "quarter_means": [23.0, 23.1, 22.9, 23.0]}
+        evidence = {"columns": [column]}
+        self.assertTrue(S._whole_file(evidence, "temp_c", "calibration_offset", 20.0, 23.0))
+        for quarters in ([20.0, 23.0, 24.0, 24.0], [20.4, 21.2, 22.0, 22.8], [23.0, 23.0, 23.0, None]):
+            self.assertFalse(S._whole_file({"columns": [{**column, "quarter_means": quarters}]}, "temp_c",
+                                           "calibration_offset", 20.0, 22.0), quarters)
+        self.assertTrue(S._whole_file({"columns": [{**column, "quarter_means": [200, 210, 190, 205]}]}, "temp_c",
+                                      "unit_change", 20.0, 201.0))
+        self.assertFalse(S._whole_file({"columns": [{**column, "quarter_means": [20, 210, 190, 205]}]}, "temp_c",
+                                       "unit_change", 20.0, 156.0))
+        self.assertFalse(S._whole_file({"columns": []}, "temp_c", "calibration_offset", 20.0, 23.0))
+
+    def test_a_whole_file_shift_the_quarters_disagree_with_goes_to_a_person(self):
+        payload = sensor_csv(offset=3)
+        evidence = describe(BASELINE, payload, [REFERENCE])
+        temp = next(c for c in evidence["columns"] if c["column"] == "temp_c")
+        split = {**evidence, "columns": [{**temp, "change": None, "quarter_means": [20.0, 20.0, 23.0, 23.0]}]}
+        fix = S.corrections(investigate(BASELINE, payload, as_of=AS_OF), BASELINE, profile_csv(payload), split)
+        self.assertEqual([c for c in fix["corrections"] if c["column"] == "temp_c"], [])
+        self.assertIn(("temp_c", "not_whole_file"), [(m["column"], m["reason"]) for m in fix["manual"]])
+        self.assertEqual(S._change_of({"columns": []}, "temp_c"), (None, "no_change_point_evidence"))
+
+    def test_an_approved_correction_makes_a_copy_with_its_report(self):
+        payload = sensor_csv(offset=3)
+        kept = bytes(payload)
+        fix = {"column": "temp_c", "operation": "subtract", "value": 3.0, "from_record": 101}
+        copy, report = S.corrected_copy(payload, [fix], BASELINE)
+        self.assertEqual(payload, kept)
+        [entry] = report["corrections"]
+        self.assertEqual((entry["from_record"], entry["records_changed"], entry["records_before_unchanged"]), (101, 200, True))
+        before, after = entry["corrected_part"]["before"], entry["corrected_part"]["after"]
+        self.assertAlmostEqual(before["mean"] - after["mean"], 3.0, places=3)
+        self.assertAlmostEqual(before["mean_minus_reference"] - after["mean_minus_reference"], 3.0, places=3)
+        self.assertEqual((before["count"], round(before["sd"], 3)), (200, round(after["sd"], 3)))  # a shift keeps the spread
+        self.assertEqual((report["other_columns_unchanged"], report["original_changed"]), (True, False))
+        self.assertNotEqual(report["copy_sha256"], report["original_sha256"])
+        # A unit change divides; without a baseline there is no difference from the reference.
+        scaled = sensor_csv(scale=10)
+        copy, report = S.corrected_copy(scaled, [{"column": "pressure_kpa", "operation": "divide", "value": 10, "from_record": 1}])
+        whole = report["corrections"][0]["whole_column"]
+        self.assertAlmostEqual(whole["before"]["mean"] / whole["after"]["mean"], 10.0, places=3)
+        self.assertNotIn("mean_minus_reference", whole["after"])
+        with self.assertRaises(InputRejected):
+            S.corrected_copy(payload, [])
+        # Records with no value are not counted; a part with no value at all has no statistics.
+        empty = sensor_csv(offset=3, edit=lambda i, cells: cells[:1] + ([""] if i >= 250 else cells[1:2]) + cells[2:])
+        _, report = S.corrected_copy(empty, [{**fix, "from_record": 260}], BASELINE)
+        entry = report["corrections"][0]
+        self.assertEqual((entry["records_changed"], entry["corrected_part"]), (0, {"before": None, "after": None}))
+        self.assertEqual(entry["whole_column"]["before"]["count"], 250)
+
+    def test_a_drift_is_never_corrected_automatically(self):
+        for size in (2.0, 3.0, 4.0):
+            def drift(i, cells):
+                return cells[:1] + ["%.3f" % (float(cells[1]) + size * i / 335)] + cells[2:]
+            payload = sensor_csv(edit=drift)
+            evidence = describe(BASELINE, payload, [REFERENCE])
+            fix = S.corrections(investigate(BASELINE, payload, as_of=AS_OF), BASELINE, profile_csv(payload), evidence)
+            self.assertEqual([c for c in fix["corrections"] if c["column"] == "temp_c"], [], size)
+            self.assertIn(("calibration_offset", "gradual_change"), [(m["mechanism"], m["reason"]) for m in fix["manual"]])
+
+    def test_a30_sends_uncertain_or_gradual_changes_to_a_person(self):
+        payload = sensor_csv(offset=3)
+        record = investigate(BASELINE, payload, as_of=AS_OF)
+        evidence = describe(BASELINE, payload, [REFERENCE])
+        temp = next(c for c in evidence["columns"] if c["column"] == "temp_c")
+        for value, reason in (("uncertain", "change_point_uncertain"), ("within_reference", "change_point_uncertain"),
+                              ("unchecked", "change_point_uncertain")):
+            changed = {**evidence, "columns": [{**temp, "change": {**(temp["change"] or {}), "evidence": value,
+                                                                   "shape": "step", "flat_sides": True}}]}
+            fix = S.corrections(record, BASELINE, profile_csv(payload), changed)
+            self.assertEqual(fix["corrections"], [])
+            self.assertIn(("calibration_offset", reason), [(m["mechanism"], m["reason"]) for m in fix["manual"]])
+        sloped = {**evidence, "columns": [{**temp, "change": {**(temp["change"] or {}), "evidence": "strong",
+                                                              "shape": "step", "flat_sides": False}}]}
+        fix = S.corrections(record, BASELINE, profile_csv(payload), sloped)  # a step whose later side still drifts
+        self.assertIn(("calibration_offset", "gradual_change"), [(m["mechanism"], m["reason"]) for m in fix["manual"]])
+        gradual = {**evidence, "columns": [{**temp, "change": {**(temp["change"] or {}), "evidence": "strong",
+                                                               "shape": "gradual"}}]}
+        fix = S.corrections(record, BASELINE, profile_csv(payload), gradual)
+        self.assertIn(("calibration_offset", "gradual_change"), [(m["mechanism"], m["reason"]) for m in fix["manual"]])
 
 
 def sensor_run(payload, **kwargs):

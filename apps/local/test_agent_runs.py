@@ -198,6 +198,44 @@ class RunManagerTests(unittest.TestCase):
         with self.assertRaises(KeyError):
             manager.decide('nope', 0, 'approved')
 
+    def test_an_approved_correction_makes_a_new_copy_and_leaves_the_file_alone(self):
+        payload = b"ts,t,p\n" + b"".join(b"2026-01-01T%02d:00:00,%d.0,5.0\n" % (i, 20 + (3 if i >= 10 else 0))
+                                         for i in range(20))
+        kept = bytes(payload)
+        fix = {'column': 't', 'operation': 'subtract', 'value': 3.0, 'from_record': 11, 'mechanism': 'calibration_offset',
+               'executed': False}
+        items = [{'agent': 'A29', 'text_key': 'a29.option', 'params': {}},
+                 {'agent': 'A30', 'text_key': 'a30.correction', 'params': fix},
+                 {'agent': 'A30', 'text_key': 'a30.correction', 'params': {**fix, 'column': 'p', 'from_record': 1}}]
+        runner = GatedRunner(approvals=[{'agent': 'A33', 'decision': 'pending', 'executed': False, 'items': items}])
+        manager, _ = self.manager(runner)
+        run_id = manager.start(payload, team='sensor')
+        with self.assertRaises(InputRejected):  # not finished
+            manager.corrected_copy(run_id, payload)
+        runner.release.set()
+        finish(manager, run_id)
+        with self.assertRaises(InputRejected):  # nothing approved yet
+            manager.corrected_copy(run_id, payload)
+        manager.decide(run_id, 1, 'approved')
+        manager.decide(run_id, 2, 'rejected')
+        with self.assertRaises(InputRejected):  # another file than the analysed one
+            manager.corrected_copy(run_id, payload + b"2026-01-02T00:00:00,1.0,1.0\n")
+        with self.assertRaises(KeyError):
+            manager.corrected_copy('run-unknown', payload)
+        copy, report = manager.corrected_copy(run_id, payload)
+        rows = [line.split(',') for line in copy.decode().splitlines()[1:]]
+        self.assertEqual([float(r[1]) for r in rows], [20.0] * 20)  # only the approved item, from record 11 on
+        self.assertEqual([r[2] for r in rows], ['5.0'] * 20)  # the rejected one is not applied
+        self.assertEqual(payload, kept)
+        [entry] = report['corrections']
+        self.assertEqual((entry['from_record'], entry['records_changed'], entry['records_before_unchanged']), (11, 10, True))
+        self.assertEqual((entry['corrected_part']['before']['mean'], entry['corrected_part']['after']['mean']), (23.0, 20.0))
+        self.assertEqual((entry['whole_column']['before']['mean'], entry['whole_column']['after']['sd']), (21.5, 0.0))
+        self.assertEqual((report['approved'], report['other_columns_unchanged'], report['original_changed']), (1, True, False))
+        self.assertEqual(report['original_sha256'], __import__('hashlib').sha256(payload).hexdigest())
+        self.assertEqual(report['copy_sha256'], __import__('hashlib').sha256(copy).hexdigest())
+        self.assertNotIn('mean_minus_reference', entry['corrected_part']['before'])  # no baseline in this run
+
     def test_settings_are_checked(self):
         for kwargs in ({'history': 0}, {'model_factory': None}, {'runner': 'run_case'}):
             with self.assertRaises(ValueError):
@@ -313,6 +351,19 @@ class AgentHttpTests(unittest.TestCase):
         status, body, _ = self.post('/api/agents/run', {'csv_b64': base64.b64encode(ORDERS).decode(), 'name': 'o.csv'})
         self.assertEqual(status, 202)
         return json.loads(body)['run_id']
+
+    def test_corrected_copy_endpoint(self):
+        run_id = self.start()
+        self.runner.release.set()
+        finish(self.workbench.agents, run_id)
+        body = {'run_id': run_id, 'csv_b64': base64.b64encode(ORDERS).decode()}
+        status, raw, _ = self.post('/api/corrections/copy', body)
+        self.assertEqual((status, json.loads(raw)['error']), (422, 'INPUT_REJECTED'))  # nothing approved
+        self.assertEqual(self.post('/api/corrections/copy', {**body, 'run_id': 'run-' + '0' * 24})[0], 404)
+        self.assertEqual(self.post('/api/corrections/copy', b'[]')[0], 400)
+        self.assertEqual(self.post('/api/corrections/copy', {**body, 'csv_b64': 7})[0], 422)  # like every endpoint's base64
+        self.assertEqual(self.call('/api/corrections/copy', 'POST', {'Content-Type': 'application/json'},
+                                   json.dumps(body).encode())[0], 403)
 
     def test_flow_page_and_script_are_served(self):
         status, body, headers = self.call('/flow')

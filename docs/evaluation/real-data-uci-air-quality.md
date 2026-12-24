@@ -98,9 +98,9 @@ threshold of 1 as above, measured at normal on the 26 pairs below (`shift_sizes`
 
 | Distribution shifts | Mean shift ÷ reference range | Changes to review |
 | --- | --- | --- |
-| Unmodified: 132 | 0.02 to 0.96 | 99 (the other 33 have a probe-supported mechanism) |
+| Unmodified: 132 | 0.02 to 0.96 | 85 (the other 47 have a probe-supported mechanism) |
 | Planted ×10 unit errors: 12 | 1.03 to 4.21 | 0 (before this rule: 12) |
-| Planted +2 SD offsets: 11 | 0.10 to 0.32 | 9 |
+| Planted +2 SD offsets: 11 | 0.10 to 0.32 | 2 |
 
 No month file in the table at the top has a distribution shift above 1 against March.
 
@@ -131,11 +131,11 @@ The dataset has no fault labels, so faults were planted into it, and their place
 | --- | --- | --- | --- |
 | Spike | 16 (15) | 16 (16) | 18 (17) |
 | Stuck | 18 (17) | 19 (17) | 19 (17) |
-| Offset | 14 (4) | 13 (4) | 13 (4) |
+| Offset | 14 (11) | 13 (11) | 13 (11) |
 | Unit (×10) | 20 (20) | 19 (17) | 20 (19) |
 | Dropout | 19 (19) | 19 (19) | 19 (19) |
 | Duplicate rows | 20 (20) | 20 (20) | 20 (20) |
-| **All** | **107 (95) / 120** | **106 (93) / 120** | **109 (96) / 120** |
+| **All** | **107 (102) / 120** | **106 (100) / 120** | **109 (103) / 120** |
 
 With the spike-size comparison switched off, normal finds 17 of the 20 spikes (16 with it on): a spike larger than the
 reference's whole range is never left uncounted.
@@ -144,9 +144,9 @@ reference's whole range is never left uncounted.
 
 | Sensitivity | All findings, median (largest) | Problems | Changes to review |
 | --- | --- | --- | --- |
-| Sensitive | 14 (32) | 3 (15) | 9 (23) |
-| Normal | 14 (32) | 3 (15) | 10 (23) |
-| Loose | 12 (30) | 3 (15) | 9 (22) |
+| Sensitive | 14 (32) | 5 (15) | 9 (22) |
+| Normal | 14 (32) | 5 (15) | 9 (22) |
+| Loose | 12 (30) | 5 (15) | 8 (21) |
 
 Cards at normal, 373 in all:
 
@@ -160,7 +160,7 @@ Cards at normal, 373 in all:
 | Role change | 1 | 1 |
 
 What this shows:
-- **Problems:** 117 of the 373 cards over the 26 pairs. These are mostly the analysers' outages (empty values), the
+- **Problems:** 131 of the 373 cards over the 26 pairs (117 before the 2026-12-22 spread-probe change). These are mostly the analysers' outages (empty values), the
   `-200` gaps, and distribution shifts with a probe-supported mechanism.
 - **Changes to review:** largely weather and season, which change from one fortnight to the next.
 - **No labels.** Without labels, true and false alarms cannot be told apart.
@@ -183,6 +183,25 @@ rule:
 
 The rule applies to the reference as well. The reference then has fewer level shifts of its own, so a jump in the new
 file is left uncounted less often; this is why some card counts went up although the check itself became stricter.
+
+## What the spread-probe change did
+
+On 2026-12-22 the spread-ratio probe started measuring the spread inside the two parts of one clear change point
+(diagnosed in [fault-size-curve.md](fault-size-curve.md): an offset over half of the file widened the whole-file
+spread, so it read as more noise). Everything in the two tables above was measured again with it. Compared with the
+previous probe:
+
+| Measure | Before | After |
+| --- | --- | --- |
+| Planted faults found at sensitive / normal / loose (under Problems) | 107 (95) / 106 (93) / 109 (96) | 107 (102) / 106 (100) / 109 (103) |
+| Planted offsets under Problems, sensitive / normal / loose | 4 / 4 / 4 of 20 | 11 / 11 / 11 of 20 |
+| Unmodified pairs at normal: problems, median (largest) | 3 (15) | 5 (15) |
+| Unmodified cards at normal that are problems | 117 of 373 | 131 of 373 |
+| Unmodified distribution shifts with a probe-supported mechanism | 33 of 132 | 47 of 132 |
+
+What is found did not change, only what counts as a problem. On unmodified data 14 more cards are problems, in 12 of
+the 26 pairs (fewer in 3). These data have no labels, so whether those 14 are real faults is not known; the change
+was made for planted offsets, after their results were seen.
 
 ## Limits of this trial
 

@@ -1,0 +1,59 @@
+# Demo rehberi
+
+Sunumda sistemi baştan sona göstermek için adımlar. Bütün dosyalar sentetiktir (üretilmiş veri; fabrika verisi değil).
+Her şey bilgisayarda çalışır, internet gerekmez.
+
+## Başlatma
+
+```bash
+python3 apps/local/workbench.py --state-dir /tmp/aegis-sunum --open
+```
+
+Tarayıcı oturum açılmış olarak açılır. Yerel model (Ollama) açıksa ajanların model rolleri de çalışır; kapalıysa kural
+tabanlı roller yine çalışır, model rolleri "kanıt gerekli" der.
+
+## 1. Kalibrasyon kayması ve onaylı düzeltme (yaklaşık 3 dk)
+
+1. **Analiz** sayfasında "Kalibrasyon kayması" örneğine bas.
+2. Sonuç turuncu, "1 sorun bulundu": temp_c referanstan kaymış. Ajan paneli 36 rolün çalışmasını gösterir.
+3. Aşağıda **Önerilen düzeltme** kutusu: "temp_c: 3,22 çıkar (kalibrasyon kayması)", "Kopyada denendi: temp_c bulgusu
+   kalktı. Yeni bulgu çıkmadı."
+4. **Onayla** → **Düzeltilmiş kopyayı hazırla**. Ekranda: 400 değer düzeltildi, ortalama 23,2281 → 20,0077, diğer
+   sütunlar ve kayıtlar aynı, dosyanın SHA-256 değeri değişmedi (öncesinde ve sonrasında okundu).
+5. **Düzeltilmiş kopyayı indir (CSV)** ve **Düzeltme raporunu indir (JSON)**.
+
+Vurgulanacak nokta: ajan hiçbir şeyi kendisi uygulamaz. Kararı insan verir. Yüklenen dosya hiç değişmez. Kopya
+yalnızca o çalıştırmanın analiz ettiği dosyadan (SHA-256 ile kontrol edilir) hazırlanır.
+
+## 2. Dosyanın ortasında başlayan kayma (yaklaşık 1 dk)
+
+Referans: `apps/local/examples/reference.csv`, yeni dosya: `docs/demo/sentetik_ara_kayma.csv`.
+Sonuç sarı: "İncelenmesi gereken 1 değişim var". Seviye 201. kayıtta değişiyor, ani bir basamak. Sabit kontroller bunu
+sorun saymaz; değişim noktası analizi (A20) yerini bulur.
+
+## 3. Sensör saatinin kayması (yaklaşık 1 dk)
+
+Referans: `docs/demo/sentetik_iliskili_referans.csv`, yeni dosya: `docs/demo/sentetik_saat_kaymasi.csv`.
+Sabit kontrollerin hepsi geçer (13/13). Ajanlar bitince sonuç sarıya döner. **Sensörler arası zamanlama** kutusunda şu
+yazar: "pressure_kpa, flow_lpm sensörüne göre 4 kayıt geç (referanslarda 0); korelasyon bu gecikmede 0,9927,
+referanstaki gecikmede 0,4809". Değerler doğru olabilir, ama yanlış zamana kaydedilmiştir.
+
+## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
+
+Referans `apps/local/examples/reference.csv` ile sırayla `docs/demo/sentetik_hafta_1.csv` … `sentetik_hafta_4.csv`
+dosyalarını analiz et. Sonra **Geçmiş** sayfasını aç. **Analizler boyunca sensör sağlığı** tablosunda temp_c
+satırı turuncuya döner. Üstte şu yazar: "son analizlerin her birinde referanstan biraz daha uzaklaşıyor: +0,4 → +0,7
+→ +1 referans standart sapması". Tek tek bakınca ilk dosyalar sorunsuz görünür; asıl sinyal dizinin kendisidir.
+
+## 5. Ajan ofisi ve Kalite (isteğe bağlı)
+
+- **Ajan ofisi**: her rolün ne yaptığı, hangi aracı kullandığı ve neden çalışmadığı.
+- **Kalite**: sentetik değerlendirmede yöntemlerin karşılaştırması (`docs/final/EXPERIMENTAL_EVALUATION.md`).
+
+## Sık sorulabilecek sorular
+
+- *Yeşil sonuç verinin doğru olduğunu mu gösterir?* Hayır. Yalnızca çalışan kontrollerin fark bulmadığını gösterir.
+- *Model yanlış bir şey söylerse?* Hakem (A27) kanıta dayanmayan her iddiayı reddeder. Düzeltmeyi model değil,
+  kural tabanlı A30 önerir.
+- *Gerçek veride ne kadar doğru?* Etiketli gerçek veri yok. UCI verisinde yalnızca yöntemlerin ne sıklıkta uyarı
+  verdiği ve yerleştirilen kaymaların bulunup bulunmadığı ölçüldü; kesinlik (precision) iddia edilmez.

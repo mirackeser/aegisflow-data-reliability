@@ -18,8 +18,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -57,8 +59,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -70,8 +74,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -124,8 +130,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -137,8 +145,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -176,8 +186,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -202,8 +214,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -215,8 +229,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -286,8 +302,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -314,8 +332,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -372,8 +392,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -400,8 +422,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -413,8 +437,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -426,8 +452,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -439,8 +467,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -452,8 +482,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -480,8 +512,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -493,8 +527,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -506,8 +542,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -534,8 +572,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -547,8 +587,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      }
     ],
     "calibration_offset/flow_lpm": [
@@ -562,8 +604,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -590,8 +634,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -663,8 +709,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -721,8 +769,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -734,8 +784,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -747,8 +799,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -760,8 +814,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -773,8 +829,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -786,8 +844,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -829,8 +889,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      }
     ],
     "unit_change/temp_c": [
@@ -2413,7 +2475,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -2424,7 +2488,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -2479,18 +2545,24 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
       "delay_s": 200,
       "onset_error_s": 0,
       "evidence": "ready",
-      "supported": [],
+      "supported": [
+       "calibration_offset"
+      ],
       "sole_supported": false,
-      "wrong_supported": false,
+      "wrong_supported": true,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -2512,7 +2584,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": false,
@@ -2534,7 +2608,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": false,
@@ -2556,7 +2632,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -2589,7 +2667,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": false,
@@ -2611,7 +2691,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -2622,7 +2704,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      }
     ],
     "noise_increase/pressure_kpa": [
@@ -2705,10 +2789,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -2720,10 +2802,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -2933,10 +3013,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -3103,10 +3181,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -4018,8 +4094,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4046,8 +4124,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4072,8 +4152,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4085,8 +4167,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4301,8 +4385,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4344,8 +4430,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4357,8 +4445,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4415,8 +4505,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4428,8 +4520,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4456,8 +4550,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4469,8 +4565,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4482,8 +4580,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4495,8 +4595,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4508,8 +4610,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4536,8 +4640,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4549,8 +4655,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      }
     ],
     "calibration_offset/flow_lpm": [
@@ -4579,8 +4687,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4607,8 +4717,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4620,8 +4732,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4648,8 +4762,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4661,8 +4777,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4704,8 +4822,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4747,8 +4867,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4760,8 +4882,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -4773,8 +4897,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -6426,11 +6552,15 @@
       "delay_s": 174,
       "onset_error_s": 4,
       "evidence": "ready",
-      "supported": [],
+      "supported": [
+       "calibration_offset"
+      ],
       "sole_supported": false,
-      "wrong_supported": false,
+      "wrong_supported": true,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -6448,9 +6578,11 @@
       "delay_s": 7,
       "onset_error_s": -3,
       "evidence": "ready",
-      "supported": [],
+      "supported": [
+       "calibration_offset"
+      ],
       "sole_supported": false,
-      "wrong_supported": false,
+      "wrong_supported": true,
       "step1_sole_supported": false,
       "step1_supported": []
      },
@@ -6529,7 +6661,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -6562,7 +6696,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -6573,7 +6709,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -6606,7 +6744,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": false,
@@ -6628,7 +6768,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      }
     ],
     "noise_increase/pressure_kpa": [
@@ -6915,10 +7057,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      }
     ],
     "noise_increase/flow_lpm": [
@@ -7104,10 +7244,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -8034,8 +8172,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8047,8 +8187,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8114,8 +8256,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8140,8 +8284,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8153,8 +8299,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8302,8 +8450,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8315,8 +8465,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8328,8 +8480,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8371,8 +8525,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8384,8 +8540,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8397,8 +8555,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8410,8 +8570,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8423,8 +8585,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8451,8 +8615,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8509,8 +8675,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8537,8 +8705,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8550,8 +8720,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8610,8 +8782,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8653,8 +8827,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8666,8 +8842,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8679,8 +8857,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8692,8 +8872,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8705,8 +8887,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8718,8 +8902,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8761,8 +8947,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8774,8 +8962,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8817,8 +9007,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -8830,8 +9022,10 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_sole_supported": true,
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -10464,7 +10658,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -10486,7 +10682,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -10497,7 +10695,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -10519,7 +10719,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -10607,7 +10809,9 @@
       "sole_supported": false,
       "wrong_supported": false,
       "step1_sole_supported": false,
-      "step1_supported": []
+      "step1_supported": [
+       "calibration_offset"
+      ]
      },
      {
       "detected": true,
@@ -10680,10 +10884,8 @@
       "supported": [],
       "sole_supported": false,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -10820,10 +11022,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -10863,10 +11063,8 @@
       "supported": [],
       "sole_supported": false,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -10908,10 +11106,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -11149,10 +11345,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,
@@ -11177,10 +11371,8 @@
       ],
       "sole_supported": true,
       "wrong_supported": false,
-      "step1_sole_supported": true,
-      "step1_supported": [
-       "noise_increase"
-      ]
+      "step1_sole_supported": false,
+      "step1_supported": []
      },
      {
       "detected": true,

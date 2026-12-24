@@ -70,7 +70,11 @@ const samples=[
  ['a25.probe',{probe:'scale_ratio',column:'t'}],['a26.stored',{}],['a27.verdict',{accepted:3,advisory:1,rejected:0}],['a27.verdict',{accepted:3,advisory:1,rejected:2}],
  ['a28.ranking',{ranking:['hyp-9'],verdict:'single_supported',supported:1}],['a28.ranking',{ranking:[],verdict:'multiple',supported:2}],['a28.ranking',{ranking:[],supported:0}],
  ['a29.options',{options:3}],['a33.pending_approval',{decision:'pending'}],['a33.pending_approval',{decision:'approved'}],['a34.reviewed',{denied:0}],['a34.reviewed',{denied:2}],
- ['a36.recorded',{}],['unknown.key',{}]];
+ ['a36.recorded',{}],['unknown.key',{}],
+ ['a20.change_point',{column:'t',record:169,shape:'step',mean_shift_sd:1.3}],['a20.change_point',{column:'t',record:9,shape:'gradual',mean_shift_sd:-2}],
+ ['a20.drift',{column:'t',total_sd:1.5}],['a30.correction',{column:'t',operation:'subtract',value:3,from_record:1}],
+ ['a30.correction',{column:'t',operation:'subtract',value:3,from_record:151}],['a30.correction',{column:'t',operation:'divide',value:10,from_record:151}],
+ ['a30.manual',{column:'t',mechanism:'calibration_offset',reason:'gradual_change'}],['a21.lag',{a:'x',b:'y',current_lag:5,reference_lag:0}]];
 const keys=new Set();
 for(const [k,p] of samples){
  const out=A.afClaim({text_key:k,params:p});
@@ -81,7 +85,9 @@ for(const [k,p] of samples){
 }
 assert.equal(A.afClaim({text_key:'a24.hypothesis',params:{status:'strange'}}).key,'af.c.a24.open');
 assert.equal(A.afClaim({text_key:'a28.ranking',params:{ranking:['hyp-9'],verdict:'single_supported',supported:1}}).key,'af.c.a28.none');
-for(const k of ['a03.reason','a04.wave','a35.agent'])assert.equal(A.afClaim({text_key:k}),null);
+for(const k of ['a03.reason','a04.wave','a35.agent','a20.segments'])assert.equal(A.afClaim({text_key:k}),null);
+assert.equal(A.afClaim({text_key:'a30.correction',params:{operation:'subtract',from_record:151}}).key,'af.c.a30.subtract_from');
+for(const r of ['not_correctable','no_change_point_evidence','change_point_uncertain','gradual_change','not_whole_file','no_power_of_ten'])assert.ok(STRINGS['af.r.'+r],r+' is worded');
 assert.deepEqual(A.afClaim({text_key:'a02.plan'}).params,{n:undefined,checks:[]});
 // Names, stages, states, reasons and descriptions shown on the page are translated.
 for(const [stage,ids] of A.AF_STAGES){

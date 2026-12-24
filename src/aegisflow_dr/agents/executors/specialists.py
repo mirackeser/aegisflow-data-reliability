@@ -18,7 +18,7 @@ from ...pipeline import InputRejected, diagnose_csv
 from ...profiling import profile_csv
 from ...schema_registry import diff_columns
 from ...similar import signature, similar_runs
-from ... import sensor_team
+from ... import segments, sensor_team
 from ..prompts import free_text_ok, relevance_schema
 from ._base import MAX_LIST, ModelFailure, NeedsEvidence, bounded, executor
 from .orchestration import triage
@@ -345,10 +345,38 @@ def statistical_drift_investigator(run):
     skipped = [s for s in comparison["not_evaluated"] if s["check"] == "distribution_shift"]
     run.claim("a20.summary", {"measured": len(psi), "shifted": len(shifted), "not_evaluated": len(skipped),
                               "threshold": 0.25}, ref)
+    if _sensor(run) and run.ctx.references:
+        _segment_claims(run)
     for column in sorted(psi)[:MAX_LIST]:
         run.claim("a20.psi", {"column": column, "psi": psi[column], "shifted": column in shifted}, ref)
     for item in skipped[:12]:
         run.claim("a20.not_evaluated", {"column": item["column"], "reason": item["reason"]}, ref)
+
+
+MAX_SEGMENT_CLAIMS = 8
+
+
+def _segment_claims(run):
+    """Where and how each sensor changed inside the file, checked against the healthy reference files themselves
+    (``aegisflow_dr.segments``): a summary, then at most ``MAX_SEGMENT_CLAIMS`` strong changes and drifts."""
+    found = _check(run, segments.describe, run.ctx.baseline, run.ctx.payload, run.ctx.references)
+    ref = run.put("segments", found)
+    strong = segments.flagged(found)
+    run.claim("a20.segments", {"sensors": len(found["columns"]), "changes": sum(k == "change" for _, k in strong),
+                               "drifts": sum(k == "drift" for _, k in strong), "method": found["methods"]["change"],
+                               "drift_method": found["methods"]["drift"]}, ref)
+    by_column = {item["column"]: item for item in found["columns"]}
+    for column, kind in strong[:MAX_SEGMENT_CLAIMS]:
+        item = by_column[column]
+        if kind == "change":
+            change = item["change"]
+            run.claim("a20.change_point", {"column": column, "record": change["record"], "shape": change["shape"],
+                                           "mean_shift_sd": change["mean_shift_sd"], "sd_ratio": change["sd_ratio"],
+                                           "statistic": change["statistic"],
+                                           "reference_ceiling": change["reference_ceiling"]}, ref)
+        else:
+            run.claim("a20.drift", {"column": column, "total_sd": item["drift"]["total_sd"],
+                                    "reference_ceiling_sd": item["drift"]["reference_ceiling_sd"]}, ref)
 
 
 @executor("A21")
@@ -360,10 +388,14 @@ def cross_source_consistency_investigator(run):
         ref = run.put("cross_sensor", found)
         run.claim("a21.cross_sensor", {"sensors": found["sensors"], "pairs_checked": found["pairs_checked"],
                                        "related": len(found["related_pairs"]), "broken": len(found["broken"]),
-                                       "rule": found["rule"]}, ref)
+                                       "timing_shifts": len(found["timing_shifts"]), "rule": found["rule"]}, ref)
         for pair in found["related_pairs"][:MAX_LIST]:
             run.claim("a21.pair", {"a": pair["a"], "b": pair["b"], "reference_r": pair["reference_r"],
                                    "current_r": pair["current_r"], "broken": pair["broken"]}, ref)
+            if pair["timing_shift"]:
+                run.claim("a21.lag", {"a": pair["a"], "b": pair["b"], "reference_lag": pair["reference_lag"],
+                                      "current_lag": pair["current_lag"], "current_r_at_lag": pair["current_r_at_lag"],
+                                      "current_r_at_reference_lag": pair["current_r_at_reference_lag"]}, ref)
         return
     _need_two_orders(run)
     result = run.ctx.tool("consistency_compare", consistency_compare, run.ctx.payload, run.ctx.second_payload)

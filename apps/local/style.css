@@ -1491,3 +1491,28 @@ label{font-size:13px;font-weight:500}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 details.panel:not([open])>summary.panel-heading{margin-bottom:0}
 details.qua-section>summary h2::before,details.not-shown>summary h2::before{color:var(--muted)}
+.sa-cp{stroke:var(--text);stroke-width:1.2;stroke-dasharray:4 3}.sa-seg{stroke:var(--text);stroke-width:2;opacity:.55}
+.sa-key.cp{height:0;border-top:2px dashed var(--text);border-radius:0}
+.sa-cp-note{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.86rem}.sa-cp-note p{margin:2px 0}
+.sa-cp-only{margin-top:16px}.sa-cp-only h3{font-size:.95rem;margin:0 0 4px}.sa-cp-only ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+
+/* Proposed correction: decisions, then the corrected copy */
+.sa-fix-list{margin:.5rem 0 0;padding-left:1.2rem;display:grid;gap:.75rem}
+.sa-fix-list li p{margin:.15rem 0}
+.sa-fix-manual{margin-top:.75rem;border-left:3px solid var(--warn);padding:.25rem 0 .25rem .75rem}
+.sa-fix-manual h3{font-size:.95rem;margin:0 0 .25rem}
+.sa-fix-done{margin-top:.75rem;border-left:3px solid var(--ok);background:var(--panel2);padding:.6rem .8rem;border-radius:6px}
+.sa-fix-done p{margin:.2rem 0}
+
+/* History: sensor health across analyses */
+.sv-health-wrap{overflow-x:auto}
+.sv-health-table{border-collapse:separate;border-spacing:3px;font-size:.88rem}
+.sv-health-table th{font-weight:600;text-align:left;padding:2px 8px 2px 0;white-space:nowrap}
+.sv-health-table .sv-hcol{text-align:center;color:var(--muted);font-weight:500;min-width:26px}
+.sv-hcell{width:26px;height:22px;border-radius:4px;text-align:center;font-size:.8rem;line-height:22px;color:#fff}
+.sv-hcell.ok,.sv-hkey.ok{background:var(--ok)}.sv-hcell.changed,.sv-hkey.changed{background:var(--warn)}
+.sv-hcell.skipped{background:#8E9893}.sv-hcell.none{background:var(--panel2)}
+.sv-hkey.moved{background:var(--panel2);position:relative}.sv-hkey.moved::after{content:'↕';position:absolute;inset:0;font-size:.7rem;text-align:center;line-height:1}
+.sv-hsum{color:var(--muted);padding-left:8px;min-width:200px;font-size:.84rem}
+.sv-health-table tr.creep th{color:var(--warn)}
+.sv-creep{margin:.25rem 0 .75rem;padding-left:1.1rem;border-left:3px solid var(--warn)}

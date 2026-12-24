@@ -160,10 +160,10 @@ Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere d
    - Bulguları ve "olası açıklama"ları sabit kontroller ve sabit sınamalar üretir.
    - Yerel model yalnızca bir öneri ekler; Hakem bu öneriyi denetler. Model kapalıyken bulgular aynıdır
      ([Model kapalıyken](#model-kapalıyken)).
-   - Ölçüm (2026-12-13, 560 kayıtlı simüle vaka): model kapalıyken kurallara dayalı iddialar 560 vakanın 560'ında aynı
+   - Ölçüm (2026-12-13, yeniden 2026-12-23, 560 kayıtlı simüle vaka): model kapalıyken kurallara dayalı iddialar 560 vakanın 560'ında aynı
      kaldı. Hakem modelin 1.040 mekanizma iddiasının 960'ını öneri olarak tuttu, 80'ini reddetti, hiçbirini bulgu olarak kabul
-     etmedi. Modelin ölçülen tek katkısı, döngünün iki aday bıraktığı 14 takılı sensör vakasında doğru adayı öne
-     koymasıdır. Kullanıcı kararlarıyla uyuşma ölçülmedi. Kaynak:
+     etmedi. Kalibrasyon düzeltmesinden sonra (2026-12-23 kaydı) döngü 440 katalog vakasının hepsini tek başına
+     çözüyor. Modelin ölçülen katkısı yalnızca öneri olarak tutulan çözüm taslağı ve planlayıcı notu. Kullanıcı kararlarıyla uyuşma ölçülmedi. Kaynak:
      [model-contribution.md](evaluation/model-contribution.md).
 2. **Küçük ve yavaş kaymalar yalnızca "değişim" olarak çıkabilir.**
    - Gerçek veriye 20 kalibrasyon kayması (+2 standart sapma) yerleştirildi; normal ayarda bunların 13'ü bulundu.

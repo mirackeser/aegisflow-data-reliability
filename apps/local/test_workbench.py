@@ -463,6 +463,12 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(call('/api/baselines/save',{'name':'Plant','references_b64':[b64(r) for r in references]})[0],200)
    body={'name':'plant','csv_b64':b64(current),'as_of':as_of}
    self.assertEqual(call('/api/baselines/investigate',body,headers={})[0],403)
+   seg={'name':'plant','csv_b64':b64(current),'references_b64':[b64(r) for r in references]}
+   status,result=call('/api/baselines/segments',seg)
+   self.assertEqual((status,result['name'],result['segments']['references']),(200,'plant',len(references)))
+   self.assertEqual(call('/api/baselines/segments',seg,headers={})[0],403)
+   self.assertEqual(call('/api/baselines/segments',{**seg,'references_b64':[b64(current)]})[0],422)
+   self.assertEqual(call('/api/baselines/segments',{**seg,'references_b64':'x'})[0],422)
    self.assertEqual(call('/api/baselines/investigate',body,headers={'Authorization':'Bearer wrong'})[0],403)
    self.assertEqual(call('/api/baselines/investigate',json.dumps(body).encode(),mime='text/plain')[0],403)
    self.assertEqual(call('/api/baselines/investigate',{**body,'name':'nope'}),(404,{'error':'NOT_FOUND'}))
@@ -494,13 +500,16 @@ class WorkflowTests(unittest.TestCase):
   import base64,json
   from workbench import BASELINE_BODY_LIMITS
   from aegisflow_dr.profiling import MAX_BYTES
-  self.assertEqual(BASELINE_BODY_LIMITS,{'save':36000000,'compare':7000000,'investigate':7000000,'remove':2048})
+  self.assertEqual(BASELINE_BODY_LIMITS,{'save':36000000,'compare':7000000,'investigate':7000000,'segments':43000000,'remove':2048})
   self.assertEqual(MAX_BYTES,5000000)
   csv=b'"' * MAX_BYTES
   compare=json.dumps({'name':'x'*80,'csv_b64':base64.b64encode(csv).decode(),'as_of':'2026-01-01T00:00:00.000+00:00'}).encode()
   self.assertLessEqual(len(compare),BASELINE_BODY_LIMITS['compare'])
   save=json.dumps({'name':'x'*80,'references_b64':[base64.b64encode(csv).decode()]*5,'freshness_sla_seconds':999999999,'replace':True}).encode()
   self.assertLessEqual(len(save),BASELINE_BODY_LIMITS['save'])
+  # Change points need the new file and the five reference files themselves (the period comes from the references).
+  segments=json.dumps({'name':'x'*80,'csv_b64':base64.b64encode(csv).decode(),'references_b64':[base64.b64encode(csv).decode()]*5}).encode()
+  self.assertLessEqual(len(segments),BASELINE_BODY_LIMITS['segments'])
 
  def test_http_schema_registry_register_contract_drift_and_refusals(self):
   import json

@@ -35,7 +35,15 @@ const health={columns:[{name:'temp',schema:{state:'ok'},empty:{state:'ok'},distr
  {name:'flow',schema:{state:'ok'},empty:{state:'ok'},distribution:{state:'skipped',reason:'too_few_values'}}]};
 const summary=S.saSummary({state:'inconsistent',count:1,records:3},health,table,table.header);
 assert.deepEqual(summary,{state:'inconsistent',findings:1,records:3,columns:[
- {name:'ts',mean:null,status:'ok'},{name:'temp',mean:2,status:'changed'},{name:'flow',mean:4,status:'skipped'},{name:'label',mean:null,status:'ok'}]});
+ {name:'ts',mean:null,status:'ok',shift:null,change:null},{name:'temp',mean:2,status:'changed',shift:null,change:null},
+ {name:'flow',mean:4,status:'skipped',shift:null,change:null},{name:'label',mean:null,status:'ok',shift:null,change:null}]});
+// With references: the distance from the reference mean in reference standard deviations, and A20's strong change point.
+{
+ const ref=S.saParseCsv('ts,temp,flow,label\n2026-01-01T00:00:00,0,1,a\n2026-01-01T00:01:00,1,1,b\n2026-01-01T00:02:00,2,1,c\n');
+ const segments={columns:[{column:'temp',change:{record:2,evidence:'strong'}},{column:'flow',change:{record:3,evidence:'uncertain'}}]};
+ const cols=S.saSummary({state:'inconsistent',count:1,records:3},health,table,table.header,[ref],segments).columns;
+ assert.deepEqual(cols.map(c=>[c.name,c.shift,c.change]),[['ts',null,null],['temp',Number((1/Math.sqrt(2/3)).toFixed(3)),2],['flow',null,null],['label',null,null]]);  // population sd of 0,1,2; flow: sd 0
+}
 assert.equal(S.saSummary({state:'consistent',count:0,records:1},{columns:[]},S.saParseCsv('v\n0.1234567891\n'),['v']).columns[0].mean,0.123457);
 
 // Chart data is computed once and saved: downsampled series, empty runs, the reference band and the range.
@@ -231,4 +239,35 @@ console.log('history and saved-analysis core verified.');
  global.language='en';
  assert.equal(t('sv.sum.latest.consistent',{file:'f',at:'x'}),'Latest: f, x — no inconsistency found');
  console.log('one wording for a clean result verified.');
+}
+
+// Sensor health across analyses: one row per sensor over the main reference's analyses, and a slow drift across files.
+{
+ const SV=require('./saved.js');
+ assert.deepEqual(SV.svCreep([0.1,0.35,0.6]),[0.1,0.35,0.6]);
+ assert.deepEqual(SV.svCreep([-0.2,-0.5,-0.9]),[-0.2,-0.5,-0.9]);
+ assert.equal(SV.svCreep([0.1,0.2,0.6]),null);    // one step under 0.2 sd
+ assert.equal(SV.svCreep([0.1,0.3,0.45]),null);   // ends under 0.5 sd
+ assert.equal(SV.svCreep([-0.3,0.4,0.9]),null);   // crosses the reference
+ assert.equal(SV.svCreep([0.3,null,0.9]),null);   // an analysis without a shift
+ assert.equal(SV.svCreep([0.4,0.9]),null);        // too few analyses
+ const an=(i,ref,cols,extra={})=>({id:'an-'+i,saved_at:'2026-12-0'+i+'T10:00:00Z',file:'f'+i+'.csv',references:[ref],summary:{state:'consistent',findings:0,records:10,columns:cols,...extra}});
+ const list=[an(1,'r.csv',[{name:'t',mean:20,status:'ok',shift:0.1},{name:'p',mean:5,status:'ok'}]),
+  an(2,'r.csv',[{name:'t',mean:20.3,status:'ok',shift:0.4,change:null},{name:'p',mean:5,status:'changed',change:120}]),
+  an(3,'r.csv',[{name:'t',mean:20.7,status:'changed',shift:0.8}]),
+  an(4,'other.csv',[{name:'t',mean:1,status:'ok',shift:0}]),
+  an(5,'r.csv',[{name:'t',mean:1,status:'ok'}],{mismatch:true})];
+ const hl=SV.svHealth(list);
+ assert.equal(hl.ref,'r.csv');assert.equal(hl.others,1);
+ assert.deepEqual(hl.columns.map(c=>c.id),['an-1','an-2','an-3']);
+ assert.deepEqual(hl.rows.map(r=>r.name),['t','p']);  // the drifting sensor first
+ const [tr,pr]=hl.rows;
+ assert.deepEqual(tr.creep,[0.1,0.4,0.8]);assert.equal(tr.changed,1);assert.equal(tr.lastChanged,'2026-12-03T10:00:00Z');
+ assert.equal(pr.creep,null);assert.equal(pr.moved,1);assert.equal(pr.cells[2],null);assert.equal(pr.cells[0].shift,null);
+ assert.deepEqual(SV.svHealth([]),{ref:null,others:0,columns:[],rows:[]});
+ // Only the last 12 of the main reference's analyses are columns; older ones are left out, not counted as other references.
+ const many=[...Array(14)].map((_,i)=>({...an(1,'r.csv',[{name:'t',mean:1,status:'ok',shift:0}]),id:'an-m'+i,saved_at:'2026-11-'+String(10+i)+'T00:00:00Z'}));
+ const big=SV.svHealth([...many,an(4,'other.csv',[{name:'t',mean:1,status:'ok'}])]);
+ assert.deepEqual([big.columns.length,big.others,big.columns[0].id],[12,1,'an-m2']);
+ console.log('sensor health across analyses verified');
 }

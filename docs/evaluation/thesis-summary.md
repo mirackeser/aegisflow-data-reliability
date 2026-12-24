@@ -34,16 +34,18 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 | --- | --- | --- |
 | Spike (+10 standard deviations, 3 values) | 16 | 16 |
 | Stuck sensor (24 h) | 19 | 17 |
-| Calibration offset (+2 standard deviations, half the window) | 13 | 4 |
+| Calibration offset (+2 standard deviations, half the window) | 13 | 11 |
 | Unit error (×10, half the window) | 19 | 17 |
 | Dropout (48 h empty) | 19 | 19 |
 | Duplicate rows (5) | 20 | 20 |
-| **All** | **106 / 120** | **93** |
+| **All** | **106 / 120** | **100** |
 
-- **Other sensitivities.** Sensitive found 107 / 120 (95 under "Problems") and loose 109 / 120 (96).
+- **Other sensitivities.** Sensitive found 107 / 120 (102 under "Problems") and loose 109 / 120 (103).
+- **Measured again on 2026-12-22** after the spread-probe change (section 5b). Before it, offsets under "Problems"
+  were 4 and all were 93 (sensitive 95, loose 96).
 - **Counting rule.** A fault is found only when a new check appears on the planted column, compared with the same
   window unmodified. These counts are therefore a lower bound.
-- **Where the rest appear.** The other 13 found faults are under the folded "Changes to review".
+- **Where the rest appear.** The other 6 found faults are under the folded "Changes to review".
 
 **Rule for spikes and level shifts.**
 - A spike or level shift whose largest jump exceeds the reference column's whole observed range (max − min) is a
@@ -66,22 +68,22 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 - Source: `shift_sizes` in the output of [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fault_trial.cjs);
   the synthetic case is in `apps/local/test_shift_severity_inputs.py` and `apps/local/test_sensor.cjs`.
 
-**How large a fault must be** (fault-size curve, 2026-12-13, normal; [fault-size-curve.md](fault-size-curve.md)). Each
+**How large a fault must be** (fault-size curve, 2026-12-13, measured again 2026-12-22, normal; [fault-size-curve.md](fault-size-curve.md)). Each
 fault kind was planted at several sizes on the same column and places in the 20 usable pairs:
 
 | Fault | Sizes | Found | Under "Problems" |
 | --- | --- | --- | --- |
 | Spike | 3 / 5 / 7 / 10 sd | 13 / 14 / 16 / 16 | 2 / 9 / 15 / 16 |
-| Calibration offset | 0.5 / 1 / 2 / 3 sd | 5 / 8 / 14 / 15 | 2 / 2 / 5 / 0 |
-| Unit error | × 1.5 / 2 / 5 / 10 | 14 / 19 / 20 / 20 | 4 / 10 / 20 / 20 |
+| Calibration offset | 0.5 / 1 / 2 / 3 sd | 5 / 8 / 14 / 15 | 4 / 6 / 9 / 10 |
+| Unit error | × 1.5 / 2 / 5 / 10 | 14 / 19 / 20 / 20 | 7 / 10 / 20 / 20 |
 
 - Large spikes and unit errors are found and counted as problems; small ones mostly appear as changes.
-- For calibration offsets the share under "Problems" does not grow with the size. The spread-ratio probe compares the
-  whole file's spread with the reference's, and an offset over half the file raises that spread (about 1.80 times at
-  3 sd, calculated), so it is read as more noise, not as an offset. The probe assumes an offset that covers the whole
-  file; a change point inside the file is not located.
+- For calibration offsets the share under "Problems" now grows with the size. Before 2026-12-22 it did not (2 / 2 /
+  5 / 0): the spread-ratio probe compared the whole file's spread with the reference's, and an offset over half the
+  file raises that spread (about 1.80 times at 3 sd, calculated), so it read as more noise. The probe now measures the
+  spread on each side of one clear change point (section 5b). A quarter of the 3 sd offsets are still not found.
 
-**Against two simple methods** (2026-12-13, normal; [baseline-methods.md](baseline-methods.md)). Same 120 planted faults,
+**Against two simple methods** (2026-12-13, measured again 2026-12-22, normal; [baseline-methods.md](baseline-methods.md)). Same 120 planted faults,
 one per-column counting rule for all methods (stricter than the trial's), and the load on the 26 unmodified pairs:
 
 | Method | Planted faults found | Columns flagged per unmodified pair (median of 13) |
@@ -89,11 +91,12 @@ one per-column counting rule for all methods (stricter than the trial's), and th
 | Range (outside the reference's min–max) | 10 / 120 [5–15 %] | 10 |
 | Three sigma (outside reference mean ± 3 sd) | 29 / 120 [17–33 %] | 7 |
 | AegisFlow, any card | 58 / 120 [40–57 %] | 10 |
-| AegisFlow, problems | 90 / 120 [67–82 %] | 3 |
+| AegisFlow, problems | 90 / 120 [67–82 %] | 5 |
 
 - The simple methods flag most columns on healthy real data, so a fault rarely adds a new flag; they find no stuck
   values, empty stretches or duplicate rows.
-- Three sigma finds more calibration offsets (9 of 20) than AegisFlow's problem group (3).
+- Calibration offsets: three sigma 9 of 20, AegisFlow's problem group 9 (3 before 2026-12-22). The total stayed 90,
+  because more columns are flagged on unmodified pairs and spikes, stuck values and unit errors lost two each.
 - The load on healthy data is not precision; precision is still unknown.
 
 ## 3. Unmodified real data: how much the tool reports
@@ -103,12 +106,14 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 | | Median per pair | Largest |
 | --- | --- | --- |
 | All findings | 14 | 32 |
-| Problems | 3 | 15 |
-| Changes to review (folded) | 10 | 23 |
+| Problems | 5 | 15 |
+| Changes to review (folded) | 9 | 22 |
 
 - **Effect of the spike rule.** Over the 26 pairs, problems went from 115 to 118 cards. The median stayed 3 and the
   largest went from 14 to 16.
 - **Effect of the persistence rule.** Problems went from 118 to 117 cards, and the largest per pair from 16 to 15.
+- **Effect of the spread-probe change (2026-12-22).** Problems went from 117 to 131 cards, the median from 3 to 5;
+  changes to review went from a median of 10 to 9.
 - **Cards by check.** Of the 373 cards:
   - distribution shift 132;
   - spikes 89;
@@ -130,7 +135,7 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
   How many of the warnings on unmodified real data are real faults was not measured.
 - **One real dataset.** The data comes from one device in one city over one year.
 - **Small and slow shifts may appear only as changes.** A calibration offset that no probe supports and that stays
-  within the reference's range is a change to review: 9 of the 13 offsets found are there.
+  within the reference's range is a change to review: 2 of the 13 offsets found are there (9 before 2026-12-22).
 - **Slow drifts stay changes.** A synthetic temperature rising slowly by 3 °C over 1000 rows (sd 0.5) gave one change
   to review and no problem: its mean moved less than the reference's range (checked once on the analysis page,
   2026-12-05).
@@ -188,6 +193,28 @@ tuned on any evaluation.
 Sources: [real-data-uci-air-quality.md](real-data-uci-air-quality.md), [plant.md](plant.md) and
 [profiling.md](profiling.md). Held-out had been looked at before this rule, so its rows are not a first look.
 
+## 5b. What the spread-probe change did (2026-12-22)
+
+The spread-ratio probe now measures the spread inside the two parts of one clear change point, found by the change-point
+estimate the project already had (`changepoint.change_point`). Without a clear split it works as before. No threshold
+changed. It was made for the diagnosed offset weakness above, after those results were seen.
+
+| Measurement | Before | After |
+| --- | --- | --- |
+| Real data, planted offsets under "Problems", 0.5 / 1 / 2 / 3 sd (of 20) | 2 / 2 / 5 / 0 | 4 / 6 / 9 / 10 |
+| Real data, 120 planted faults, normal: found (under "Problems") | 106 (93) | 106 (100) |
+| Real data, unmodified pairs: problem cards of 373, median per pair | 117, 3 | 131, 5 |
+| Against simple methods: AegisFlow problems, offsets / all (of 20 / 120) | 3 / 90 | 9 / 90 |
+| Simulated hypotheses, stuck sensor as the only supported mechanism (development) | 17 / 30 | 30 / 30 |
+| Simulated hypotheses, unmodelled amplitude change misattributed (development) | 22 / 30 | 0 / 30 |
+| Simulated plant, step-1 offset on `pressure_kpa` sole-supported (development, of 20) | 7 | 20 |
+| Simulated plant, noise on `temp_c` read as an offset (development / validation, of 16) | 0 / 0 | 1 / 2 |
+
+The gain is in offsets; the cost is more problem cards on unmodified real data, which has no labels, so whether they
+are real faults is unknown. Sources: [fault-size-curve.md](fault-size-curve.md),
+[real-data-uci-air-quality.md](real-data-uci-air-quality.md), [baseline-methods.md](baseline-methods.md),
+[hypotheses.md](hypotheses.md) and [plant.md](plant.md).
+
 ## 6. Productisation and future work (buyer review, 2026-12-06)
 
 A reviewer looked at the tool as a possible buyer (main `d4bb0d5`; by their account set up as the README says and tried
@@ -201,7 +228,7 @@ history trend across references, a "could not be compared" state, one wording fo
 page), fixed in status increment 96. Its other points were added to the lists below; again, none of them was built.
 
 **What a buyer would change.**
-- **Alarm fatigue.** None of the 26 unmodified real pairs came out clean (median 3 problems and 10 changes per pair,
+- **Alarm fatigue.** None of the 26 unmodified real pairs came out clean (median 5 problems and 9 changes per pair,
   section 3). Wanted: muting a known, accepted finding for good ("normal for us"), a tolerance per sensor, and the rule
   that separates a problem from a change set per site.
 - **Length-dependent chance warnings.** Pure noise gave a spike in 22 of 40 files at 100,000 rows (section 4). The
@@ -234,8 +261,8 @@ page), fixed in status increment 96. Its other points were added to the lists be
 **Model and accuracy** (limits, not fixes; see section 4): the core is rule-based and the local model only advises, with
 the same result when it is off. *Measured 2026-12-13 on the simulated agent corpus
 ([model-contribution.md](model-contribution.md)): the rule-based claims are the same without the model in 560 of 560
-cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; its first suggestion puts the
-right mechanism first in the 14 cases where the loop supported two. Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
+cases; the Judge kept 960 of the model's 1,040 mechanism claims as advice and rejected 80; after the calibration fix the loop
+settles all 440 catalog cases alone, so the model's suggestion adds no information there (re-measured 2026-12-23). Agreement with users' decisions is not measured;* one real dataset; precision unknown (not
 measured, the data has no fault labels); chance warnings no longer grow with the file's length
 since the length bound (3 of 40 pure-noise files at 100,000 rows, section 4); some slow
 shifts appear only as changes.

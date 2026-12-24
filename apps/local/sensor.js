@@ -141,12 +141,13 @@ const saVerdictKey=m=>saOnlyChanges(m)?'sa.verdict.changes.x':'sa.verdict.'+m.st
 const SA_DO=['column_missing','column_added','role_change','sampling_interval_change','volume_change','freshness','empty_rate_change',
  'distribution_shift','empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
  'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval'];
-function saNextAction(model){
+function saNextAction(model,segmentOnly=[]){
  // A definite problem comes first; a change to review only when there is none.
  const cards=[...model.findings,...model.inFile],pick=cards.find(c=>!saIsChange(c))||cards[0];
  const first=pick?.observation?.check||pick?.check||null;
  if(first==='flatline'&&pick.code)return 'sa.do.flatline_code';
  if(first)return SA_DO.includes(first)?'sa.do.'+first:'sa.do.other';
+ if(segmentOnly.length)return 'sa.do.segments';
  return model.state==='consistent_partial'?'sa.do.clean_partial':'sa.do.clean';
 }
 // One block per observation: baseline observations follow comparison.findings in order, profile ones carry no finding.
@@ -415,12 +416,17 @@ function saCoverage(model,health){
   optional:(model.optional||[]).map(n=>({check:n.check,column:n.column||null,reason:n.reason}))};
 }
 // The history summary: per current column its mean (numeric cells only) and whether any check marked it changed.
-function saSummary(model,health,curTable,curHeader){
+// Each sensor's mean, state, distance from the reference mean in reference standard deviations (``shift``) and the
+// record where A20 found its level moving inside the file (``change``), so the history can follow a sensor across files.
+function saSummary(model,health,curTable,curHeader,refTables=[],segments=null){
  const columns=curHeader.slice(0,40).map(name=>{
   const col=saColumn(curTable,name),st=col?saStats(col.values):{n:0,mean:null},hc=health.columns.find(c=>c.name===name);
   const cells=hc?[hc.schema,hc.empty,hc.distribution]:[];
   const status=cells.some(c=>c.state==='changed')?'changed':cells.some(c=>c.state==='skipped')?'skipped':'ok';
-  return {name,mean:st.n?Number(st.mean.toPrecision(6)):null,status};
+  const refs=refTables.map(tbl=>saColumn(tbl,name)).filter(Boolean),rs=refs.length?saStats(refs.flatMap(c=>c.values)):{n:0};
+  const shift=st.n&&rs.n>1&&rs.sd>0?Number(((st.mean-rs.mean)/rs.sd).toFixed(3)):null;
+  const ch=saSegmentOf({segments},name)?.change,change=ch&&ch.evidence==='strong'&&Number.isInteger(ch.record)?ch.record:null;
+  return {name,mean:st.n?Number(st.mean.toPrecision(6)):null,status,shift,change};
  });
  // ``problems`` (definite problems among the findings) lets the history page tell "only changes to review" apart.
  return {state:model.state,findings:model.count,...(Number.isInteger(model.problems)?{problems:model.problems}:{}),records:model.records,columns};
@@ -492,7 +498,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -517,7 +523,7 @@ function saFields(){
  saInputs={refs,file,asOf,sens};return saInputs;
 }
 // New inputs make any shown result (and any pending answer) stale.
-function saChanged(){saBatchRun=null;saSeq++;saBusy=false;saError='';saResult=null;saAi=null;afRun=null;afSelected=null;render();}
+function saChanged(){saFix=null;saBatchRun=null;saSeq++;saBusy=false;saError='';saResult=null;saAi=null;afRun=null;afSelected=null;render();}
 // Any table file becomes the engine's CSV on the server (Excel's first sheet, semicolons, decimal commas, Windows
 // Turkish text); the converted file keeps the original name for display. ``note`` says what was converted.
 async function saNormalize(file){
@@ -545,10 +551,12 @@ async function saAnalyse(refs,file,asOf,example=null){
   const body={name:SA_BASELINE,csv_b64};
   // Time-zone-aware data gets the entered local time as a UTC instant; naive data gets the wall-clock value as typed.
   if(asOf)body.as_of=saved.time_aware===true&&!Number.isNaN(new Date(asOf).getTime())?new Date(asOf).toISOString().replace(/\.\d{3}Z$/,'Z'):asOf;
-  const [comparison,investigation,profile]=await Promise.all([
+  const [comparison,investigation,profile,segments]=await Promise.all([
    request('/api/baselines/compare','POST',JSON.stringify(body),JSON_HEADERS),
    request('/api/baselines/investigate','POST',JSON.stringify(body),JSON_HEADERS),
-   request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens})]);
+   request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}),
+   // Change points and drift inside the file: extra evidence, so the analysis goes on without it.
+   request('/api/baselines/segments','POST',JSON.stringify({name:SA_BASELINE,csv_b64,references_b64}),JSON_HEADERS).then(v=>v.segments,()=>null)]);
   // The references' own spikes and shifts, at the same sensitivity, so the new file's are judged against normal behaviour.
   const refRates=saRefRates(await Promise.all(refs.map(async f=>request('/api/profile','POST',await f.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}))));
   const record=investigation.investigation;
@@ -561,14 +569,14 @@ async function saAnalyse(refs,file,asOf,example=null){
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
   const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile))],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
-  result={model,record,profile,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
-   comparison,refHeader,curHeader,health,series,codes,summary:saSummary(model,health,curTable,curHeader),savedId:null,savedAt:null};
+  result={model,record,profile,segments,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
+   comparison,refHeader,curHeader,health,series,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments),savedId:null,savedAt:null};
   if(saNoCommon(result))result.summary.mismatch=true;  // the history then shows the same single message
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
  saBusy=false;saResult=result;saError=error;
  saAi=result?{state:'running'}:null;
- afRun=null;afSelected=null;
+ afRun=null;afSelected=null;saFix=null;
  render();
  document.getElementById(result?'sa-verdict':'sa-error')?.focus();
  if(result){saSave(seq);saAsk(seq);}
@@ -1034,7 +1042,7 @@ async function saAsk(seq,runId=null){
     if(seq!==saSeq)return;
     const detail=await request('/api/agents/runs/'+encodeURIComponent(runId));
     if(seq!==saSeq)return;
-    afRun={runId,activity:detail.activity||[],record:detail.record||null};afRepaint();
+    afRun={runId,activity:detail.activity||[],record:detail.record||null,decisions:detail.decisions||{}};afRepaint();saFixRepaint();
     const now=saComment(detail,expect);
     if(now.state!=='running'){comment=now;break;}
    }
@@ -1179,19 +1187,22 @@ function saMismatch(r){
 }
 function saVerdict(r){
  if(saNoCommon(r))return saMismatch(r);
- const m=r.model,c=r.health.counts,vol=r.comparison.measurements.volume,tone=SA_TONE[m.state];
- return h('section',{class:'panel sa-verdict '+m.state,id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
+ const m=r.model,c=r.health.counts,vol=r.comparison.measurements.volume,moved=saSegmentOnlyColumns(r,m),lags=r.reopened?[]:saLagItems(afRun?.record);
+ // No problem card, but a sensor's level moved inside the file or two sensors fell out of step: a change to review
+ // (yellow), never "no inconsistency".
+ const review=(moved.length>0||lags.length>0)&&m.state!=='inconsistent',tone=review?'warn':SA_TONE[m.state],extra=moved.length+lags.length;
+ return h('section',{class:'panel sa-verdict '+(review?'inconsistent':m.state),id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
   h('div',{class:'sa-verdict-top'},
    h('span',{class:'sa-mark '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),
    h('div',{class:'sa-verdict-copy'},
     h('p',{class:'sa-kicker',text:t('sa.verdict.kicker')}),
-    h('h2',{id:'sa-verdict-title',text:saTitle(m)}),
-    h('p',{class:'sa-verdict-x',text:t(saVerdictKey(m))}),
+    h('h2',{id:'sa-verdict-title',text:review?t(extra===1?'sa.title.onlychanges.one':'sa.title.onlychanges',{n:N(extra)}):saTitle(m)}),
+    h('p',{class:'sa-verdict-x',text:t(review?(moved.length?'sa.verdict.segments':'sa.verdict.lag'):saVerdictKey(m))}),
     m.inFile.length?h('p',{class:'sa-split',text:t('sa.split',{diff:N(m.differences),file:N(m.inFile.length)})}):null,
     m.usual?.length?h('div',{class:'sa-split sa-usual'},h('p',{text:t('sa.usual.rule')}),h('ul',{},m.usual.map(u=>h('li',{text:saUsualText(u)})))):null,
     saDirtyShown(m).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyShown(m).map(snName).join(', ')})}):null,
     saCodesWithoutCard(r.codes,m).length?h('p',{class:'sa-split sa-code',text:t('sa.codes.other',{list:saCodesWithoutCard(r.codes,m).map(c=>snName(c.column)+': '+saCodeItems([c])).join('; ')})}):null,
-    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t(saNextAction(m))})),
+    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+(!moved.length&&lags.length&&m.state!=='inconsistent'?t('sa.do.lag',{list:lags.map(p=>snName(p.b)).join(', ')}):t(saNextAction(m,moved),{list:moved.map(snName).join(', ')}))})),
     h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
     r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,
     saSavedNote(r))),
@@ -1296,9 +1307,19 @@ function saLineChart(name,r){
  svg.append(svgText('1',{x:l,y:H-8,class:'sa-axis','text-anchor':'start'}),
   svgText(N(sr.curLen),{x:W-rr,y:H-8,class:'sa-axis','text-anchor':'end'}),
   svgText(t('sa.chart.x'),{x:(l+W-rr)/2,y:H-8,class:'sa-axis','text-anchor':'middle'}));
+ // Where the level changed (A20 evidence): a line at the record, and each side's level without the cycle.
+ const cp=saStrongChange(r,name);
+ if(cp&&sr.curLen>1){
+  const at=xc(cp.record-1);
+  for(const side of [cp.before,cp.after])if(side.mean>=lo&&side.mean<=hi)
+   svg.append(svgEl('line',{x1:xc(side.records[0]-1),x2:xc(side.records[1]-1),y1:y(side.mean),y2:y(side.mean),class:'sa-seg'}));
+  svg.append(svgEl('line',{x1:at,x2:at,y1:top,y2:plotB,class:'sa-cp'}),
+   svgText(t('sa.cp.mark',{n:N(cp.record)}),{x:Math.min(at+6,W-rr-4),y:top+10,class:'sa-axis strong','text-anchor':at+6>W-rr-90?'end':'start'}));
+ }
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
  return h('figure',{class:'sa-figure'},svg,
-  h('ul',{class:'sa-keys'},key('cur',t('sa.chart.cur')),key('ref',t('sa.chart.ref')),band?key('band',t('sa.chart.band')):null,sr.emptyCount?key('empty',t('sa.chart.empty')):null),
+  h('ul',{class:'sa-keys'},key('cur',t('sa.chart.cur')),key('ref',t('sa.chart.ref')),band?key('band',t('sa.chart.band')):null,sr.emptyCount?key('empty',t('sa.chart.empty')):null,
+   cp?key('cp',t('sa.chart.cp')):null),
   h('figcaption',{class:'hint',text:summary}));
 }
 function saChartSummary({cs,rs,outside,emptyCount}){
@@ -1325,6 +1346,140 @@ function saChart(item,r){
  if(f?.check==='volume_change')return saBarsChart(f.detail);
  if(o.column&&(['distribution_shift','empty_rate_change'].includes(f?.check)||(!f&&o.check==='flatline')))return saLineChart(o.column,r);
  return null;
+}
+
+// ---------- change points and drift (A20 evidence, aegisflow_dr.segments) ----------
+function saSegmentOf(r,column){return r?.segments?.columns?.find(c=>c.column===column)||null;}
+function saStrongChange(r,column){const c=saSegmentOf(r,column)?.change;return c&&c.evidence==='strong'?c:null;}
+function saSigned(v){return (v>0?'+':'')+Number(v).toLocaleString(locale(),{maximumFractionDigits:1});}
+// One line per strong change or drift of a column, or null: evidence beside the rules, never a verdict.
+function saSegmentLines(r,column){
+ const seg=saSegmentOf(r,column);
+ if(!seg)return [];
+ const lines=[],c=seg.change;
+ if(c&&c.evidence==='strong')lines.push(t('sa.cp.change',{n:N(c.record),time:c.timestamp?' ('+when(c.timestamp)+')':'',
+  shape:t('sa.cp.shape.'+c.shape),shift:saSigned(c.mean_shift_sd)}));
+ if(seg.drift.evidence==='strong')lines.push(t('sa.cp.drift',{shift:saSigned(seg.drift.total_sd)}));
+ return lines;
+}
+function saSegmentNote(r,column){
+ const lines=saSegmentLines(r,column);
+ if(!lines.length)return null;
+ return h('div',{class:'sa-cp-note'},...lines.map(text=>h('p',{text})),h('p',{class:'hint',text:t('sa.cp.x')}));
+}
+// Columns with strong change or drift evidence that no card shows: one compact list under the findings.
+function saSegmentOnly(r,shown){
+ const items=(r.segments?.columns||[]).filter(c=>!shown.has(c.column)&&(c.change?.evidence==='strong'||c.drift.evidence==='strong'));
+ if(!items.length)return null;
+ return h('div',{class:'sa-cp-only'},h('h3',{text:t('sa.cp.only.title')}),h('p',{class:'hint',text:t('sa.cp.only.x')}),
+  h('ul',{},items.map(c=>h('li',{},h('code',{text:snName(c.column)}),saSegmentNote(r,c.column)))));
+}
+
+// Sensors with strong change point evidence that no card shows (the model's cards name their columns).
+function saSegmentOnlyColumns(r,m){
+ const shown=new Set([...m.findings,...m.inFile].map(c=>c.observation?.column||c.column).filter(Boolean));
+ return (r.segments?.columns||[]).filter(c=>!shown.has(c.column)&&(c.change?.evidence==='strong'||c.drift?.evidence==='strong')).map(c=>c.column);
+}
+// With no finding at all, strong change point evidence still gets its own panel, or it would not be seen.
+function saSegmentPanel(r){
+ const only=saSegmentOnly(r,new Set());
+ return only&&h('section',{class:'panel sa-findings'},only);
+}
+
+// ---------- approved correction: a corrected copy ----------
+// A30's proposals with A31's trial on a copy and A32's regression check, A30's items for a person, and the decisions.
+function saFixItems(record,decisions={}){
+ if(!record)return {items:[],manual:[],trial:null,regression:null};
+ const agent=id=>(record.agents||[]).find(a=>a.agent_id===id)?.result?.claims||[];
+ const items=(record.approvals?.[0]?.items||[]).map((item,index)=>({...item,index,decision:decisions[String(index)]?.decision||null}))
+  .filter(item=>item.text_key==='a30.correction');
+ const trial=agent('A31').find(c=>c.text_key==='a31.sandbox')?.params||null;
+ const regression=agent('A32').find(c=>c.text_key==='a32.regression')?.params||null;
+ return {items,manual:agent('A30').filter(c=>c.text_key==='a30.manual').map(c=>c.params),trial,regression};
+}
+// The report's numbers in one sentence per corrected column.
+function saFixLines(report){
+ return (report?.corrections||[]).map(c=>{
+  const b=c.corrected_part.before,a=c.corrected_part.after,ref=b&&b.mean_minus_reference!==undefined,num=v=>v===undefined||v===null?'-':saNum(v);
+  return t(ref?'sa.fix.done.ref':'sa.fix.done',{column:c.column,where:c.from_record>1?t('sa.fix.where.from',{from:N(c.from_record)}):t('sa.fix.where.all'),
+   n:N(c.records_changed),before:num(b?.mean),after:num(a?.mean),db:num(b?.mean_minus_reference),da:num(a?.mean_minus_reference),sdb:num(b?.sd),sda:num(a?.sd)});
+ });
+}
+let saFix=null;  // {busy, error, report, csv}
+// What the agent run adds below its panel: timing shifts between sensors (A21) and the proposed correction (A30-A33).
+function saExtras(r){return h('div',{id:'sa-extras'},saLagPanel(r),saFixPanel(r));}
+function saFixRepaint(){
+ const old=document.getElementById('sa-extras'),r=saResult;
+ if(old&&r&&!r.reopened)old.replaceWith(saExtras(r));
+ const verdict=document.getElementById('sa-verdict');
+ if(verdict&&r&&!saNoCommon(r)){const focused=document.activeElement===verdict;const fresh=saVerdict(r);verdict.replaceWith(fresh);if(focused)fresh.focus();}
+}
+// A21's pairs whose lag moved, from the agent record.
+function saLagItems(record){
+ return ((record?.agents||[]).find(a=>a.agent_id==='A21')?.result?.claims||[]).filter(c=>c.text_key==='a21.lag').map(c=>c.params);
+}
+function saLagPanel(r){
+ const items=saLagItems(afRun?.record);
+ if(!items.length)return null;
+ const num=v=>v===null||v===undefined?'—':saNum(v);
+ return h('section',{class:'panel sa-findings',id:'sa-lag','aria-labelledby':'sa-lag-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-lag-title',text:t('sa.lag.title')}),chip(N(items.length),'warn')),
+  h('p',{class:'hint',text:t('sa.lag.x')}),
+  h('ul',{class:'sa-fix-list'},items.map(p=>h('li',{text:t('sa.lag.item',{a:snName(p.a),b:snName(p.b),n:N(Math.abs(p.current_lag-p.reference_lag)),
+   dir:t(p.current_lag>p.reference_lag?'sa.lag.late':'sa.lag.early'),ref:N(p.reference_lag),at:num(p.current_r_at_lag),was:num(p.current_r_at_reference_lag)})}))));
+}
+async function saFixDecide(index,decision){
+ if(!afRun?.runId||!requireSession())return;
+ try{
+  const result=await request('/api/agents/approval','POST',JSON.stringify({run_id:afRun.runId,item:index,decision}),JSON_HEADERS);
+  afRun={...afRun,decisions:result.decisions};saFix={...(saFix||{}),report:null,csv:null,error:''};
+ }catch(error){saFix={...(saFix||{}),error:error.message};}
+ saFixRepaint();
+}
+async function saFixMake(){
+ if(!afRun?.runId||!saResult||!requireSession())return;
+ saFix={busy:true};saFixRepaint();
+ try{
+  const result=await request('/api/corrections/copy','POST',JSON.stringify({run_id:afRun.runId,csv_b64:saResult.body.csv_b64}),JSON_HEADERS);
+  saFix={busy:false,report:result.report,csv:result.csv_b64,error:''};
+ }catch(error){saFix={busy:false,error:error.message};}
+ saFixRepaint();
+}
+function saFixDownload(kind){
+ if(!saFix?.report)return;
+ const base=(saResult?.fileName||'dosya').replace(/\.[^.]+$/,'');
+ if(kind==='csv')download(base+'_duzeltilmis.csv','text/csv',Uint8Array.from(atob(saFix.csv),c=>c.charCodeAt(0)));
+ else download(base+'_duzeltme_raporu.json','application/json',JSON.stringify({file:saResult.fileName,...saFix.report},null,2));
+}
+function saFixPanel(r){
+ if(!afRun?.record)return null;
+ const {items,manual,trial,regression}=saFixItems(afRun.record,afRun.decisions||{});
+ if(!items.length&&!manual.length)return null;
+ const approved=items.filter(i=>i.decision==='approved').length;
+ const say=(key,params)=>{const c=afClaim({text_key:key,params});return c?t(c.key,afParams(c.params)):'';};
+ return h('section',{class:'panel sa-fix',id:'sa-fix','aria-labelledby':'sa-fix-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-fix-title',text:t('sa.fix.title')}),
+   chip(items.length?t(approved?'sa.fix.chip.approved':'sa.fix.chip.pending',{n:N(approved),of:N(items.length)}):t('sa.fix.chip.manual'),approved?'ok':'warn')),
+  h('p',{class:'hint',text:t(items.length?'sa.fix.x':'sa.fix.x.manual')}),
+  items.length?h('ol',{class:'sa-fix-list'},items.map((item,position)=>h('li',{},
+   h('p',{},h('strong',{text:say('a30.correction',item.params)})),
+   trial?h('p',{class:'hint',text:t(trial.still_flagged?.length?'sa.fix.trial.partial':'sa.fix.trial.ok',{columns:(trial.still_flagged?.length?trial.still_flagged:trial.cleared||[]).map(snName).join(', ')})
+    +(regression?' '+t(regression.passed?'sa.fix.reg.ok':'sa.fix.reg.new',{n:N(regression.new_findings||0)}):'')}):null,
+   h('div',{class:'button-row',role:'group','aria-label':t('sa.fix.decide',{n:position+1})},
+    h('button',{type:'button',class:item.decision==='approved'?'':'secondary','aria-pressed':String(item.decision==='approved'),onclick:()=>saFixDecide(item.index,'approved')},t('sa.fix.approve')),
+    h('button',{type:'button',class:'secondary','aria-pressed':String(item.decision==='rejected'),onclick:()=>saFixDecide(item.index,'rejected')},t('sa.fix.reject'))),
+   h('p',{class:'hint',text:item.decision?t('sa.fix.decided.'+item.decision):t('sa.fix.pending')})))):null,
+  manual.length?h('div',{class:'sa-fix-manual'},h('h3',{text:t('sa.fix.manual')}),h('ul',{},manual.map(m=>h('li',{text:say('a30.manual',m)})))):null,
+  items.length?h('div',{class:'button-row'},
+   h('button',{type:'button',disabled:!approved||saFix?.busy||null,onclick:saFixMake},t(saFix?.busy?'sa.fix.making':'sa.fix.make'))):null,
+  saFix?.error?h('p',{class:'sa-error',role:'alert',text:saFix.error}):null,
+  saFix?.report?h('div',{class:'sa-fix-done',role:'status'},
+   ...saFixLines(saFix.report).map(text=>h('p',{text})),
+   h('p',{text:t(saFix.report.other_columns_unchanged&&saFix.report.corrections.every(c=>c.records_before_unchanged)?'sa.fix.same':'sa.fix.notsame')}),
+   h('p',{class:'hint'},h('span',{text:t('sa.fix.hash')+' '}),h('code',{text:saFix.report.original_sha256.slice(0,16)}),h('span',{text:' → '+t(saFix.report.original_changed?'sa.fix.hash.changed':'sa.fix.hash.same')})),
+   h('div',{class:'button-row'},
+    h('button',{type:'button',onclick:()=>saFixDownload('csv')},t('sa.fix.download')),
+    h('button',{type:'button',class:'secondary',onclick:()=>saFixDownload('json')},t('sa.fix.report')))):null);
 }
 
 // ---------- findings ----------
@@ -1380,6 +1535,7 @@ function saFinding(item,i,r,byId,obsById){
   saCodeNote(r.codes,o.column),
   saAlso(item.also),
   saMetrics(f),
+  o.column?saSegmentNote(r,o.column):null,
   saCardFold('sa.more',[saChart(item,r),saBest(item,rec),
    h('details',{class:'sa-details',open:saPrinting||null},h('summary',{text:t('sa.details')}),
     detail?h('p',{class:'hint',text:detail}):null,
@@ -1403,7 +1559,8 @@ function saFindings(r){
     changes.length?h('details',{class:'sa-fold sa-changes',id:'sa-changes',open:saPrinting||null},
      h('summary',{},h('strong',{text:t('sa.changes.title',{n:N(changes.length)})}),h('span',{class:'sa-changes-list',text:' '+t('sa.changes.list',{list:saChangeNames(changes.map(c=>c.item))})})),
      h('p',{class:'hint',text:t(saChangesKey(r.model,changes.map(c=>c.item)))}),
-     h('ol',{class:'sa-finding-list',start:String(problems.length+1)},changes.map((c,i)=>c.make(problems.length+i)))):null];
+     h('ol',{class:'sa-finding-list',start:String(problems.length+1)},changes.map((c,i)=>c.make(problems.length+i)))):null,
+    saSegmentOnly(r,new Set(all.map(c=>c.item.observation?.column||c.item.column).filter(Boolean)))];
   })());
 }
 // The columns and checks of the changes to review, for the folded group's summary line.
@@ -1443,6 +1600,7 @@ function saInFileCard(p,i,r=null){
   p.records.length?h('p',{class:'sa-records',text:t('sa.if.records',{list:p.records.slice(0,10).map(N).join(', ')})}):null,
   saCodeNote(r?.codes,p.column),
   saAlso(p.also),
+  p.column&&r?saSegmentNote(r,p.column):null,
   h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.do.'+(SA_DO.includes(p.check)?p.check:'other'))})),
   saCardFold('sa.chart',[r&&p.column&&SA_IF_CHART.includes(p.check)?saLineChart(p.column,r):null],saPrinting));
 }
@@ -1523,8 +1681,10 @@ function renderSensor(){
   saBatchPanel(),
   r?saVerdict(r):null,
   r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
+  r&&!r.model.count&&!saNoCommon(r)?saSegmentPanel(r):null,
   r?h('div',{class:'sa-pair'},saComments(),saReviewPanel(r)):null,
   r&&(!r.reopened||afRun)?afPanel():null,
+  r&&!r.reopened?saExtras(r):null,
   r&&!saNoCommon(r)?saFold('sa.fold.matrix',saMatrix(r)):null,
   r?saFold('sa.fold.profile',profilePanel(r.profile)):null,
   r?saFold('sa.fold.names',snPanel(r)):null,

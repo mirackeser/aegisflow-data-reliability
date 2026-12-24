@@ -41,5 +41,40 @@ class DemoFileTests(unittest.TestCase):
         self.assertEqual(compare(base, payload)["records"], 400)
 
 
+    def test_the_mid_file_offset_and_clock_shift_files_match_the_generator_and_show_their_change(self):
+        from aegisflow_dr import sensor_team
+        from aegisflow_dr.profiling import profile_csv
+        from aegisflow_dr.segments import describe
+        self.assertEqual(build_demo_file.OFFSET_TARGET.read_bytes(), build_demo_file.build_offset())
+        reference, shifted = build_demo_file.build_related()
+        self.assertEqual((build_demo_file.RELATED_REFERENCE.read_bytes(), build_demo_file.RELATED_SHIFTED.read_bytes()),
+                         (reference, shifted))
+        offset = build_demo_file.OFFSET_TARGET.read_bytes()
+        found = describe(build_baseline([REFERENCE.read_bytes()]), offset, [REFERENCE.read_bytes()])
+        change = next(c for c in found["columns"] if c["column"] == "temp_c")["change"]
+        self.assertEqual((change["record"], change["evidence"], change["shape"]), (201, "strong", "step"))
+        # The clock shift: no fixed check sees it, the lag between the two related sensors does.
+        self.assertEqual(compare(build_baseline([reference]), shifted)["findings"], [])
+        self.assertEqual(profile_csv(shifted)["findings"], [])
+        [pair] = sensor_team.cross_sensor([reference], shifted)["related_pairs"]
+        self.assertEqual((pair["a"], pair["b"], pair["reference_lag"], pair["current_lag"], pair["timing_shift"]),
+                         ("flow_lpm", "pressure_kpa", 0, build_demo_file.CLOCK_LAG, True))
+
+
+    def test_the_weekly_files_drift_slowly_from_the_reference(self):
+        weeks = build_demo_file.build_weeks()
+        self.assertEqual([t.read_bytes() for t in build_demo_file.WEEK_TARGETS], weeks)
+        ref = list(csv.reader(io.StringIO(REFERENCE.read_text("utf-8"))))
+        j = ref[0].index("temp_c")
+        mean, sd = build_demo_file._mean_sd(ref[1:], j)
+        shifts = []
+        for data in weeks:
+            rows = list(csv.reader(io.StringIO(data.decode())))
+            shifts.append(round((build_demo_file._mean_sd(rows[1:], j)[0] - mean) / sd, 2))
+            self.assertEqual([r[:j] + r[j + 1:] for r in rows], [r[:j] + r[j + 1:] for r in
+                             csv.reader(io.StringIO(build_demo_file.SOURCE.read_text("utf-8")))])  # only temp_c moves
+        self.assertEqual(shifts, [0.1, 0.4, 0.7, 1.0])
+
+
 if __name__ == "__main__":
     unittest.main()

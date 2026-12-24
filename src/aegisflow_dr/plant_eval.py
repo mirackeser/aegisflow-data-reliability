@@ -257,6 +257,15 @@ def render_markdown(report):
             "incident less often (development 18 to 16, validation 17 to 16, held-out 15 to 14 of 20) and later; noise "
             "increase on `pressure_kpa` and `flow_lpm` opened incidents later, and their step-1 sole-supported rates "
             "rose in all three splits.",
+            "- **Spread within segments (2026-12-22).** The spread probe now measures the spread on each side of one "
+            "clear change point (see [hypotheses.md](hypotheses.md)). The change came from a real-data result, not from "
+            "this evaluation, and held-out had been looked at before. Measured against the previous probe, on the same "
+            "seeds: step-1 sole support of a calibration offset rose in all three splits (development `temp_c` 3 to 11, "
+            "`pressure_kpa` 7 to 20, `flow_lpm` 10 to 20 of 20; validation 3 to 7, 8 to 20, 11 to 20; held-out 3 to 8, "
+            "8 to 20, 9 to 20); step-1 sole support of a noise increase on `pressure_kpa` and `flow_lpm` fell (development "
+            "10 to 8 and 12 to 10, validation 15 to 14 and 12 to 11, held-out 14 to 10 and 11 to 9); and a noise increase "
+            "on `temp_c` was wrongly read as a calibration offset in 1 of 16 development and 2 of 16 validation cases "
+            "(before: none). Frozen-evidence results of every other scenario did not change.",
             "- Seeds are independent plants. Scenarios of one seed share the plant's noise stream up to the warm-up, so "
             "rates across scenarios are not fully independent."]
     return "\n".join(out)

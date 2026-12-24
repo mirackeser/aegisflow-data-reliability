@@ -1,0 +1,59 @@
+# Known limitations
+
+What the system does not do, or does not do well, as measured or as built. Numbers come from
+`docs/final/EXPERIMENTAL_EVALUATION.md` unless a line says otherwise.
+
+## Data
+
+- **No plant data.** All labelled results are synthetic. The only real data is the public UCI Air Quality set, which has
+  no fault labels: on it we report how often each method fires and whether planted offsets are found, never precision.
+- **Internship-company data** is not used. It needs the company's permission and a separate approval.
+
+## Detection
+
+- **Irregular time stamps** (`timestamp_irregular`) are not found by AegisFlow's level checks: 0 of 18 in the development
+  set. The interval check covers gaps, not jitter.
+- **Small offsets in noisy, cyclic data** are often not located: a change point needs a clear statistic (30) and at least
+  10 records on each side. In the first held-out run the offsets that were not located, or located far off, were mostly
+  the smallest sizes at the highest noise, and noise 2 hiding the cycle.
+- **Period mismatch.** When the new file's cycle period differs from the references' by more than 10%, the change point
+  evidence is marked "uncertain" and nothing is corrected automatically. A segment must span at least 3 periods for the
+  period to be checked at all.
+- **Lag between sensors (A21).** Searched within ±12 records on the first 4,000 records of each file, only for pairs with
+  |r| ≥ 0.5 in the references. A lag of one record is not reported. A lag says the sensors are out of step; it does not
+  say which one is wrong or that one causes the other.
+- **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
+
+## Correction
+
+- A30 corrects only two mechanisms: a calibration offset (subtract a value) and a unit change by a power of ten (divide).
+  Drift, stuck values, dropouts, gaps and spikes are never corrected automatically.
+- An offset is corrected only when its change point is strong and both sides are flat, or when every quarter of the file
+  shows the same shift. The first held-out run (v1) corrected drifts as offsets; the rule was tightened and the final
+  numbers come from new unseen sets (held_out_2, period_mismatch_2). The v1 failures are reported, not hidden.
+- **On real data the proposal is often off.** On UCI windows with a planted 2 sd offset, the 34 proposals were off
+  the planted size by a median 17.9% (largest 91%) and 14 of them started more than 2 records away (worst 57). Real air
+  data has level changes of its own. A proposal must be checked by a person; the copy's report gives the numbers.
+- **A unit change that starts inside the file** is found (A20 marks a strong step) but gets no correction proposal:
+  the unit hypothesis needs the whole file scaled by a power of ten (18 of 18 such synthetic cases).
+- The corrected copy is made only from a finished run and only for the very file that run analysed (checked by SHA-256).
+  The correction is applied to the copy; the person must still decide whether the copy is right.
+
+## History
+
+- The sensor health table and the slow-drift rule need each sensor's distance from the reference (`shift`). Analyses
+  saved before increment 105 do not have it, so they show their state but cannot take part in the slow-drift rule.
+- Means made against different references are not compared: the table uses the references used most often.
+
+## Agents and model
+
+- The 3 model roles and the 2 hybrid roles use a small local model (Ollama `qwen3:4b`). Its text is advice: the Judge
+  (A27) rejects any claim that does not cite stored evidence. Without the model, A23 and A29 report "needs evidence".
+- The recorded agent runs used by `tests/test_agents_eval.py` must be recorded again with the model after engine changes
+  (about 2.5 hours); until then those replay tests fail and are listed as such.
+
+## Product
+
+- Folder watching works only while the page is open.
+- Saved references are stored as base64 text with owner-only file permissions; they are not encrypted.
+- Uploaded files get no freshness check (the check-time field was removed on 2026-12-20).

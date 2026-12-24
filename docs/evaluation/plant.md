@@ -39,18 +39,18 @@ Rates are `count/cases = percent [Wilson 95%]`, and `n/a` means nothing to measu
 
 | Scenario | Detected | Onset ±5s | Evidence ready | Sole supported | Wrong supported | Step 1 sole supported |
 |---|---|---|---|---|---|---|
-| calibration_offset/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 3/20 = 15% [5–36%] |
-| calibration_offset/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 7/20 = 35% [18–57%] |
-| calibration_offset/flow_lpm | 20/20 = 100% [84–100%] | 18/20 = 90% [70–97%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 10/20 = 50% [30–70%] |
+| calibration_offset/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 11/20 = 55% [34–74%] |
+| calibration_offset/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] |
+| calibration_offset/flow_lpm | 20/20 = 100% [84–100%] | 18/20 = 90% [70–97%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] |
 | unit_change/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | unit_change/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | unit_change/flow_lpm | 19/20 = 95% [76–99%] | 19/19 = 100% [83–100%] | 19/19 = 100% [83–100%] | 19/19 = 100% [83–100%] | 0/19 = 0% [0–17%] | 0/19 = 0% [0–17%] |
 | stuck_sensor/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | stuck_sensor/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | stuck_sensor/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
-| noise_increase/temp_c | 16/20 = 80% [58–92%] | 12/16 = 75% [50–90%] | 16/16 = 100% [81–100%] | 0/16 = 0% [0–19%] | 0/16 = 0% [0–19%] | 0/16 = 0% [0–19%] |
-| noise_increase/pressure_kpa | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 10/20 = 50% [30–70%] |
-| noise_increase/flow_lpm | 19/20 = 95% [76–99%] | 18/19 = 95% [75–99%] | 19/19 = 100% [83–100%] | 19/19 = 100% [83–100%] | 0/19 = 0% [0–17%] | 12/19 = 63% [41–81%] |
+| noise_increase/temp_c | 16/20 = 80% [58–92%] | 12/16 = 75% [50–90%] | 16/16 = 100% [81–100%] | 0/16 = 0% [0–19%] | 1/16 = 6% [1–28%] | 0/16 = 0% [0–19%] |
+| noise_increase/pressure_kpa | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 8/20 = 40% [22–61%] |
+| noise_increase/flow_lpm | 19/20 = 95% [76–99%] | 18/19 = 95% [75–99%] | 19/19 = 100% [83–100%] | 19/19 = 100% [83–100%] | 0/19 = 0% [0–17%] | 10/19 = 53% [32–73%] |
 | sampling_slowdown | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | ingestion_pause | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | duplicate_burst | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
@@ -66,7 +66,7 @@ Rates are `count/cases = percent [Wilson 95%]`, and `n/a` means nothing to measu
 | stuck_sensor/temp_c | 13.5 / 20 | -1 / 1 | stuck_sensor: 20 |
 | stuck_sensor/pressure_kpa | 13 / 20 | -1 / 1 | stuck_sensor: 20 |
 | stuck_sensor/flow_lpm | 16 / 20 | -1 / 1 | stuck_sensor: 20 |
-| noise_increase/temp_c | 213 / 744 | 0 / 519 | none: 16 |
+| noise_increase/temp_c | 213 / 744 | 0 / 519 | none: 15; calibration_offset: 1 |
 | noise_increase/pressure_kpa | 64.5 / 102 | 1 / 6 | noise_increase: 20 |
 | noise_increase/flow_lpm | 84 / 125 | 0 / 11 | noise_increase: 19 |
 | sampling_slowdown | 141 / 147 | 2 / 2 | sampling_config_change: 20 |
@@ -79,18 +79,18 @@ False alarms: 1 incident(s) opened in 20 simulated hours of fault-free plant (on
 
 | Scenario | Detected | Onset ±5s | Evidence ready | Sole supported | Wrong supported | Step 1 sole supported |
 |---|---|---|---|---|---|---|
-| calibration_offset/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 3/20 = 15% [5–36%] |
-| calibration_offset/pressure_kpa | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 8/20 = 40% [22–61%] |
-| calibration_offset/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 11/20 = 55% [34–74%] |
+| calibration_offset/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 7/20 = 35% [18–57%] |
+| calibration_offset/pressure_kpa | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] |
+| calibration_offset/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] |
 | unit_change/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | unit_change/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | unit_change/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | stuck_sensor/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | stuck_sensor/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | stuck_sensor/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
-| noise_increase/temp_c | 16/20 = 80% [58–92%] | 9/16 = 56% [33–77%] | 16/16 = 100% [81–100%] | 0/16 = 0% [0–19%] | 0/16 = 0% [0–19%] | 0/16 = 0% [0–19%] |
-| noise_increase/pressure_kpa | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 0/20 = 0% [0–16%] | 15/20 = 75% [53–89%] |
-| noise_increase/flow_lpm | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 12/20 = 60% [39–78%] |
+| noise_increase/temp_c | 16/20 = 80% [58–92%] | 9/16 = 56% [33–77%] | 16/16 = 100% [81–100%] | 0/16 = 0% [0–19%] | 2/16 = 12% [4–36%] | 0/16 = 0% [0–19%] |
+| noise_increase/pressure_kpa | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 0/20 = 0% [0–16%] | 14/20 = 70% [48–85%] |
+| noise_increase/flow_lpm | 20/20 = 100% [84–100%] | 19/20 = 95% [76–99%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 11/20 = 55% [34–74%] |
 | sampling_slowdown | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | ingestion_pause | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | duplicate_burst | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
@@ -106,7 +106,7 @@ False alarms: 1 incident(s) opened in 20 simulated hours of fault-free plant (on
 | stuck_sensor/temp_c | 15.5 / 20 | -1 / 1 | stuck_sensor: 20 |
 | stuck_sensor/pressure_kpa | 13.5 / 20 | -1 / 1 | stuck_sensor: 20 |
 | stuck_sensor/flow_lpm | 13 / 20 | -1 / 1 | stuck_sensor: 20 |
-| noise_increase/temp_c | 37.5 / 805 | 1 / 670 | none: 16 |
+| noise_increase/temp_c | 37.5 / 805 | 1 / 670 | none: 14; calibration_offset: 2 |
 | noise_increase/pressure_kpa | 88 / 115 | 0 / 7 | noise_increase: 19; none: 1 |
 | noise_increase/flow_lpm | 80 / 118 | 0 / 10 | noise_increase: 20 |
 | sampling_slowdown | 139.5 / 147 | 2 / 2 | sampling_config_change: 20 |
@@ -119,9 +119,9 @@ False alarms: 3 incident(s) opened in 20 simulated hours of fault-free plant (on
 
 | Scenario | Detected | Onset ±5s | Evidence ready | Sole supported | Wrong supported | Step 1 sole supported |
 |---|---|---|---|---|---|---|
-| calibration_offset/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 3/20 = 15% [5–36%] |
-| calibration_offset/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 8/20 = 40% [22–61%] |
-| calibration_offset/flow_lpm | 20/20 = 100% [84–100%] | 17/20 = 85% [64–95%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 9/20 = 45% [26–66%] |
+| calibration_offset/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 8/20 = 40% [22–61%] |
+| calibration_offset/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] |
+| calibration_offset/flow_lpm | 20/20 = 100% [84–100%] | 17/20 = 85% [64–95%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] |
 | unit_change/temp_c | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | unit_change/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | unit_change/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
@@ -129,8 +129,8 @@ False alarms: 3 incident(s) opened in 20 simulated hours of fault-free plant (on
 | stuck_sensor/pressure_kpa | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | stuck_sensor/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | noise_increase/temp_c | 14/20 = 70% [48–85%] | 9/14 = 64% [39–84%] | 14/14 = 100% [78–100%] | 0/14 = 0% [0–22%] | 0/14 = 0% [0–22%] | 0/14 = 0% [0–22%] |
-| noise_increase/pressure_kpa | 20/20 = 100% [84–100%] | 18/20 = 90% [70–97%] | 20/20 = 100% [84–100%] | 18/20 = 90% [70–97%] | 0/20 = 0% [0–16%] | 14/20 = 70% [48–85%] |
-| noise_increase/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 11/20 = 55% [34–74%] |
+| noise_increase/pressure_kpa | 20/20 = 100% [84–100%] | 18/20 = 90% [70–97%] | 20/20 = 100% [84–100%] | 18/20 = 90% [70–97%] | 0/20 = 0% [0–16%] | 10/20 = 50% [30–70%] |
+| noise_increase/flow_lpm | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 9/20 = 45% [26–66%] |
 | sampling_slowdown | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | ingestion_pause | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
 | duplicate_burst | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 20/20 = 100% [84–100%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] | 0/20 = 0% [0–16%] |
@@ -164,4 +164,5 @@ False alarms: 0 incident(s) opened in 20 simulated hours of fault-free plant (on
 - **Ingestion pause.** Its onset is the second after the last reading (`data_stopped`), not a change point.
 - "Supported" means consistent with fixed probes and inconsistent with none. It never means the cause.
 - **Level-shift persistence (2026-12-05).** The profiling step check now also needs the level to stay moved (see [profiling.md](profiling.md)). The rule was set on a reported false level shift, not tuned here, and held-out had been looked at before. Measured against the previous rule: fewer false alarms in the fault-free plant (development 5 to 1, validation 6 to 3, held-out 1 to 0); noise increase on `temp_c` opened an incident less often (development 18 to 16, validation 17 to 16, held-out 15 to 14 of 20) and later; noise increase on `pressure_kpa` and `flow_lpm` opened incidents later, and their step-1 sole-supported rates rose in all three splits.
+- **Spread within segments (2026-12-22).** The spread probe now measures the spread on each side of one clear change point (see [hypotheses.md](hypotheses.md)). The change came from a real-data result, not from this evaluation, and held-out had been looked at before. Measured against the previous probe, on the same seeds: step-1 sole support of a calibration offset rose in all three splits (development `temp_c` 3 to 11, `pressure_kpa` 7 to 20, `flow_lpm` 10 to 20 of 20; validation 3 to 7, 8 to 20, 11 to 20; held-out 3 to 8, 8 to 20, 9 to 20); step-1 sole support of a noise increase on `pressure_kpa` and `flow_lpm` fell (development 10 to 8 and 12 to 10, validation 15 to 14 and 12 to 11, held-out 14 to 10 and 11 to 9); and a noise increase on `temp_c` was wrongly read as a calibration offset in 1 of 16 development and 2 of 16 validation cases (before: none). Frozen-evidence results of every other scenario did not change.
 - Seeds are independent plants. Scenarios of one seed share the plant's noise stream up to the warm-up, so rates across scenarios are not fully independent.
