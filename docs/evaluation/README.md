@@ -96,7 +96,8 @@ the model unreachable: the rule-based claims are the same in all 560 cases, and 
 catalog case alone, so the model adds advice (a remediation draft, a planner note) but no measured information.
 
 [Challenge mode](challenge.md) plants a secret fault in a copy of the healthy example file and scores the analysis on
-four questions. Over 120 seeded rounds the planted sensor was found in 108 (90%), with no other sensor named.
+four questions. Over 120 seeded rounds the planted sensor was found in 108 (90%), with no other sensor named. The
+rounds showed that mid-file unit errors were never explained (0 of 15); after the unit probe was changed, 15 of 15.
 
 ## Measured quality page
 

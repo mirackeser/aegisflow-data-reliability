@@ -44,7 +44,9 @@ yapıldı ve son sayılar yeni setlerden (held_out_2, period_mismatch_2) alınd�
 **Periyot uyuşmazsa ne olur?** Yeni dosyanın döngü periyodu referanstan %10'dan fazla farklıysa kanıt "belirsiz"
 sayılır ve otomatik düzeltme yapılmaz; karar insana gider.
 
-**Düzeltme ne kadar doğru?** Sentetik görülmemiş sette 60 otomatik önerinin hepsi gerçek kaymalardaydı. Değer hatasının
+**Düzeltme ne kadar doğru?** Sentetik görülmemiş sette 60 otomatik önerinin hepsi gerçek kaymalardaydı. Dosyanın
+ortasında başlayan birim hatası (×10) önce hiç düzeltilmiyordu; 24 Aralık değişikliğinden sonra aynı 18 dosyanın 18'inde
+"169. kayıttan itibaren 10'a böl" önerildi (bu set daha önce görüldüğü için görülmemiş set sonucu sayılmaz). Değer hatasının
 ortancası 0,041, en büyüğü 0,180'di (gerçek 3,0, tahmin 2,82; kalan 0,18 raporda yazılı). Başlangıç en çok 1 kayıt
 sapıyordu. Gerçek veride (UCI) durum daha kötü: 34 önerinin değer hatası ortanca %17,9, en kötüsü %91; bu yüzden öneri
 her zaman insan onayı bekler.
