@@ -95,6 +95,9 @@ mapping of documented signatures, not independent diagnosis. v1 keeps its prompt
 the model unreachable: the rule-based claims are the same in all 560 cases, and after the calibration fix the loop settles every
 catalog case alone, so the model adds advice (a remediation draft, a planner note) but no measured information.
 
+[Challenge mode](challenge.md) plants a secret fault in a copy of the healthy example file and scores the analysis on
+four questions. Over 120 seeded rounds the planted sensor was found in 108 (90%), with no other sensor named.
+
 ## Measured quality page
 
 The workbench's `/quality` page shows every evaluation above through `aegisflow_dr.quality.summary()` (`GET /api/quality`).

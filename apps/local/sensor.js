@@ -1677,9 +1677,11 @@ function renderSensor(){
  root.replaceChildren(...[
   saPrintHead(r),
   saFilesPanel(),
+  chPanel(),
   saAdvanced(),
   saBatchPanel(),
   r?saVerdict(r):null,
+  r?chResultPanel(r):null,
   r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
   r&&!r.model.count&&!saNoCommon(r)?saSegmentPanel(r):null,
   r?h('div',{class:'sa-pair'},saComments(),saReviewPanel(r)):null,

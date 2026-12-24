@@ -1516,3 +1516,15 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .sv-hsum{color:var(--muted);padding-left:8px;min-width:200px;font-size:.84rem}
 .sv-health-table tr.creep th{color:var(--warn)}
 .sv-creep{margin:.25rem 0 .75rem;padding-left:1.1rem;border-left:3px solid var(--warn)}
+/* challenge mode */
+.ch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ch-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:8px}
+.ch-fields select{width:100%}
+.ch-go{grid-column:1/-1;justify-self:start}
+.ch-tally{margin:10px 0 0;font-weight:600}
+.ch-result .ch-truth{margin:6px 0 10px;padding:10px 12px;border-left:3px solid var(--teal);background:var(--teal-soft);border-radius:var(--radius-sm)}
+.ch-score{list-style:none;padding:0;margin:8px 0;display:grid;gap:8px}
+.ch-score li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ch-score li .chip{min-width:72px;text-align:center}
+.ch-points{font-size:1.15rem;font-weight:700;margin:10px 0 4px}
+@media (max-width:700px){.ch-fields{grid-template-columns:1fr}}
