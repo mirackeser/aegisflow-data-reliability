@@ -12,6 +12,19 @@ python3 apps/local/workbench.py --state-dir /tmp/aegis-sunum --open
 Tarayıcı oturum açılmış olarak açılır. Yerel model (Ollama) açıksa ajanların model rolleri de çalışır; kapalıysa kural
 tabanlı roller yine çalışır, model rolleri "kanıt gerekli" der.
 
+## Kullanım kolaylıkları
+
+- **Rehberli tur**: Analiz sayfasının üstündeki **Rehberli tur** düğmesi. Sayfada sonuç yoksa önce sentetik kalibrasyon
+  örneğini çalıştırır, sonra dosyalar, sonuç, bulgu kartları, sağlık matrisi, sensör ilişkileri, model yorumu, insan
+  kararı, ajanlar ve meydan okuma bölümlerini sırayla aydınlatıp iki cümleyle anlatır. ← → ile gezilir, Esc kapatır.
+- **Komut paleti**: Ctrl+K (Mac'te ⌘K) ya da yazı alanı dışında `/`. Sayfa, örnek veya işlem adı yazılır ("birim",
+  "geçmiş", "zincir"); Türkçe karakter gerekmez. `?` kısayolları gösterir, Analiz sayfasında Ctrl+Enter analizi başlatır.
+- **Analiz öncesi kontrol**: dosyalar seçilince, analizden önce kayıt sayısı, zaman sütunu, ortak sensörler ve eksik
+  ya da fazla sütunlar gösterilir. Yalnızca dosyaları okur; analizin sonucunu değiştirmez.
+- **Geçmişte arama**: dosya, referans, sensör adı, insan notu ya da "sorun", "temiz" gibi durum kelimeleriyle.
+- **Silmeyi geri al**: silinen analiz 8 saniye boyunca **Geri al** ile geri gelir; süre dolunca silinir ve mühürlü
+  defterde "silindi" olarak kayda geçer.
+
 ## 1. Kalibrasyon kayması ve onaylı düzeltme (yaklaşık 3 dk)
 
 1. **Analiz** sayfasında "Kalibrasyon kayması" örneğine bas.
