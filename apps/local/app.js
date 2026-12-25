@@ -413,6 +413,7 @@ addEventListener('DOMContentLoaded',()=>{
  document.querySelectorAll('.lang').forEach(b=>b.addEventListener('click',()=>setLanguage(b.dataset.language)));
  $('session-toggle').addEventListener('click',()=>{const open=$('access').hidden;$('access').hidden=!open;$('session-toggle').setAttribute('aria-expanded',String(open));if(open)$('token').focus();});
  $('connect').addEventListener('click',connect);
+ $('palette-open')?.addEventListener('click',()=>plOpen());
  $('token').addEventListener('keydown',e=>{if(e.key==='Enter')connect();});
  setNotice('');navigate(location.pathname,false);
  if(location.hash.startsWith('#access='))startLink();else autoConnect();

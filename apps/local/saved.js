@@ -157,10 +157,21 @@ function svHealth(analyses){
  return {ref,others,columns:same.map(a=>({id:a.id,at:a.saved_at,file:a.file})),rows};
 }
 
-if(typeof module!=='undefined')module.exports={svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
+// Search over the saved analyses: every word must occur in the file or reference names, a sensor name, the person's
+// note, or the words of the state ("problem", "clean", "not compared"), without case or Turkish accents.
+const svFold=s=>String(s??'').replace(/İ/g,'i').replace(/I/g,'ı').toLowerCase().replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const SV_STATE_WORDS={inconsistent:'sorun problem tutarsiz inconsistent',consistent:'temiz tutarli clean consistent',
+ consistent_partial:'kismen partial',not_compared:'karsilastirilamadi not compared'};
+function svMatches(a,query){
+ const words=svFold(query).split(/\s+/).filter(Boolean);
+ if(!words.length)return true;
+ const hay=svFold([a.file,...(a.references||[]),...(a.summary?.columns||[]).map(c=>c.name),a.review?.note,a.review?.verdict,SV_STATE_WORDS[svState(a)]].join(' '));
+ return words.every(w=>hay.includes(w));
+}
+if(typeof module!=='undefined')module.exports={svMatches,svFold,svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
 
 // ---------- browser ----------
-let svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
+let svQuery='',svPending=null,svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
 async function svLoad(){
  if(svLoading||!connected)return;
  svLoading=true;svFailed=false;
@@ -286,13 +297,43 @@ function svDownload(){
  const url=URL.createObjectURL(blob),a=h('a',{href:url,download:name,class:'sr-only'});
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-async function svRemove(a){
- if(!confirm(t('sv.remove.confirm',{file:a.file,at:when(a.saved_at)})))return;
- svRemoving=a.id;render();
- try{await request('/api/analyses/remove','POST',JSON.stringify({id:a.id}),JSON_HEADERS);svList=svList.filter(x=>x.id!==a.id);setNotice(t('sv.removed'));}
- catch(error){setNotice(error.message,true);}
- svRemoving=null;render();
+// Deleting takes effect after SV_UNDO_MS: until then the analysis is only hidden and "Undo" brings it back. Leaving
+// the page in that time still deletes it (a keep-alive request), so a delete is never lost by navigating away.
+const SV_UNDO_MS=8000;
+function svRemove(a){
+ if(svPending)svCommit();
+ const index=svList.findIndex(x=>x.id===a.id);
+ if(index<0)return;
+ svList=svList.filter(x=>x.id!==a.id);svPicked=svPicked.filter(id=>id!==a.id);
+ svPending={a,index,timer:setTimeout(svCommit,SV_UNDO_MS)};
+ render();svToast();
 }
+async function svCommit(){
+ const p=svPending;if(!p)return;
+ clearTimeout(p.timer);svPending=null;svToast();
+ try{await request('/api/analyses/remove','POST',JSON.stringify({id:p.a.id}),JSON_HEADERS);}
+ catch(error){if(error.status!==404){svList?.splice(Math.min(p.index,svList.length),0,p.a);setNotice(error.message,true);render();}}
+}
+function svUndo(){
+ const p=svPending;if(!p)return;
+ clearTimeout(p.timer);svPending=null;
+ svList.splice(Math.min(p.index,svList.length),0,p.a);
+ svToast();render();
+ document.querySelectorAll('.sv-list>li')[Math.min(p.index,svList.length-1)]?.querySelector('button')?.focus();
+}
+function svToast(){
+ let el=document.getElementById('sv-toast');
+ if(!svPending){el?.remove();return;}
+ if(!el){el=h('div',{id:'sv-toast',class:'toast',role:'status','aria-live':'polite'});document.body.append(el);}
+ el.replaceChildren(h('span',{text:t('sv.removed.undo',{file:svPending.a.file})}),
+  h('button',{type:'button',class:'toast-action',onclick:svUndo},t('sv.undo')),
+  h('button',{type:'button',class:'toast-close','aria-label':t('pl.close'),onclick:svCommit},'×'));
+ el.querySelector('.toast-action').focus({preventScroll:true});
+}
+if(typeof addEventListener==='function')addEventListener('pagehide',()=>{
+ if(!svPending)return;
+ fetch('/api/analyses/remove',{method:'POST',keepalive:true,headers:{Authorization:'Bearer '+token,...JSON_HEADERS},body:JSON.stringify({id:svPending.a.id})});
+});
 // The trend chart: the mean of each analysis as a point (changed ones marked), joined by a line, oldest on the left.
 function svChart(name,points){
  const narrow=saNarrow(),W=narrow?380:720,H=narrow?220:230,l=narrow?50:64,r=narrow?14:20,top=16,bottom=H-40;
@@ -399,6 +440,13 @@ function svPrint(){
  svPrinted=new Date().toISOString();svPrinting=true;render();
  try{window.print();}finally{svPrinting=false;render();}
 }
+function svSearchField(total){
+ const input=h('input',{type:'search',id:'sv-search',class:'sv-search-input',value:svQuery,placeholder:t('sv.search.placeholder'),autocomplete:'off',spellcheck:'false'});
+ input.oninput=()=>{svQuery=input.value;svShown=SV_PAGE;render();const i=document.getElementById('sv-search');i.focus();i.setSelectionRange(i.value.length,i.value.length);};
+ const found=svQuery.trim()?svList.filter(a=>svMatches(a,svQuery)).length:null;
+ return h('div',{class:'sv-search sa-noprint'},h('label',{for:'sv-search',class:'sr-only',text:t('sv.search.label')}),input,
+  found!==null?h('small',{role:'status',text:t('sv.search.count',{n:N(found),total:N(svList.length)})}):null);
+}
 function renderSaved(){
  const root=$('screen-saved');
  snLoad();
@@ -414,7 +462,7 @@ function renderSaved(){
  }
  if(!svList.length){root.replaceChildren(h('section',{class:'panel'},empty('sv.empty.t','sv.empty.x',link('/analyze',t('sv.new'),'primary route'))));return;}
  const oldestFirst=[...list].reverse(),awaiting=list.filter(svAwaiting).length;
- const shown=svAwaitingOnly&&!svPrinting?list.filter(svAwaiting):list;
+ const shown=(svAwaitingOnly&&!svPrinting?list.filter(svAwaiting):list).filter(a=>svPrinting||svMatches(a,svQuery));
  root.replaceChildren(...[
   svPrintHead(list),
   svSummaryPanel(list),
@@ -424,11 +472,12 @@ function renderSaved(){
   list.length?svTrendPanel(oldestFirst):null,
   list.length?h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
    h('div',{class:'panel-heading'},h('h2',{id:'sv-list-title',text:t('sv.list.title')}),h('small',{text:t('sv.list.keep')})),
+   svSearchField(list.length),
    awaiting||svAwaitingOnly?h('div',{class:'sv-periods sa-noprint',role:'group','aria-label':t('rv.filter.label')},
     [[false,t('rv.filter.all',{n:N(list.length)})],[true,t('rv.filter.awaiting',{n:N(awaiting)})]].map(([on,label])=>
      h('button',{type:'button',class:'sv-period'+(svAwaitingOnly===on?' on':''),'aria-pressed':svAwaitingOnly===on?'true':'false',
       onclick:()=>{svAwaitingOnly=on;render();document.querySelector('.sv-list-panel .sv-period.on')?.focus();}},label))):null,
-   shown.length?h('ol',{class:'sv-list'},(svPrinting?shown:shown.slice(0,svShown)).map(svItem)):h('p',{class:'hint',text:t('rv.filter.none')}),
+   shown.length?h('ol',{class:'sv-list'},(svPrinting?shown:shown.slice(0,svShown)).map(svItem)):h('p',{class:'hint',text:svQuery.trim()?t('sv.search.none',{q:svQuery.trim()}):t('rv.filter.none')}),
    !svPrinting&&shown.length>svShown?h('button',{type:'button',class:'secondary sv-more sa-noprint',
     onclick:()=>{const at=svShown;svShown+=SV_PAGE;render();document.querySelectorAll('.sv-list>li')[at]?.querySelector('a,button,input')?.focus();}},
     t('sv.page.more',{n:N(Math.min(SV_PAGE,shown.length-svShown)),left:N(shown.length-svShown)})):null):null].filter(Boolean));

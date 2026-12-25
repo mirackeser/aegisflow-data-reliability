@@ -1154,6 +1154,7 @@ function saFilesPanel(){
   h('div',{class:'panel-heading'},h('h2',{id:'sa-files-title',text:t('sa.files.title')}),h('small',{text:t('sa.files.local')})),
   h('div',{class:'sa-zones'},saZone('refs'),h('span',{class:'sa-vs','aria-hidden':'true',text:'vs'}),saZone('file')),
   h('p',{class:'hint sa-file-limits',id:'sa-file-limits',text:saFileLimitsText()}),
+  typeof pfPanel==='function'?pfPanel():null,
   h('div',{class:'sa-run-row'},
    h('div',{class:'bl-field sa-sens'},h('label',{for:f.sens.id,text:t('sa.sens.label')}),f.sens,h('small',{text:t('sa.sens.x')})),
    h('button',{type:'button',class:'primary sa-run',id:'sa-run',disabled:saBusy||saBatchActive(),'aria-busy':saBusy?'true':null,onclick:saRunAll},
@@ -1682,7 +1683,8 @@ function renderSensor(){
    saPrintEvent=true;saPrinted=new Date().toISOString();saPrinting=true;render();});
   addEventListener('afterprint',()=>{if(!saPrintEvent)return;saPrintEvent=false;saPrinting=false;render();});
  }
- $('page-actions').replaceChildren(...(r&&connected?[h('button',{type:'button',class:'secondary',id:'sa-print',onclick:saPrint},saIcon('print'),h('span',{text:t('sa.print')}))]:[]));
+ $('page-actions').replaceChildren(...(connected&&typeof trStart==='function'?[h('button',{type:'button',class:'secondary',id:'sa-tour',onclick:trStart},saIcon('info'),h('span',{text:t('tr.start')}))]:[]),
+  ...(r&&connected?[h('button',{type:'button',class:'secondary',id:'sa-print',onclick:saPrint},saIcon('print'),h('span',{text:t('sa.print')}))]:[]));
  if(!connected){root.replaceChildren(saHero(),saFilesPanel(),h('section',{class:'panel'},empty('evidence.connect.t','evidence.connect.x')),saLimits());return;}
  root.replaceChildren(...[
   saPrintHead(r),

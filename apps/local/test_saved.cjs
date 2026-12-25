@@ -271,3 +271,13 @@ console.log('history and saved-analysis core verified.');
  assert.deepEqual([big.columns.length,big.others,big.columns[0].id],[12,1,'an-m2']);
  console.log('sensor health across analyses verified');
 }
+// ---------- search over the saved analyses ----------
+{const S=require('./saved.js');
+ const a={file:'Hat_3_Şubat.csv',references:['ocak_referans.csv'],summary:{state:'inconsistent',findings:2,columns:[{name:'basınç_kpa'},{name:'temp_c'}]},review:{verdict:'confirmed',note:'Valf takıldı'}};
+ const b={file:'healthy.csv',references:['reference.csv'],summary:{state:'consistent',findings:0,columns:[{name:'flow_lpm'}]},review:null};
+ assert.equal(S.svFold('İŞ Işık Şubat'),'is isik subat');
+ for(const q of ['','subat','hat 3','basinc','ocak','valf','takildi','sorun','problem','confirmed'])assert.ok(S.svMatches(a,q),q);
+ for(const q of ['temiz','flow','hat 4'])assert.ok(!S.svMatches(a,q),q);
+ assert.ok(S.svMatches(b,'temiz flow'));assert.ok(!S.svMatches(b,'sorun'));
+ assert.ok(S.svMatches({file:'x.csv',references:[],summary:{mismatch:true,columns:[]}},'karsilastirilamadi'),'a file that could not be compared');
+ console.log('saved analysis search verified.');}
