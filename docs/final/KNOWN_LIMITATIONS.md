@@ -34,8 +34,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - **On real data the proposal is often off.** On UCI windows with a planted 2 sd offset, the 34 proposals were off
   the planted size by a median 17.9% (largest 91%) and 14 of them started more than 2 records away (worst 57). Real air
   data has level changes of its own. A proposal must be checked by a person; the copy's report gives the numbers.
-- **A unit change that starts inside the file** is found (A20 marks a strong step) but gets no correction proposal:
-  the unit hypothesis needs the whole file scaled by a power of ten (18 of 18 such synthetic cases).
+- **A unit change that starts inside the file** is now explained and corrected from the step on (18 of 18 synthetic
+  cases on held_out_2 after the change, but that set had been seen before; 14 of 14 in a challenge trial with a new
+  seed). It is measured only on synthetic ×10 steps; real data with a unit change inside a file was not tried.
 - The corrected copy is made only from a finished run and only for the very file that run analysed (checked by SHA-256).
   The correction is applied to the copy; the person must still decide whether the copy is right.
 
@@ -44,6 +45,10 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - The sensor health table and the slow-drift rule need each sensor's distance from the reference (`shift`). Analyses
   saved before increment 105 do not have it, so they show their state but cannot take part in the slow-drift rule.
 - Means made against different references are not compared: the table uses the references used most often.
+- **The sealed record book** (`apps/local/ledger_store.py`) has no secret key and no outside time stamp. It shows an
+  analysis changed by hand after it was sealed, and an entry changed or taken out of the chain, but someone who can
+  write the state folder can rewrite the whole chain consistently. Only a last seal written down or printed earlier
+  shows that. Analyses saved before the book existed are sealed when it is first opened, not when they were saved.
 
 ## Agents and model
 

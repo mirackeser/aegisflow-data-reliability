@@ -569,8 +569,9 @@ async function saAnalyse(refs,file,asOf,example=null){
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
   const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile))],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
+  const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records):null;
   result={model,record,profile,segments,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
-   comparison,refHeader,curHeader,health,series,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments),savedId:null,savedAt:null};
+   comparison,refHeader,curHeader,health,series,net,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments),savedId:null,savedAt:null};
   if(saNoCommon(result))result.summary.mismatch=true;  // the history then shows the same single message
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
@@ -580,6 +581,15 @@ async function saAnalyse(refs,file,asOf,example=null){
  render();
  document.getElementById(result?'sa-verdict':'sa-error')?.focus();
  if(result){saSave(seq);saAsk(seq);}
+}
+// The relation map and fault timeline (network.js): numeric sensors present in both the reference and the new file.
+function saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,records){
+ const time=new Set(saTimeColumns(profile));
+ const values=(tbl,name)=>saColumn(tbl,name)?.values||[];
+ const numeric=name=>values(curTable,name).filter(v=>v!==null).length>=2;
+ const names=curHeader.filter(n=>!time.has(n)&&refHeader.includes(n)&&numeric(n));
+ return nwModel({names,refColumns:refTables.map(tbl=>Object.fromEntries(names.map(n=>[n,values(tbl,n)]))),
+  curColumns:Object.fromEntries(names.map(n=>[n,values(curTable,n)])),model,profile,segments,records,isChange:saIsChange});
 }
 // ---------- reference library ----------
 // Named reference sets kept on this computer: choose one instead of picking the trusted files again.
@@ -1677,9 +1687,12 @@ function renderSensor(){
  root.replaceChildren(...[
   saPrintHead(r),
   saFilesPanel(),
+  chPanel(),
   saAdvanced(),
   saBatchPanel(),
   r?saVerdict(r):null,
+  r?chResultPanel(r):null,
+  r&&!r.reopened&&typeof nwPanel==='function'?nwPanel(r):null,
   r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
   r&&!r.model.count&&!saNoCommon(r)?saSegmentPanel(r):null,
   r?h('div',{class:'sa-pair'},saComments(),saReviewPanel(r)):null,

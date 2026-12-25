@@ -202,10 +202,39 @@ def _current_stats(current, column):
     return (median(values), fmean(values), pstdev(values)) if values else (None, None, None)
 
 
+def _split_scale(values, entry):
+    """Median and sd ratios of the part of the new values that a clear single change point sets apart, or None.
+
+    A unit error that starts inside the file leaves the whole-file median between the two levels, so the whole-file
+    ratio is no power of ten. With one clear split (``changepoint.change_point``), the segment whose median is farther
+    from the reference median (in log scale) is measured on its own. Only a split that the unit rules support is used.
+    """
+    found = change_point(values)
+    if not found or not found["clear"] or not entry["median"] or not entry["sd"]:
+        return None
+    k = found["index"]  # both segments hold at least ``changepoint.MIN_SEGMENT`` values
+
+    def distance(part):
+        r = median(part) / entry["median"]
+        return abs(math.log10(r)) if r > 0 else -1
+
+    part = max((values[:k], values[k:]), key=distance)
+    measured = {"r": median(part) / entry["median"], "sd_ratio": pstdev(part) / entry["sd"]}
+    return (measured, k) if _scale_ratio_rules(measured)["unit_change"] == SUPPORTS else None
+
+
 def _scale_ratio(current, column):
     entry, (cur_median, _, cur_sd) = _base_entry(current, column), _current_stats(current, column)
     measured = {"r": _ratio(cur_median, entry and entry["median"]), "sd_ratio": _ratio(cur_sd, entry and entry["sd"])}
-    return _rounded(measured), _scale_ratio_rules(measured)
+    rules = _scale_ratio_rules(measured)
+    if entry is not None and cur_median is not None and rules["unit_change"] != SUPPORTS:
+        numbers = current.numbers(column)
+        split = _split_scale([v for _, v in numbers], entry)
+        if split is not None:
+            # record number (1-based) where the second segment starts; reported only when the split is used
+            measured = {**split[0], "split_at": numbers[split[1]][0] + 1}
+            rules = _scale_ratio_rules(measured)
+    return _rounded(measured), rules
 
 
 def _spread_ratio_rules(m):

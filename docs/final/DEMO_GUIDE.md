@@ -37,6 +37,8 @@ Referans: `docs/demo/sentetik_iliskili_referans.csv`, yeni dosya: `docs/demo/sen
 Sabit kontrollerin hepsi geçer (13/13). Ajanlar bitince sonuç sarıya döner. **Sensörler arası zamanlama** kutusunda şu
 yazar: "pressure_kpa, flow_lpm sensörüne göre 4 kayıt geç (referanslarda 0); korelasyon bu gecikmede 0,9927,
 referanstaki gecikmede 0,4809". Değerler doğru olabilir, ama yanlış zamana kaydedilmiştir.
+Aşağıdaki **Sensör ilişkileri ve arıza zaman çizelgesi** kutusunda aynı şey haritada görünür: "1 kopan ilişki",
+flow_lpm ile pressure_kpa arasındaki çizgi kırmızı ve kesikli, etiketi "0,99 → 0,48".
 
 ## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
 
@@ -45,7 +47,23 @@ dosyalarını analiz et. Sonra **Geçmiş** sayfasını aç. **Analizler boyunca
 satırı turuncuya döner. Üstte şu yazar: "son analizlerin her birinde referanstan biraz daha uzaklaşıyor: +0,4 → +0,7
 → +1 referans standart sapması". Tek tek bakınca ilk dosyalar sorunsuz görünür; asıl sinyal dizinin kendisidir.
 
-## 5. Ajan ofisi ve Kalite (isteğe bağlı)
+## 5. Sisteme meydan oku (yaklaşık 2 dk)
+
+Analiz sayfasındaki **Sisteme meydan oku** kutusunda arıza türünü, sensörü ve büyüklüğü hocaya seçtir ya da "gizli"
+bırak. Sayfa arızayı sağlam örnek dosyanın bir kopyasına tarayıcıda ekler; sunucu ve ajanlar ne eklendiğini bilmez.
+Sonuç çıktıktan sonra ne eklendiği açılır ve dört soru puanlanır: bulundu mu, yalnız o sensör mü, açıklama doğru mu,
+başlangıç 5 kayıt içinde mi. 120 turluk ölçüm `docs/evaluation/challenge.md` içinde. Boşluk arızasında zaman
+çizelgesi boş okumaların başladığı kaydı gösterir.
+
+## 6. Mühürlü kayıt defteri (yaklaşık 1 dk)
+
+**Geçmiş** sayfasında **Zinciri doğrula** düğmesine bas. Kayıtlı her analiz, model yorumu, karar ve silme bir SHA-256
+zincirine bir giriş olarak eklenmiştir. Sonuç "zincir sağlam; kayıtlı analizlerin hepsi son mührüyle eşleşiyor" olur ve
+son mühür (zincir başı) yazılır. Bir analizin sonucu `analyses.json` içinde elle "tutarlı"ya çevrilirse, sunucu yeniden
+başladıktan sonraki doğrulamada o analiz kırmızı "Mühür eşleşmiyor" ile işaretlenir. Bunu yalnızca deneme durum
+klasöründe göster; gerçek kayıtlara dokunma.
+
+## 7. Ajan ofisi ve Kalite (isteğe bağlı)
 
 - **Ajan ofisi**: her rolün ne yaptığı, hangi aracı kullandığı ve neden çalışmadığı.
 - **Kalite**: sentetik değerlendirmede yöntemlerin karşılaştırması (`docs/final/EXPERIMENTAL_EVALUATION.md`).

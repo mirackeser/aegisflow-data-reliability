@@ -209,6 +209,11 @@ class AnalysisStore:
             return {"analyses": [_public(item) for item in reversed(self.items)], "limit": self.limit,
                     "rejected_on_load": self.rejected_on_load}
 
+    def stored(self):
+        """The analyses exactly as kept (oldest first), for the sealed record book (``ledger_store``)."""
+        with self.lock:
+            return [dict(item) for item in self.items]
+
     def get(self, analysis_id):
         with self.lock:
             item = self.items[self._index(analysis_id)]

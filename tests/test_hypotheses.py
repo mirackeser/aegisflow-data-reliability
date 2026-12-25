@@ -387,6 +387,41 @@ class ProbeMeasurementTests(unittest.TestCase):
             self.assertGreaterEqual(measured["mean_shift_sd"], 0.5 * size)
             self.assertEqual(outcomes, {"calibration_offset": "supports", "noise_increase": "refutes"})
 
+    def test_a_unit_error_inside_the_file_is_measured_on_its_segment(self):
+        import random
+        rng = random.Random(5)
+        base = numeric_base(median=20.0, mean=20.0, sd=1.0)
+        for start in (100, 168, 300):
+            rows = [["%.6f" % ((20 + rng.gauss(0, 1)) * (10 if i >= start else 1))] for i in range(400)]
+            whole = [float(r[0]) for r in rows]
+            self.assertNotEqual(hy._scale_ratio_rules({"r": hy.median(whole) / 20, "sd_ratio": hy.pstdev(whole)}),
+                                {"unit_change": "supports"}, "the whole file alone is no power of ten")
+            measured, outcomes = hy._scale_ratio(view(base, ["v"], rows), "v")
+            self.assertEqual(outcomes, {"unit_change": "supports"}, (start, measured))
+            self.assertTrue(abs(measured["split_at"] - (start + 1)) <= 3, (start, measured))
+            self.assertTrue(9 <= measured["r"] <= 11 and 9 <= measured["sd_ratio"] <= 11, measured)
+        # a mid-file divide by 10: the lower segment is the one measured
+        rows = [["%.6f" % ((20 + rng.gauss(0, 1)) / (10 if i >= 200 else 1))] for i in range(400)]
+        measured, outcomes = hy._scale_ratio(view(base, ["v"], rows), "v")
+        self.assertEqual(outcomes, {"unit_change": "supports"})
+        self.assertTrue(0.09 <= measured["r"] <= 0.11, measured)
+
+    def test_a_split_the_unit_rules_do_not_support_leaves_the_whole_file_measurement(self):
+        import random
+        rng = random.Random(9)
+        base = numeric_base(median=20.0, mean=20.0, sd=1.0)
+        offset = [["%.6f" % (20 + rng.gauss(0, 1) + (3 if i >= 200 else 0))] for i in range(400)]
+        measured, outcomes = hy._scale_ratio(view(base, ["v"], offset), "v")
+        self.assertNotIn("split_at", measured)
+        self.assertEqual(outcomes, {"unit_change": "refutes"})
+        flipped = [["%.6f" % ((20 + rng.gauss(0, 1)) * (-1 if i >= 200 else 1))] for i in range(400)]
+        measured, _ = hy._scale_ratio(view(base, ["v"], flipped), "v")
+        self.assertNotIn("split_at", measured, "a sign flip is no power of ten")
+        flat = [["%.6f" % (rng.gauss(0, 1) + (5 if i >= 200 else 0))] for i in range(400)]
+        measured, outcomes = hy._scale_ratio(view(numeric_base(median=0.0, sd=1.0), ["v"], flat), "v")
+        self.assertEqual((measured, outcomes), ({"r": None, "sd_ratio": round(hy.pstdev([float(r[0]) for r in flat]), 6)},
+                                                {"unit_change": NEUTRAL}), "a zero reference median has no ratio")
+
     def test_whole_file_noise_and_offset_keep_the_whole_file_spread(self):
         import random
         rng = random.Random(11)

@@ -36,8 +36,14 @@ largest 0.180 (planted 3.0, estimated 2.82: 0.18 is left). Start error: median 0
 other sensor, the time column and the records before the start are unchanged. The finding is cleared in all 60 trials.
 The file's SHA-256, read from disk before and after the chain, is unchanged in all 576 cases.
 
-**Not corrected:** a unit change that starts inside the file (18 cases) gets no proposal. The hypothesis stays "open",
-because the whole file is not scaled by a power of ten.
+**Unit changes that start inside the file** (18 cases, ×10 from record 169). With the frozen code they got no proposal:
+the unit probe read the whole file, which is not scaled by a power of ten. After the change of 2026-12-24 (the probe
+also measures the segment that a clear change point sets apart) the same 18 files were run again: 18 proposals
+"divide by 10 from record 169", all 18 findings cleared, the sensor's mean after the correction within 0.150 of the
+reference (median 0.026). Healthy files, drifts and offsets got the same proposals as before (0, 0 and 60), and
+period_mismatch_2 still gets none. **This is not an unseen-set number:** held_out_2 had been run before the change.
+The unseen check is the challenge trial with a new seed (`docs/evaluation/challenge.md`). Not measured again: the real
+UCI data (the file is not on this machine).
 
 ## Synthetic, period mismatch (period_mismatch_2, 45 files; new file's cycle 30, references' 24)
 

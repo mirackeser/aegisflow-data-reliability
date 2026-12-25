@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: Apache-2.0
+// The challenge mode's pure core: seeded choice, fault planting and scoring against the analysis result.
+const assert=require('node:assert/strict');
+const C=require('./challenge.js');
+
+// ---------- seeded choice ----------
+const a=C.chRandom(7),b=C.chRandom(7);
+for(let i=0;i<5;i++)assert.equal(a(),b());
+assert.notEqual(C.chRandom(7)(),C.chRandom(8)());
+for(let seed=1;seed<200;seed++){
+ const f=C.chChoose({kind:'secret',column:'secret',size:'secret'},seed);
+ assert.ok(C.CH_KINDS.includes(f.kind));assert.ok(C.CH_SENSORS.includes(f.column));assert.ok(C.CH_FAULTS[f.kind].sizes.includes(f.size));
+ assert.ok(f.start>=C.CH_START_MIN&&f.start<=C.CH_START_MAX);assert.equal(f.seed,seed);
+}
+assert.deepEqual(new Set(Array.from({length:400},(_,i)=>C.chChoose({},i+1).kind)),new Set(C.CH_KINDS),'every kind can be drawn');
+const chosen=C.chChoose({kind:'offset',column:'temp_c',size:'2'},3);
+assert.equal(chosen.kind,'offset');assert.equal(chosen.column,'temp_c');assert.equal(chosen.size,2);
+assert.ok(C.CH_FAULTS.offset.sizes.includes(C.chChoose({kind:'offset',size:'99'},3).size),'a size that is not offered is drawn instead');
+assert.deepEqual(C.chChoose({kind:'gap'},11),C.chChoose({kind:'gap'},11),'the same seed replays the round');
+
+// ---------- planting ----------
+const header=['ts','temp_c','flow'];
+const rows=Array.from({length:400},(_,i)=>['t'+i,(20+(i%7)*0.1).toFixed(3),String(5+(i%3))]);
+const col=(rs,c=1)=>rs.map(r=>r[c]);
+const num=(rs,c=1)=>rs.map(r=>Number(r[c]));
+const at=(kind,size,start=201,column='temp_c')=>C.chInject(header,rows,{kind,size,start,column,seed:5},0.5);
+assert.equal(C.chDigits(col(rows)),3);assert.equal(C.chDigits(['1','2']),0);assert.equal(C.chDigits(['1.1234567']),6);
+assert.equal(C.chSd(['1','2','3','']),1);assert.equal(C.chSd(['x']),0);
+// offset: every record from the start moves by size × sd; earlier records are untouched; the input is not changed
+{const out=at('offset',2);
+ for(let i=0;i<200;i++)assert.equal(out[i][1],rows[i][1]);
+ for(let i=200;i<400;i++)assert.ok(Math.abs(Number(out[i][1])-Number(rows[i][1])-1)<1e-9);
+ assert.equal(rows[250][1],(20+(250%7)*0.1).toFixed(3),'the original rows stay as they were');
+ assert.deepEqual(col(out,2),col(rows,2),'other columns are untouched');}
+{const out=at('unit',10);assert.ok(Math.abs(Number(out[300][1])-10*Number(rows[300][1]))<1e-6);assert.equal(out[199][1],rows[199][1]);}
+{const out=at('stuck',1);assert.equal(new Set(col(out).slice(200)).size,1);assert.equal(out[399][1],out[200][1]);}
+{const out=at('gap',40);assert.equal(col(out).filter(v=>v==='').length,40);assert.equal(out[200][1],'');assert.equal(out[239][1],'');assert.notEqual(out[240][1],'');}
+{const out=at('gap',120,390);assert.equal(col(out).filter(v=>v==='').length,11,'an outage stops at the end of the file');}
+{const out=at('scattered',80);assert.equal(col(out).filter(v=>v==='').length,80);}
+{const out=at('spike',6),moved=out.map((r,i)=>Math.abs(Number(r[1])-Number(rows[i][1]))).filter(d=>d>1e-9);
+ assert.equal(moved.length,6);for(const d of moved)assert.ok(Math.abs(d-C.CH_SPIKE_SD*0.5)<1e-6);}
+{const out=at('drift',2);assert.ok(Math.abs(Number(out[399][1])-Number(rows[399][1])-1)<1e-9);
+ assert.ok(Number(out[200][1])-Number(rows[200][1])<0.01);assert.equal(out[199][1],rows[199][1]);}
+{const out=at('noise',3),d=num(out).slice(200).map((v,i)=>v-Number(rows[200+i][1]));
+ const sd=C.chSd(d.map(String));assert.ok(sd>0.9&&sd<1.9,'added noise has about sqrt(size²-1) × sd: '+sd);
+ assert.deepEqual(num(out).slice(0,200),num(rows).slice(0,200));}
+{const withEmpty=rows.map((r,i)=>i===300?[r[0],'',r[2]]:r);
+ const out=C.chInject(header,withEmpty,{kind:'offset',size:1,start:201,column:'temp_c',seed:1},0.5);assert.equal(out[300][1],'','an empty value stays empty');}
+assert.throws(()=>at('offset',1,201,'nope'),/ch.err.column/);
+assert.throws(()=>at('bogus',1),/ch.err.kind/);
+{const s=C.chSample(C.chRandom(1),10,4);assert.equal(s.length,4);assert.deepEqual(s,[...s].sort((x,y)=>x-y));assert.equal(new Set(s).size,4);
+ assert.equal(C.chSample(C.chRandom(1),3,9).length,3);}
+// the copy round-trips through CSV
+{const text=C.chCsv(header,rows.slice(0,3)),back=C.chRows(text.replace(/\n/g,'\r\n'));
+ assert.deepEqual(back.header,header);assert.deepEqual(back.rows,rows.slice(0,3));assert.ok(text.endsWith('\n'));}
+
+// ---------- scoring ----------
+const result=({cards=[],inFile=[],segments=[]})=>({model:{findings:cards.map(([column,check,mechanisms=[],also=[]])=>({observation:{column,check},also,
+ supported:mechanisms.map(mechanism=>({mechanism}))})),inFile:inFile.map(([column,check])=>({column,check}))},segments:{columns:segments}});
+const truth=(kind,column='temp_c',start=201,size=1)=>({kind,column,start,size});
+{const s=C.chScore(truth('offset'),result({cards:[['temp_c','distribution_shift',['calibration_offset']]],segments:[{column:'temp_c',change:{evidence:'strong',record:203},drift:{evidence:'none'}}]}));
+ assert.deepEqual(s.items,{found:true,sensor:true,explained:true,start:true});assert.equal(s.points,4);assert.equal(s.of,4);
+ assert.deepEqual(s.place,{at:203,off:2});assert.deepEqual(s.said,['change','distribution_shift','mech:calibration_offset']);}
+{const s=C.chScore(truth('offset'),result({cards:[['temp_c','distribution_shift',['noise_increase']],['flow','distribution_shift']],segments:[{column:'temp_c',change:{evidence:'strong',record:260},drift:{evidence:'none'}}]}));
+ assert.deepEqual(s.items,{found:true,sensor:false,explained:false,start:false});assert.deepEqual(s.others,['flow']);assert.equal(s.points,1);assert.equal(s.place.off,59);}
+{const s=C.chScore(truth('offset'),result({}));
+ assert.deepEqual(s.items,{found:false,sensor:false,explained:false,start:false});assert.equal(s.place,null);assert.equal(s.points,0);assert.equal(s.of,4);}
+{const s=C.chScore(truth('offset'),result({segments:[{column:'temp_c',change:{evidence:'weak',record:201},drift:{evidence:'none'}}]}));
+ assert.equal(s.items.start,false,'only strong change point evidence counts');assert.equal(s.items.found,false);}
+{const s=C.chScore(truth('stuck'),result({inFile:[['temp_c','flatline']],cards:[['temp_c','distribution_shift',['stuck_sensor']]]}));
+ assert.equal(s.items.start,null,'the start is not asked for a stuck sensor');assert.equal(s.of,3);assert.equal(s.points,3);}
+{const s=C.chScore(truth('spike'),result({inFile:[['temp_c','outlier']]}));assert.equal(s.items.explained,true);assert.equal(s.of,3);}
+{const s=C.chScore(truth('spike'),result({cards:[['temp_c','level_shift',[],['outlier']]]}));assert.equal(s.items.explained,true,'a check folded into a card counts');}
+{const s=C.chScore(truth('drift'),result({segments:[{column:'temp_c',change:null,drift:{evidence:'strong'}}]}));assert.deepEqual(s.items,{found:true,sensor:true,explained:true,start:null});}
+{const s=C.chScore(truth('drift'),result({inFile:[['temp_c','outlier']]}));assert.equal(s.items.explained,false);}
+{const s=C.chScore(truth('gap','flow'),result({cards:[['flow','empty_rate_change',['field_outage']]]}));assert.equal(s.points,3);}
+{const s=C.chScore(truth('unit'),result({cards:[['temp_c','distribution_shift',['unit_change']]]}));assert.equal(s.items.start,false);assert.equal(s.of,4);}
+assert.deepEqual(C.chTally([{score:{items:{found:true},points:3,of:4}},{score:{items:{found:false},points:0,of:3}},{score:null}]),{rounds:2,found:1,points:3,of:7});
+assert.deepEqual(C.chTally([]),{rounds:0,found:0,points:0,of:0});
+console.log('challenge mode verified: seeded choice, planting of 8 fault kinds, scoring.');
