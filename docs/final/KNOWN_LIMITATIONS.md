@@ -24,6 +24,11 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   say which one is wrong or that one causes the other.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
+- **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not
+  flagged: the reference comparison needs the empty share to rise by more than 10 percentage points and the in-file
+  check starts at 20%. In the layer benchmark these were 15 of the 17 misses of 240 faults in each seed
+  (`docs/evaluation/layer-benchmark.md`). The relation timeline still shows where the empty run starts.
+
 ## Correction
 
 - A30 corrects only two mechanisms: a calibration offset (subtract a value) and a unit change by a power of ten (divide).
@@ -45,6 +50,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - The sensor health table and the slow-drift rule need each sensor's distance from the reference (`shift`). Analyses
   saved before increment 105 do not have it, so they show their state but cannot take part in the slow-drift rule.
 - Means made against different references are not compared: the table uses the references used most often.
+- **Sensor state** (healthy, degrading, quarantine advised, recovering) follows fixed rules over the saved analyses in
+  that table only. "Quarantine advised" is advice; no value is held back, changed or filled in, and the rules were not
+  measured against labelled sensor histories.
 - **The sealed record book** (`apps/local/ledger_store.py`) has no secret key and no outside time stamp. It shows an
   analysis changed by hand after it was sealed, and an entry changed or taken out of the chain, but someone who can
   write the state folder can rewrite the whole chain consistently. Only a last seal written down or printed earlier

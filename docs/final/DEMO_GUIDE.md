@@ -59,6 +59,9 @@ Referans `apps/local/examples/reference.csv` ile sırayla `docs/demo/sentetik_ha
 dosyalarını analiz et. Sonra **Geçmiş** sayfasını aç. **Analizler boyunca sensör sağlığı** tablosunda temp_c
 satırı turuncuya döner. Üstte şu yazar: "son analizlerin her birinde referanstan biraz daha uzaklaşıyor: +0,4 → +0,7
 → +1 referans standart sapması". Tek tek bakınca ilk dosyalar sorunsuz görünür; asıl sinyal dizinin kendisidir.
+Tablonun **Durum** sütunu sabit kurallarla sensörün durumunu yazar: bir değişimde "bozuluyor", art arda ikincisinde
+"karantina önerisi", sonra temiz bir analizde "toparlanıyor", ikinci temiz analizde yeniden "sağlam". Karantina bir
+öneridir; hiçbir değer değiştirilmez ya da doldurulmaz.
 
 ## 5. Sisteme meydan oku (yaklaşık 2 dk)
 
@@ -67,6 +70,10 @@ bırak. Sayfa arızayı sağlam örnek dosyanın bir kopyasına tarayıcıda ekl
 Sonuç çıktıktan sonra ne eklendiği açılır ve dört soru puanlanır: bulundu mu, yalnız o sensör mü, açıklama doğru mu,
 başlangıç 5 kayıt içinde mi. 120 turluk ölçüm `docs/evaluation/challenge.md` içinde. Boşluk arızasında zaman
 çizelgesi boş okumaların başladığı kaydı gösterir.
+
+Ölçümle desteklemek için: `docs/evaluation/layer-benchmark.md`. 240 eklenmiş arızada referans karşılaştırması,
+dosya içi kontroller ve değişim noktası tek başına %42–64 bulur; üçü birlikte %93 (McNemar p < 0,001). 30 sağlam
+dosyada 90 sensörde yanlış alarm yok.
 
 ## 6. Mühürlü kayıt defteri (yaklaşık 1 dk)
 

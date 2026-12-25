@@ -281,3 +281,13 @@ console.log('history and saved-analysis core verified.');
  assert.ok(S.svMatches(b,'temiz flow'));assert.ok(!S.svMatches(b,'sorun'));
  assert.ok(S.svMatches({file:'x.csv',references:[],summary:{mismatch:true,columns:[]}},'karsilastirilamadi'),'a file that could not be compared');
  console.log('saved analysis search verified.');}
+// ---------- sensor state machine ----------
+{const S=require('./saved.js'),L=x=>S.svLifecycle(x);
+ assert.deepEqual(L([]),{state:'healthy',path:[]});
+ assert.deepEqual(L(['ok','ok']).path,['healthy','healthy']);
+ assert.deepEqual(L(['changed','ok']).path,['degraded','healthy'],'one change and back');
+ assert.deepEqual(L(['changed','changed','changed','ok','ok']).path,['degraded','quarantined','quarantined','recovering','healthy']);
+ assert.deepEqual(L(['changed','changed','ok','changed']).path,['degraded','quarantined','recovering','quarantined'],'a relapse goes straight back to quarantine');
+ assert.deepEqual(L(['changed','unknown','changed']).path,['degraded','degraded','quarantined'],'other statuses keep the state');
+ for(const [from,next] of Object.entries(S.SV_LIFE))for(const to of Object.values(next))assert.ok(to in S.SV_LIFE,from+' -> '+to);
+ console.log('sensor state machine verified.');}

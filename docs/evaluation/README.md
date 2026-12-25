@@ -111,6 +111,8 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
   before it is found
 - [AegisFlow against two simple methods](baseline-methods.md): a range check and a three-sigma check on the same planted
   faults and unmodified pairs
+- [Which evidence layer finds which fault](layer-benchmark.md): 240 planted and 30 unmodified synthetic files; the
+  reference comparison, the in-file checks and the change point alone find 42–64%, together 93% (McNemar p < 0.001)
 
 Since 2026-12-05 the page opens with the real-data trial: planted faults found at normal sensitivity, how many of the
 26 unmodified pairs came out clean (none), and precision shown as unknown. These numbers are read from
