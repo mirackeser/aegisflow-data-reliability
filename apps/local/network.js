@@ -132,7 +132,8 @@ const NW_CATEGORY_TONE={physical:'bad',relationship:'warn',declared_relationship
 function nwRelItems(rel){
  if(!rel)return [];
  const out=[];
- for(const f of rel.findings||[]){
+ (rel.findings||[]).forEach((f,index)=>{
+  const start=out.length;
   if(f.category==='relationship')for(const i of f.intervals)out.push({category:f.category,key:'nw.rel.inferred',
    params:{a:f.a,b:f.b,from:i.first_record,to:i.last_record,cur:i.median_r,ref:f.reference.median_r,lo:f.reference.band[0],
     hi:f.reference.band[1],stab:Math.round(100*f.reference.stability)}});
@@ -142,7 +143,9 @@ function nwRelItems(rel){
   else for(const i of f.intervals)out.push({category:f.category,key:'nw.rel.moves.'+f.sign,
    params:{a:f.sensor,b:f.other,from:i.first_record,to:i.last_record,cur:i.median_r},
    note:f.references_agree===false?{key:'nw.rel.refs.disagree',params:{}}:null});
- }
+  // What the single-sensor checks say about the two sensors, once per finding (on its first item).
+  if(out[start])out[start].attribution=rel.attribution?.[index]||null;
+ });
  for(const s of rel.insufficient||[])out.push({category:'insufficient',key:'nw.rel.short.'+s.reason,
   params:{a:s.a??s.sensor,b:s.b??s.other,stab:typeof s.stability==='number'?Math.round(100*s.stability):null}});
  return out;
@@ -155,6 +158,15 @@ function nwRelText(item){
  for(const k of ['tol','ex','v'])if(typeof p[k]==='number')p[k]=N(p[k]);
  return t(item.key,p)+(item.note?' '+t(item.note.key,item.note.params&&{n:N(item.note.params.n??0)}):'');
 }
+// The link of a finding to the single-sensor checks (aegisflow_dr.relations.attribute): a supported mechanism on one
+// of the two sensors, a single-sensor finding without one, or nothing on either sensor.
+function nwAttText(att){
+ if(!att)return null;
+ if(att.status==='sensor')return t(att.sensors.length>1?'nw.att.sensors':'nw.att.sensor',
+  {list:att.sensors.map(s=>`${snName(s.sensor)}: ${s.mechanisms.map(m=>t('hy.mech.'+m)).join(', ')}`).join('; ')});
+ if(att.status==='flagged')return t('nw.att.flagged',{list:att.flagged.map(snName).join(', ')});
+ return t(att.category==='relationship'?'nw.att.between':'nw.att.between.rule');
+}
 function nwEvidence(rel){
  const items=nwRelItems(rel);
  if(!rel||!rel.edges)return null;
@@ -163,8 +175,9 @@ function nwEvidence(rel){
  return h('div',{class:'nw-evidence'},
   h('h3',{text:t('nw.rel.title')}),
   h('p',{class:'hint',text:t('nw.rel.x',{w:N(rel.rules.window),k:N(watched),d:N(declared)})}),
-  found.length?h('ul',{class:'nw-rel-list'},found.map(i=>h('li',{},chip(t('nw.rel.cat.'+i.category),NW_CATEGORY_TONE[i.category]),
-   h('span',{text:nwRelText(i)})))):h('p',{text:t(watched||declared?'nw.rel.none':'nw.rel.nothing')}),
+  found.length?h('ul',{class:'nw-rel-list'},found.map(i=>{const why=nwAttText(i.attribution);
+   return h('li',{},chip(t('nw.rel.cat.'+i.category),NW_CATEGORY_TONE[i.category]),h('span',{text:nwRelText(i)}),
+    why?h('p',{class:'nw-att '+i.attribution.status,text:why}):null);})):h('p',{text:t(watched||declared?'nw.rel.none':'nw.rel.nothing')}),
   short.length?h('details',{class:'nw-rel-short'},h('summary',{text:t('nw.rel.short',{n:N(short.length)})}),
    h('ul',{},short.map(i=>h('li',{text:nwRelText(i)})))):null,
   h('p',{class:'hint',text:t('nw.rel.cause')}));
@@ -190,4 +203,4 @@ function nwPanel(r){
   nwEvidence(r.relations));
 }
 
-if(typeof module!=='undefined')module.exports={nwRelItems,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};
+if(typeof module!=='undefined')module.exports={nwRelItems,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};

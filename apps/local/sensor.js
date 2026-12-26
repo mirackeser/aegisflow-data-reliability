@@ -556,7 +556,7 @@ async function saAnalyse(refs,file,asOf,example=null){
    request('/api/baselines/investigate','POST',JSON.stringify(body),JSON_HEADERS),
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}),
    // Change points, drift and sensor relations inside the file: extra evidence, so the analysis goes on without it.
-   request('/api/baselines/segments','POST',JSON.stringify({name:SA_BASELINE,csv_b64,references_b64}),JSON_HEADERS).then(v=>v,()=>null)]);
+   request('/api/baselines/segments','POST',JSON.stringify({...body,references_b64}),JSON_HEADERS).then(v=>v,()=>null)]);
   const segments=inside?.segments||null,relations=inside?.relations||null;
   // The references' own spikes and shifts, at the same sensitivity, so the new file's are judged against normal behaviour.
   const refRates=saRefRates(await Promise.all(refs.map(async f=>request('/api/profile','POST',await f.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}))));

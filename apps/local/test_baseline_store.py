@@ -162,7 +162,12 @@ class StoreTests(unittest.TestCase):
         result = self.store.segments("plant", current, list(references))
         self.assertEqual(set(result), {"name", "segments", "relations"})
         self.assertEqual(result["segments"], sg.describe(self.store.get("plant"), current, list(references)))
-        self.assertEqual(result["relations"], rl.describe(list(references), current))
+        described = rl.describe(list(references), current)
+        from aegisflow_dr.hypotheses import investigate
+        described["attribution"] = rl.attribute(described, investigate(self.store.get("plant"), current, as_of=as_of),
+                                                [c for c, _ in sg.flagged(result["segments"])])
+        self.assertEqual(self.store.segments("plant", current, list(references), as_of=as_of)["relations"], described)
+        self.assertEqual(len(result["relations"]["attribution"]), len(result["relations"]["findings"]))
         rules = {"temp_c": {"rules": [{"kind": "at_most", "other": "missing_sensor"}]}}
         declared = self.store.segments("plant", current, list(references), rules)["relations"]
         self.assertEqual(declared["insufficient"][-1]["reason"], "missing_sensor")

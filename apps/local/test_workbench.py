@@ -467,6 +467,9 @@ class WorkflowTests(unittest.TestCase):
    status,result=call('/api/baselines/segments',seg)
    self.assertEqual((status,result['name'],result['segments']['references']),(200,'plant',len(references)))
    self.assertEqual(result['relations']['version'],'relations-v1')
+   self.assertEqual(len(result['relations']['attribution']),len(result['relations']['findings']))
+   self.assertEqual(call('/api/baselines/segments',{**seg,'as_of':as_of})[0],200,'the as_of of the analysis is accepted')
+   self.assertEqual(call('/api/baselines/segments',{**seg,'as_of':'not a time'})[0],422)
    self.assertFalse(any(e['source']=='declared' for e in result['relations']['edges']))
    self.w.labels.save({'labels':{'temp_c':{'rules':[{'kind':'at_most','other':'pressure_kpa','tolerance':1}]}}})
    declared=[e for e in call('/api/baselines/segments',seg)[1]['relations']['edges'] if e['source']=='declared']

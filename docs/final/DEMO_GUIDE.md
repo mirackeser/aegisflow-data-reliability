@@ -53,7 +53,11 @@ referanstaki gecikmede 0,4809". Değerler doğru olabilir, ama yanlış zamana k
 Aşağıdaki **Sensör ilişkileri ve arıza zaman çizelgesi** kutusunda aynı şey haritada görünür: "1 kopan ilişki",
 flow_lpm ile pressure_kpa arasındaki çizgi kırmızı ve kesikli, etiketi "0,99 → 0,48".
 Kutunun altındaki **Pencere analizi** bölümü ilişkinin hangi kayıtlarda koptuğunu yazar. Saat kayması dosyanın tamamını
-etkilediği için burada "1–400. kayıtlarda korelasyon 0,43; referanslarda 0,99" yazar.
+etkilediği için burada "1–400. kayıtlarda korelasyon 0,43; referanslarda 0,99" yazar. Altında kopukluğun nedenine dair
+not çıkar: "İki sensörün de kendi başına bir bulgusu yok: değişen, aralarındaki ilişki, iki sensörün zaman hizası ya da
+süreç olabilir." Bir sensörde arıza mekanizması desteklenseydi not o sensörü gösterirdi. Ölçüm:
+`docs/evaluation/relation-attribution.md`. 471 dosyada kanıt %95 oranında tam olarak değişen sensörü gösterdi; hiçbir
+dosyada sağlam sensör suçlanmadı.
 İstersen **Sensör kartları → Sensörler arası kurallar** bölümünden süreç bilgisiyle bir kural ekle, örneğin "temp_c en
 fazla flow_lpm + 10". Sonra yeniden analiz et. Kural bozulursa **Fiziksel kural** olarak, kayıt aralığıyla birlikte
 listelenir. Referanslar da kurala uymuyorsa sayfa bunu söyler: "kuralı gözden geçir". Kural hiçbir dosyayı değiştirmez.

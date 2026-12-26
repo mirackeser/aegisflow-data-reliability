@@ -116,6 +116,8 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window
   relation check has no false alarm on 80 unmodified files, names where a break is, and finds 17–18 late breaks the
   whole-file rule misses; it adds no fault that all detectors together miss
+- [Is a broken relation put down to the right sensor?](relation-attribution.md): 471 scored files over two seeds; the
+  evidence names exactly the changed sensor in 95%, and no file blames a sensor that was not changed
 - [When two or three faults act at once](multi-fault.md): 2,640 generated cases per set of groups. Two faults on two
   sensors are both explained in 899–900 of 900 cases, and no wrong mechanism is supported anywhere. Offset and noise
   on one sensor end with nothing supported. Three faults need more than the default 6 probes. The challenge mode with
