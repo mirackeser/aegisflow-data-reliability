@@ -116,6 +116,10 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window
   relation check has no false alarm on 80 unmodified files, names where a break is, and finds 17–18 late breaks the
   whole-file rule misses; it adds no fault that all detectors together miss
+- [Updating the reference after a real process change](reference-update.md): after a step change, one saved "new
+  operating point" brought the false alarms in files 3–9 from 280 to 41 (40 of them the first report); during a slow
+  drift no update helped (266–278 of 280); all test faults were still found; a wrongly judged unit error or stuck
+  sensor was always blocked, a 1.5 standard deviation offset only in 12 of 840
 - [Earlier cases like this one](cases.md): 520 searched files; the earlier analysis shown first had the same
   scenario in all of them, with one verdict in five reversed the verdict most matches carry was still right in all
   520 (the three shown examples in 79.5%), and with renamed sensor columns only file-level findings matched (200/520)

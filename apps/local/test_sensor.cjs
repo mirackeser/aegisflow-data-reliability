@@ -691,6 +691,31 @@ console.log('sensor analysis core verified.');
  }
  console.log('earlier cases lines verified.');
 }
+{// A new reference set after a false alarm (aegisflow_dr.adaptive): which files, the default name, what is shown.
+ const S=require('./sensor.js'),assert=require('assert');
+ const r={refNames:['a.csv','b.csv','c.csv','d.csv','e.csv'],refsB64:['A','B','C','D','E'],fileName:'new.csv',body:{csv_b64:'N'},refSet:null,
+  review:{verdict:'false_alarm'},reopened:false};
+ assert.deepEqual(S.saUpdateFiles(r,'add').map(f=>f.name),['b.csv','c.csv','d.csv','e.csv','new.csv'],'at most five, the oldest drops out');
+ assert.deepEqual(S.saUpdateFiles({...r,refNames:['a.csv'],refsB64:['A']},'add'),[{name:'a.csv',csv_b64:'A'},{name:'new.csv',csv_b64:'N'}]);
+ assert.deepEqual(S.saUpdateFiles(r,'restart'),[{name:'new.csv',csv_b64:'N'}]);
+ const day=new Date(2026,11,27,1,30);  // local time, as the person reads the date
+ assert.equal(S.saUpdateName(r,day),'a · 2026-12-27');
+ assert.equal(S.saUpdateName({...r,refSet:'Hat 1'},day),'Hat 1 · 2026-12-27');
+ assert.equal(S.saUpdateName({...r,refSet:'x'.repeat(90)},day).length,80);
+ assert.deepEqual(S.saUpdateSummary({probes:[{caught:true},{caught:false}],moves:[{column:'t',shift_sd:0.44},{column:'k',shift_sd:null},{column:'f',shift_sd:-0.004}]}),
+  {caught:1,total:2,moves:[{column:'t',shift:0.4},{column:'f',shift:0}]},'rounded to one decimal, never -0');
+ assert.ok(Object.is(S.saUpdateSummary({probes:[],moves:[{column:'f',shift_sd:-0.004}]}).moves[0].shift,0));
+ assert.equal(S.saUpdateShown(r),true);
+ for(const other of [{review:{verdict:'confirmed'}},{review:null},{refsB64:[]},{body:{}},{reopened:true}])
+  assert.equal(S.saUpdateShown({...r,...other}),false,JSON.stringify(other));
+ assert.equal(S.saUpdateShown(null),false);
+ const {STRINGS}=require('./strings.js');
+ const keys=Object.keys(STRINGS).filter(k=>k.startsWith('sa.up.'));
+ assert.ok(keys.length>=20,keys.length);
+ for(const k of keys)assert.deepEqual([...new Set(STRINGS[k][1].match(/\{\w+\}/g)||[])].sort(),[...new Set(STRINGS[k][0].match(/\{\w+\}/g)||[])].sort(),k);
+ for(const reason of ['in_file_problems','large_move','probe_missed'])assert.ok(STRINGS['sa.up.reason.'+reason],reason);
+ console.log('reference update proposal verified.');
+}
 
 // Strong change point evidence on a sensor without a card changes the next step; with a card it does not.
 {
