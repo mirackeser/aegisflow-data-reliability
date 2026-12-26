@@ -78,6 +78,12 @@ Sonuç çıktıktan sonra ne eklendiği açılır ve dört soru puanlanır: bulu
 başlangıç 5 kayıt içinde mi. 120 turluk ölçüm `docs/evaluation/challenge.md` içinde. Boşluk arızasında zaman
 çizelgesi boş okumaların başladığı kaydı gösterir.
 
+**Arıza sayısı** seçimini "İki arıza" yaparsan ikinci bir arıza gizlice başka bir sensöre eklenir. Her arıza ayrı
+puanlanır. Bir soru daha sorulur: yerleştirilenler dışında bir sensör işaret edildi mi? 120 turluk iki ölçümde 240
+arızanın 218'i ve 225'i bulundu. Bu, tek arızalı oranla aynı düzeyde. Hiçbir turda başka bir sensör işaret edilmedi.
+Aynı sensörde kalibrasyon kayması ve gürültü birlikte olduğunda sistem yanlış bir açıklama uydurmaz, "Desteklenen aday
+yok" der. Ölçüm: `docs/evaluation/multi-fault.md`.
+
 Ölçümle desteklemek için: `docs/evaluation/layer-benchmark.md`. 240 eklenmiş arızada referans karşılaştırması,
 dosya içi kontroller ve değişim noktası tek başına %42–64 bulur; üçü birlikte %93 (McNemar p < 0,001). 30 sağlam
 dosyada 90 sensörde yanlış alarm yok.

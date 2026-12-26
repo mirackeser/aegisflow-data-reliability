@@ -34,6 +34,15 @@ function chChoose(choice,seed){
  const start=CH_START_MIN+Math.floor(rnd()*(CH_START_MAX-CH_START_MIN+1));
  return {kind,column,size,start,seed};
 }
+// A second secret fault for a two-fault round: always drawn, always on another sensor than the first one.
+function chSecond(first,seed){
+ const s=(seed^0x9e3779b9)>>>0,rnd=chRandom(s);
+ const kind=chPick(rnd,CH_KINDS),column=chPick(rnd,CH_SENSORS.filter(c=>c!==first.column));
+ const size=chPick(rnd,CH_FAULTS[kind].sizes),start=CH_START_MIN+Math.floor(rnd()*(CH_START_MAX-CH_START_MIN+1));
+ return {kind,column,size,start,seed:s};
+}
+// Plant every fault of the round in turn; ``sds`` holds the reference sd of each fault's sensor.
+function chPlant(header,rows,truths,sds){return truths.reduce((out,truth,i)=>chInject(header,out,truth,sds[i]),rows);}
 const chNum=v=>{const x=Number(String(v).trim());return String(v).trim()!==''&&Number.isFinite(x)?x:null;};
 function chSd(values){
  const xs=values.map(chNum).filter(v=>v!==null);
@@ -90,10 +99,11 @@ function chAnswer(r){
  for(const seg of r.segments?.columns||[]){if(seg.change?.evidence==='strong')add(seg.column,'change');if(seg.drift?.evidence==='strong')add(seg.column,'drift');}
  return cols;
 }
-// The score of one round: four questions, each true, false or null (not asked for this kind of fault).
-function chScore(truth,r){
+// The score of one round: four questions, each true, false or null (not asked for this kind of fault). ``planted``
+// lists every sensor that got a fault this round; a sensor outside it counts as another sensor named.
+function chScore(truth,r,planted=[truth.column]){
  const answer=chAnswer(r),said=answer.get(truth.column)||new Set(),spec=CH_FAULTS[truth.kind];
- const others=[...answer.keys()].filter(c=>c!==truth.column);
+ const others=[...answer.keys()].filter(c=>!planted.includes(c));
  const found=said.size>0;
  const explained=spec.mechanism?said.has('mech:'+spec.mechanism):spec.check==='drift'?said.has('drift')||said.has('distribution_shift')||said.has('change'):said.has(spec.check);
  const cp=(r.segments?.columns||[]).find(c=>c.column===truth.column)?.change;
@@ -102,6 +112,14 @@ function chScore(truth,r){
  const items={found,sensor:found&&!others.length,explained:found&&explained,start};
  const asked=Object.values(items).filter(v=>v!==null);
  return {items,others,place:place||null,points:asked.filter(Boolean).length,of:asked.length,said:[...said].sort()};
+}
+// A two-fault round: found, right explanation and start are asked for each fault, "only the planted sensors" once.
+function chScoreAll(truths,r){
+ const planted=truths.map(x=>x.column),each=truths.map(x=>chScore(x,r,planted));
+ const found=each.every(s=>s.items.found),sensor=found&&!each[0].others.length;
+ const faults=each.map(s=>({items:{found:s.items.found,explained:s.items.explained,start:s.items.start},place:s.place,said:s.said}));
+ const asked=faults.flatMap(f=>Object.values(f.items)).filter(v=>v!==null).concat([sensor]);
+ return {faults,items:{found,sensor},others:each[0].others,points:asked.filter(Boolean).length,of:asked.length};
 }
 function chTally(rounds){
  const done=rounds.filter(x=>x.score);
@@ -119,11 +137,13 @@ function chFields(){
   size.replaceChildren(...['secret',...sizes].map(v=>h('option',{value:String(v),text:v==='secret'?t('ch.secret'):t('ch.size.'+kind.value,{n:N(v)})})));
   size.disabled=kind.value==='secret';};
  kind.onchange=fill;fill();
- chInputs={kind,column,size,fill};return chInputs;
+ const count=h('select',{id:'ch-count'},['1','2'].map(v=>h('option',{value:v,text:t('ch.count.'+v)})));
+ chInputs={kind,column,size,count,fill};return chInputs;
 }
 function chRelabel(){
- const {kind,column,size}=chInputs;
+ const {kind,column,size,count}=chInputs;
  for(const o of kind.options)o.text=t('ch.kind.'+o.value);
+ for(const o of count.options)o.text=t('ch.count.'+o.value);
  column.options[0].text=t('ch.secret');
  for(const o of size.options)o.text=o.value==='secret'?t('ch.secret'):t('ch.size.'+kind.value,{n:N(Number(o.value))});
 }
@@ -131,23 +151,24 @@ async function chStart(){
  if(saBusy||!requireSession())return;
  const f=chFields(),seed=(Date.now()^Math.floor(Math.random()*4294967296))>>>0;
  const truth=chChoose({kind:f.kind.value,column:f.column.value,size:f.size.value},seed);
+ const truths=f.count.value==='2'?[truth,chSecond(truth,seed)]:[truth];
  chError='';
  let ref,file;
  try{
   const load=async name=>{const response=await fetch('/examples/'+name,{cache:'no-store'});if(!response.ok)throw new Error();return response.text();};
   const [refText,baseText]=await Promise.all([load('reference.csv'),load('healthy.csv')]);
   const refT=chRows(refText),base=chRows(baseText);
-  const sd=chSd(refT.rows.map(r=>r[refT.header.indexOf(truth.column)]));
+  const sds=truths.map(x=>chSd(refT.rows.map(r=>r[refT.header.indexOf(x.column)])));
   const n=chRounds.length+1,name='meydan_okuma_'+n+'.csv';
   ref=new File([refText],'reference.csv',{type:'text/csv'});
-  file=new File([chCsv(base.header,chInject(base.header,base.rows,truth,sd))],name,{type:'text/csv'});
-  chRound={truth,name,revealed:false,score:null,kindChosen:f.kind.value!=='secret',columnChosen:f.column.value!=='secret'};
+  file=new File([chCsv(base.header,chPlant(base.header,base.rows,truths,sds))],name,{type:'text/csv'});
+  chRound={truth,truths,name,revealed:false,score:null,kindChosen:f.kind.value!=='secret',columnChosen:f.column.value!=='secret'};
   chRounds.push(chRound);
  }catch{chError='ch.err.start';render();return;}
  saChanged();
  saRefs=[ref];saFile=file;saBatch=[];saRefSet=null;
  await saAnalyse([ref],file,SA_AS_OF,'challenge');
- if(saResult?.fileName===chRound.name)chRound.score=chScore(chRound.truth,saResult);
+ if(saResult?.fileName===chRound.name)chRound.score=chRound.truths.length>1?chScoreAll(chRound.truths,saResult):chScore(chRound.truth,saResult);
  render();
 }
 const chMine=r=>!!r&&!!chRound&&r.example==='challenge'&&r.fileName===chRound.name&&!r.reopened;
@@ -163,6 +184,7 @@ function chPanel(){
    h('div',{class:'bl-field'},h('label',{for:'ch-kind',text:t('ch.f.kind')}),f.kind),
    h('div',{class:'bl-field'},h('label',{for:'ch-column',text:t('ch.f.column')}),f.column),
    h('div',{class:'bl-field'},h('label',{for:'ch-size',text:t('ch.f.size')}),f.size),
+   h('div',{class:'bl-field'},h('label',{for:'ch-count',text:t('ch.f.count')}),f.count),
    h('button',{type:'button',class:'primary ch-go',id:'ch-go',disabled:saBusy,onclick:chStart},saIcon('play'),h('span',{text:t('ch.go')}))),
   chError?h('p',{class:'hint bad',role:'alert',text:t(chError)}):null,
   tally.rounds?h('p',{class:'ch-tally',text:t('ch.tally',{rounds:N(tally.rounds),found:N(tally.found),points:N(tally.points),of:N(tally.of)})}):null);
@@ -176,6 +198,17 @@ function chResultPanel(r){
  if(!chRound.revealed)return h('section',{class:'panel ch-result'},head,answer,h('p',{class:'hint',text:t('ch.reveal.x')}),
   h('button',{type:'button',class:'primary',id:'ch-reveal',onclick:chReveal},h('span',{text:t('ch.reveal')})));
  const row=(key,v,note)=>h('li',{},chMark(v),h('span',{text:t('ch.q.'+key)}),note?h('small',{class:'hint',text:note}):null);
+ const expect=x=>CH_FAULTS[x.kind].mechanism?t('ch.expect.mech',{m:t('hy.mech.'+CH_FAULTS[x.kind].mechanism)}):t('ch.expect.check.'+x.kind);
+ const placeOf=(x,f)=>f.place?t('ch.place',{at:N(f.place.at),start:N(x.start),off:N(f.place.off)}):f.items.start===false?t('ch.place.none',{start:N(x.start)}):null;
+ if(chRound.truths.length>1)return h('section',{class:'panel ch-result'},head,
+  h('p',{class:'ch-truth'},h('strong',{text:t('ch.truth')}),' ',h('span',{text:chRound.truths.map(chTruthText).join(' · ')})),
+  answer,
+  ...chRound.truths.map((x,i)=>{const f=s.faults[i];
+   return h('div',{class:'ch-fault'},h('h3',{text:t('ch.fault.n',{n:N(i+1),what:chTruthText(x)})}),
+    h('ul',{class:'ch-score'},row('found',f.items.found),row('explained',f.items.explained,expect(x)),row('start',f.items.start,placeOf(x,f))));}),
+  h('ul',{class:'ch-score'},row('sensors',s.items.sensor,s.others.length?t('ch.others',{list:s.others.map(snName).join(', ')}):null)),
+  h('p',{class:'ch-points',text:t('ch.points',{points:N(s.points),of:N(s.of)})}),
+  h('p',{class:'hint',text:t('ch.honest.two')}));
  const placeNote=s.place?t('ch.place',{at:N(s.place.at),start:N(truth.start),off:N(s.place.off)}):s.items.start===false?t('ch.place.none',{start:N(truth.start)}):null;
  return h('section',{class:'panel ch-result'},head,
   h('p',{class:'ch-truth'},h('strong',{text:t('ch.truth')}),' ',h('span',{text:chTruthText(truth)})),
@@ -189,4 +222,4 @@ function chResultPanel(r){
 }
 
 if(typeof module!=='undefined')module.exports={CH_FAULTS,CH_KINDS,CH_SENSORS,CH_START_MIN,CH_START_MAX,CH_START_TOL,CH_SPIKE_SD,
- chRandom,chChoose,chSd,chInject,chSample,chCsv,chRows,chAnswer,chScore,chTally,chDigits};
+ chRandom,chChoose,chSecond,chPlant,chScoreAll,chSd,chInject,chSample,chCsv,chRows,chAnswer,chScore,chTally,chDigits};
