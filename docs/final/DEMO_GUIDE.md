@@ -82,6 +82,12 @@ Sonuç çıktıktan sonra ne eklendiği açılır ve dört soru puanlanır: bulu
 başlangıç 5 kayıt içinde mi. 120 turluk ölçüm `docs/evaluation/challenge.md` içinde. Boşluk arızasında zaman
 çizelgesi boş okumaların başladığı kaydı gösterir.
 
+Arıza bir dağılım kayması bulgusu verirse kartın altında bir not çıkar. Not, aynı kontrolü dosyanın değişim noktasından
+önceki ve sonraki parçalarına ayrı ayrı uygular. Örneğin: "229. ve sonraki kayıtlar olmasaydı bu kontrol geçerdi: 1–228.
+kayıtlarda PSI 0,10, 229. kayıttan itibaren 3,98". Kayma dosyanın tamamındaysa not bunu söyler. Ölçüm:
+`docs/evaluation/counterfactual.md`. 452 dosyanın 451'inde beklenen sonuç çıktı, bölünme noktası gerçek başlangıca 10
+kayıttan yakındı ve sağlam sensörlerde hiç not çıkmadı.
+
 **Arıza sayısı** seçimini "İki arıza" yaparsan ikinci bir arıza gizlice başka bir sensöre eklenir. Her arıza ayrı
 puanlanır. Bir soru daha sorulur: yerleştirilenler dışında bir sensör işaret edildi mi? 120 turluk iki ölçümde 240
 arızanın 218'i ve 225'i bulundu. Bu, tek arızalı oranla aynı düzeyde. Hiçbir turda başka bir sensör işaret edilmedi.

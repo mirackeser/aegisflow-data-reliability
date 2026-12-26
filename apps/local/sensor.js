@@ -498,7 +498,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -557,7 +557,7 @@ async function saAnalyse(refs,file,asOf,example=null){
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}),
    // Change points, drift and sensor relations inside the file: extra evidence, so the analysis goes on without it.
    request('/api/baselines/segments','POST',JSON.stringify({...body,references_b64}),JSON_HEADERS).then(v=>v,()=>null)]);
-  const segments=inside?.segments||null,relations=inside?.relations||null;
+  const segments=inside?.segments||null,relations=inside?.relations||null,counterfactual=inside?.counterfactual||null;
   // The references' own spikes and shifts, at the same sensitivity, so the new file's are judged against normal behaviour.
   const refRates=saRefRates(await Promise.all(refs.map(async f=>request('/api/profile','POST',await f.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}))));
   const record=investigation.investigation;
@@ -571,7 +571,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile))],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records):null;
-  result={model,record,profile,segments,relations,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
+  result={model,record,profile,segments,relations,counterfactual,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
    comparison,refHeader,curHeader,health,series,net,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments),savedId:null,savedAt:null};
   if(saNoCommon(result))result.summary.mismatch=true;  // the history then shows the same single message
  }catch(failure){error=failure.message;}
@@ -1446,6 +1446,21 @@ function saSegmentNote(r,column){
  if(!lines.length)return null;
  return h('div',{class:'sa-cp-note'},...lines.map(text=>h('p',{text})),h('p',{class:'hint',text:t('sa.cp.x')}));
 }
+// What the distribution check finds on the parts of the file before and from the sensor's change point
+// (aegisflow_dr.counterfactual): one sentence for a distribution shift card, or null.
+const saPsi=v=>Number(v).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2});
+function saCounterLine(r,column){
+ const item=r?.counterfactual?.items?.find(i=>i.column===column);
+ if(!item)return null;
+ const cf=r.counterfactual,p={from:N(item.split_record),to:N((item.split_record||1)-1),limit:saPsi(cf.threshold),min:N(cf.min_values)};
+ if(item.before?.psi!=null)p.before=saPsi(item.before.psi);
+ if(item.after?.psi!=null)p.after=saPsi(item.after.psi);
+ return t('sa.cf.'+item.outcome,p);
+}
+function saCounterNote(r,column){
+ const text=saCounterLine(r,column);
+ return text&&h('div',{class:'sa-cf-note'},h('p',{text}),h('p',{class:'hint',text:t('sa.cf.x')}));
+}
 // Columns with strong change or drift evidence that no card shows: one compact list under the findings.
 function saSegmentOnly(r,shown){
  const items=(r.segments?.columns||[]).filter(c=>!shown.has(c.column)&&(c.change?.evidence==='strong'||c.drift.evidence==='strong'));
@@ -1615,6 +1630,7 @@ function saFinding(item,i,r,byId,obsById){
   saAlso(item.also),
   saMetrics(f),
   o.column?saSegmentNote(r,o.column):null,
+  f?.check==='distribution_shift'?saCounterNote(r,o.column):null,
   saCardFold('sa.more',[saChart(item,r),saBest(item,rec),
    h('details',{class:'sa-details',open:saPrinting||null},h('summary',{text:t('sa.details')}),
     detail?h('p',{class:'hint',text:detail}):null,

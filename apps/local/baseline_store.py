@@ -13,6 +13,7 @@ from pathlib import Path
 from threading import Lock
 
 from aegisflow_dr.baseline import build_baseline, compare as compare_baseline, load_baseline
+from aegisflow_dr.counterfactual import explain as explain_counterfactual
 from aegisflow_dr.hypotheses import investigate as investigate_baseline
 from aegisflow_dr.pipeline import InputRejected
 from aegisflow_dr.relations import attribute as attribute_relations, describe as describe_relations
@@ -178,7 +179,9 @@ class BaselineStore:
         rules (``aegisflow_dr.relations``): ``{"name": key, "segments": record, "relations": graph}``. The references are
         the files the baseline was built from; they are needed for the reference ceilings and are not stored. Each
         relation finding is linked to what the single-sensor checks say about its two sensors
-        (``relations["attribution"]``), from the same investigation ``investigate`` gives for this ``as_of``."""
+        (``relations["attribution"]``), from the same investigation ``investigate`` gives for this ``as_of``. Each
+        distribution shift of the comparison is checked again on the parts of the file before and from the sensor's
+        change point (``aegisflow_dr.counterfactual``): ``{..., "counterfactual": record}``."""
         if type(payload) is not bytes or type(references) is not list or not all(type(r) is bytes for r in references):
             raise InputRejected("The CSV and the reference files must be files")
         with self.lock:
@@ -191,7 +194,8 @@ class BaselineStore:
         relations = describe_relations(references, payload, labels)
         relations["attribution"] = attribute_relations(relations, investigate_baseline(record, payload, as_of=as_of),
                                                        [column for column, _ in flagged_segments(inside)])
-        return {"name": key, "segments": inside, "relations": relations}
+        counterfactual = explain_counterfactual(record, payload, compare_baseline(record, payload, as_of=as_of), inside)
+        return {"name": key, "segments": inside, "relations": relations, "counterfactual": counterfactual}
 
     def remove(self, name):
         with self.lock:

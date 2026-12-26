@@ -648,6 +648,31 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saSegmentLines({segments:null},'temp_c'),[]);  // an older server without the endpoint
  console.log('change point and drift evidence lines verified.');
 }
+{// What the distribution check finds on parts of the file (aegisflow_dr.counterfactual).
+ const S=require('./sensor.js'),assert=require('assert');
+ const part=(psi,passes)=>({values:200,psi,passes});
+ const item=(column,outcome,before,after)=>({column,psi:1.2,split_record:201,split_timestamp:null,before,after,outcome});
+ const r={counterfactual:{version:'counterfactual-v1',threshold:0.25,min_values:150,items:[
+  item('a','from_split',part(0.05,true),part(2.004,false)),item('b','until_split',part(1.5,false),part(0.1,true)),
+  item('c','throughout',part(1.5,false),part(2,false)),item('d','neither_part',part(0.2,true),part(0.2,true)),
+  item('e','short_part',{values:49,psi:null,passes:null},part(0.3,false)),
+  {column:'f',psi:0.9,split_record:null,split_timestamp:null,before:null,after:null,outcome:'no_change_point'}]}};
+ assert.equal(S.saCounterLine(r,'a'),'Without records 201 onwards this check would pass: PSI 0.05 on records 1–200, 2.00 from record 201 on (threshold 0.25). The shift comes from those records.');
+ assert.equal(S.saCounterLine(r,'b'),'Only records 1–200 differ: PSI 1.50 there and 0.10 from record 201 on (threshold 0.25). From record 201 on, this check would pass.');
+ assert.match(S.saCounterLine(r,'c'),/^The whole file differs, not only the part after the change at record 201: PSI 1.50 before it and 2.00/);
+ assert.match(S.saCounterLine(r,'d'),/^Each part passes on its own: PSI 0.20 before record 201/);
+ assert.equal(S.saCounterLine(r,'e'),'The part before or after the change at record 201 is too short to check on its own (at least 150 values each).');
+ assert.match(S.saCounterLine(r,'f'),/^This sensor has no clear change point inside the file/);
+ assert.equal(S.saCounterLine(r,'g'),null);
+ assert.equal(S.saCounterLine({counterfactual:null},'a'),null,'an older server without the record');
+ const {STRINGS}=require('./strings.js');
+ for(const o of ['from_split','until_split','throughout','neither_part','short_part','no_change_point','x'])
+  assert.ok(STRINGS['sa.cf.'+o]&&STRINGS['sa.cf.'+o].every(s=>!/\{\w+\}/.test(s)||s.includes('{')),'sa.cf.'+o);
+ // Turkish uses the same placeholders as English.
+ for(const o of ['from_split','until_split','throughout','neither_part','short_part'])
+  assert.deepEqual([...new Set(STRINGS['sa.cf.'+o][1].match(/\{\w+\}/g))].sort(),[...new Set(STRINGS['sa.cf.'+o][0].match(/\{\w+\}/g))].sort(),o);
+ console.log('counterfactual lines verified.');
+}
 
 // Strong change point evidence on a sensor without a card changes the next step; with a card it does not.
 {
