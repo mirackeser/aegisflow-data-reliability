@@ -77,9 +77,22 @@ console.log('relation map and fault timeline verified.');
  assert.deepEqual([items[5].params.a,items[5].params.b,items[5].params.stab],['t','f',42]);
  assert.deepEqual([items[6].params.a,items[6].params.b,items[6].params.stab],['s','x',null]);
  assert.deepEqual(W.NW_CATEGORY_TONE,{physical:'bad',relationship:'warn',declared_relationship:'warn'});
+ assert.ok(items.every(i=>i.attribution===undefined||i.attribution===null),'no attribution without the engine\'s list');
+ // The attribution is attached once per finding, to its first item.
+ const att=[{status:'sensor',sensors:[{sensor:'p',mechanisms:['noise_increase']}],flagged:[]},{status:'flagged',sensors:[],flagged:['r']},
+  {status:'between',category:'physical',sensors:[],flagged:[]},{status:'sensor',sensors:[{sensor:'t',mechanisms:['unit_change']},{sensor:'p',mechanisms:['stuck_sensor','noise_increase']}],flagged:[]}];
+ const linked=W.nwRelItems({...rel,attribution:att});
+ assert.deepEqual(linked.map(i=>i.attribution?.status??null),['sensor',null,'flagged','between','sensor',null,null]);
+ global.snName=x=>x;global.language='tr';const {t}=require('./strings.js');global.t=t;
+ assert.equal(W.nwAttText(null),null);
+ assert.equal(W.nwAttText(att[0]),t('nw.att.sensor',{list:'p: '+t('hy.mech.noise_increase')}));
+ assert.equal(W.nwAttText(att[3]),t('nw.att.sensors',{list:'t: '+t('hy.mech.unit_change')+'; p: '+t('hy.mech.stuck_sensor')+', '+t('hy.mech.noise_increase')}));
+ assert.equal(W.nwAttText(att[1]),t('nw.att.flagged',{list:'r'}));
+ assert.equal(W.nwAttText(att[2]),t('nw.att.between.rule'),'a broken rule points to the rule first');
+ assert.equal(W.nwAttText({status:'between',category:'relationship',sensors:[],flagged:[]}),t('nw.att.between'));
  // Every key the list can use exists in both languages.
  const {STRINGS}=require('./strings.js');
- for(const key of ['nw.rel.inferred','nw.rel.at_most','nw.rel.at_most.when','nw.rel.moves.positive','nw.rel.moves.negative','nw.rel.refs.broken',
+ for(const key of ['nw.att.sensor','nw.att.sensors','nw.att.flagged','nw.att.between','nw.att.between.rule','nw.rel.inferred','nw.rel.at_most','nw.rel.at_most.when','nw.rel.moves.positive','nw.rel.moves.negative','nw.rel.refs.broken',
   'nw.rel.refs.disagree',...['unstable_in_references','no_window','missing_sensor','no_record_in_condition'].map(r=>'nw.rel.short.'+r),
   ...['relationship','physical','declared_relationship','insufficient'].map(c=>'nw.rel.cat.'+c).filter(k=>!k.endsWith('insufficient'))])
   assert.ok(STRINGS[key]&&STRINGS[key].length===2,key);

@@ -229,6 +229,34 @@ def _check_moves_with(rule, ref_tables, cur, size):
             "references_agree": all(v * sign > 0 for v in ref_r) if ref_r else None}, None
 
 
+ATTRIBUTION = ("sensor", "flagged", "between")
+
+
+def attribute(described, investigation, flagged=()):
+    """What the single-sensor checks said about the two sensors of each finding of ``described``, in its order.
+
+    ``investigation`` is the hypothesis record (``hypotheses.investigate``) of the same file; ``flagged`` lists the
+    sensors with strong change or drift evidence (``segments.flagged``). Per finding, the status is ``sensor`` when a
+    fixed probe supports a mechanism on one of its sensors, ``flagged`` when one of them has a single-sensor finding
+    but no supported mechanism, and ``between`` when neither has anything: then what changed is the relation itself,
+    the time alignment of the two sensors or the process, and these data cannot tell which.
+    """
+    supported, marked = {}, set(flagged)
+    for hyp in investigation["hypotheses"]:
+        if hyp["status"] == "supported" and hyp["column"] is not None:
+            supported.setdefault(hyp["column"], set()).add(hyp["mechanism"])
+    marked.update(obs["column"] for obs in investigation["observations"] if obs["column"] is not None)
+    out = []
+    for finding in described["findings"]:
+        pair = (finding["a"], finding["b"]) if finding["category"] == "relationship" else (finding["sensor"], finding["other"])
+        sensors = [{"sensor": s, "mechanisms": sorted(supported[s])} for s in pair if s in supported]
+        rest = [s for s in pair if s in marked and s not in supported]
+        out.append({"a": pair[0], "b": pair[1], "category": finding["category"],
+                    "status": "sensor" if sensors else "flagged" if rest else "between", "sensors": sensors,
+                    "flagged": rest})
+    return out
+
+
 def describe(references, payload, labels=None):
     """The relation graph of ``payload`` against its reference files, with the dictionary's declared rules."""
     if not references:

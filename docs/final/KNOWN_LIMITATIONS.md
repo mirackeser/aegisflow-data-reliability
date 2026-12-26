@@ -35,6 +35,11 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   - Stuck values plus scattered empty values on one sensor: the empty values are rarely explained (3–6 of 60).
   - Three faults, one per sensor, are all explained in 71% of cases with the default budget of 6 probes, and 100% with
     20. The budget was not changed. The page says when the budget is used up.
+- **Why a relation broke** (`docs/evaluation/relation-attribution.md`). The page links a broken relation to what the
+  single-sensor checks say about its two sensors. In the measurement it named exactly the changed sensor in 95% of the
+  files, and it named no wrong one. In a decoupling over the whole file, pressure often has no finding of its own, so the
+  page says only that neither sensor has one. A stuck sensor gives no relation finding, because a constant stretch has
+  no correlation. A clock shift is not called a lag here; the lag search reports it in its own box.
 - **Declared rules** in the sensor dictionary are a person's statement. They are checked as written. When the
   references break a rule too, the page says the rule may need review; it never changes the rule or the file.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.

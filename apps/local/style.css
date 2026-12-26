@@ -1554,7 +1554,9 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .nw-evidence{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
 .nw-evidence h3{margin:0 0 4px;font-size:.95rem}
 .nw-rel-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
-.nw-rel-list li{display:flex;gap:8px;align-items:baseline}.nw-rel-list .chip{flex:none}
+.nw-rel-list li{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}.nw-rel-list .chip{flex:none}
+.nw-att{flex-basis:100%;margin:0 0 0 12px;padding-left:10px;border-left:3px solid var(--line);font-size:.92rem}
+.nw-att.sensor{border-left-color:var(--teal)}.nw-att.between{border-left-color:var(--warn)}
 .nw-rel-short{margin-top:8px;font-size:.9rem}.nw-rel-short summary{cursor:pointer;color:var(--muted)}
 .nw-rel-short ul{margin:6px 0 0;padding-left:18px}
 /* sealed record book */

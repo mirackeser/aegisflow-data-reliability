@@ -191,3 +191,26 @@ class DeclaredTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AttributionTests(unittest.TestCase):
+    def test_attribute(self):
+        described = {"findings": [{"category": "relationship", "a": "t", "b": "p"},
+                                  {"category": "physical", "sensor": "s", "other": "r"},
+                                  {"category": "declared_relationship", "sensor": "t", "other": "f"},
+                                  {"category": "relationship", "a": "x", "b": "y"}]}
+        investigation = {"hypotheses": [{"mechanism": "noise_increase", "column": "p", "status": "supported"},
+                                        {"mechanism": "unit_change", "column": "p", "status": "supported"},
+                                        {"mechanism": "stuck_sensor", "column": "t", "status": "refuted"},
+                                        {"mechanism": "partial_load", "column": None, "status": "supported"}],
+                         "observations": [{"column": "r"}, {"column": None}]}
+        out = R.attribute(described, investigation, ["f"])
+        self.assertEqual([o["status"] for o in out], ["sensor", "flagged", "flagged", "between"])
+        self.assertEqual(out[0], {"a": "t", "b": "p", "category": "relationship", "status": "sensor",
+                                  "sensors": [{"sensor": "p", "mechanisms": ["noise_increase", "unit_change"]}],
+                                  "flagged": []})
+        self.assertEqual((out[1]["a"], out[1]["b"], out[1]["flagged"]), ("s", "r", ["r"]))
+        self.assertEqual(out[2]["flagged"], ["f"], "a strong change point marks a sensor too")
+        self.assertEqual(out[3]["sensors"] + out[3]["flagged"], [])
+        self.assertEqual(R.attribute({"findings": []}, investigation), [])
+        self.assertEqual(R.ATTRIBUTION, ("sensor", "flagged", "between"))
