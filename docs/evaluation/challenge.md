@@ -72,4 +72,5 @@ went from 0 to 18 proposals, all cleared on the copy; healthy files, drifts and 
 
 - Synthetic data only: one healthy file, three sensors, one reference file. The labels exist because the faults were
   planted. This does not measure precision on real data.
-- A round is one fault on one sensor. Combined faults are not planted.
+- A round of this measurement is one fault on one sensor. Two-fault rounds (the second fault on another sensor) are
+  measured in [multi-fault.md](multi-fault.md).

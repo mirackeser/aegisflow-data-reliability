@@ -1518,7 +1518,7 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .sv-creep{margin:.25rem 0 .75rem;padding-left:1.1rem;border-left:3px solid var(--warn)}
 /* challenge mode */
 .ch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.ch-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end;margin-top:8px}
+.ch-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;margin-top:8px}
 .ch-fields select{width:100%}
 .ch-go{grid-column:1/-1;justify-self:start}
 .ch-tally{margin:10px 0 0;font-weight:600}
@@ -1527,6 +1527,9 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .ch-score li{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .ch-score li .chip{min-width:72px;text-align:center}
 .ch-points{font-size:1.15rem;font-weight:700;margin:10px 0 4px}
+.ch-fault{margin:10px 0;padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-sm)}
+.ch-fault h3{font-size:1rem;margin:2px 0 4px}
+@media (max-width:980px){.ch-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:700px){.ch-fields{grid-template-columns:1fr}}
 /* relation map and fault timeline */
 .nw-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:8px}

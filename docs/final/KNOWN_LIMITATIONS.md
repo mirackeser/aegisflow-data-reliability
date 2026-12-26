@@ -28,6 +28,13 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   files, the windows keep the references' size and are spread out, so a short break between two windows can be missed.
   The check adds no fault that the other detectors together miss; it adds the interval. A clock shift of 3 records is
   not found by any detector at wave periods of 60–140 records.
+- **Several faults at once** (`docs/evaluation/multi-fault.md`):
+  - Faults on different sensors are explained one by one, as well as a single fault.
+  - Offset plus extra noise on one sensor refutes both candidates. The record then supports nothing ("No candidate
+    supported").
+  - Stuck values plus scattered empty values on one sensor: the empty values are rarely explained (3–6 of 60).
+  - Three faults, one per sensor, are all explained in 71% of cases with the default budget of 6 probes, and 100% with
+    20. The budget was not changed. The page says when the budget is used up.
 - **Declared rules** in the sensor dictionary are a person's statement. They are checked as written. When the
   references break a rule too, the page says the rule may need review; it never changes the rule or the file.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.

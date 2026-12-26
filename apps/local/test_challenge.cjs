@@ -77,4 +77,31 @@ const truth=(kind,column='temp_c',start=201,size=1)=>({kind,column,start,size});
 {const s=C.chScore(truth('unit'),result({cards:[['temp_c','distribution_shift',['unit_change']]]}));assert.equal(s.items.start,false);assert.equal(s.of,4);}
 assert.deepEqual(C.chTally([{score:{items:{found:true},points:3,of:4}},{score:{items:{found:false},points:0,of:3}},{score:null}]),{rounds:2,found:1,points:3,of:7});
 assert.deepEqual(C.chTally([]),{rounds:0,found:0,points:0,of:0});
-console.log('challenge mode verified: seeded choice, planting of 8 fault kinds, scoring.');
+
+// ---------- two faults ----------
+for(let seed=1;seed<300;seed++){
+ const first=C.chChoose({},seed),second=C.chSecond(first,seed);
+ assert.notEqual(second.column,first.column,'the second fault is on another sensor');
+ assert.ok(C.CH_FAULTS[second.kind].sizes.includes(second.size));
+ assert.ok(second.start>=C.CH_START_MIN&&second.start<=C.CH_START_MAX);
+ assert.deepEqual(C.chSecond(first,seed),second,'the same seed replays the second fault');
+}
+assert.deepEqual(new Set(Array.from({length:400},(_,i)=>C.chSecond({column:'temp_c'},i+1).kind)),new Set(C.CH_KINDS),'every kind can be the second fault');
+{const t1={kind:'offset',size:2,start:201,column:'temp_c',seed:5},t2={kind:'gap',size:40,start:101,column:'flow',seed:6};
+ const both=C.chPlant(header,rows,[t1,t2],[0.5,1]);
+ assert.deepEqual(both,C.chInject(header,C.chInject(header,rows,t1,0.5),t2,1),'faults are planted in turn');
+ assert.deepEqual(C.chPlant(header,rows,[t1],[0.5]),C.chInject(header,rows,t1,0.5));}
+{const truths=[truth('offset'),truth('gap','flow',101,40)];
+ const full=result({cards:[['temp_c','distribution_shift',['calibration_offset']],['flow','empty_rate_change',['field_outage']]],
+  segments:[{column:'temp_c',change:{evidence:'strong',record:202},drift:{evidence:'none'}}]});
+ const s=C.chScoreAll(truths,full);
+ assert.deepEqual(s.faults.map(f=>f.items),[{found:true,explained:true,start:true},{found:true,explained:true,start:null}]);
+ assert.deepEqual(s.items,{found:true,sensor:true});assert.deepEqual(s.others,[]);
+ assert.equal(s.of,6,'offset asks three, the gap two, plus one sensor question');assert.equal(s.points,6);
+ const half=C.chScoreAll(truths,result({cards:[['temp_c','distribution_shift',['noise_increase']],['pressure','distribution_shift']]}));
+ assert.deepEqual(half.faults.map(f=>f.items),[{found:true,explained:false,start:false},{found:false,explained:false,start:null}]);
+ assert.deepEqual(half.items,{found:false,sensor:false});assert.deepEqual(half.others,['pressure']);assert.equal(half.points,1);
+ // with two planted sensors, naming the other planted one is not "another sensor"
+ assert.deepEqual(C.chScore(truths[0],full,['temp_c','flow']).others,[]);assert.deepEqual(C.chScore(truths[0],full).others,['flow']);
+ assert.deepEqual(C.chTally([{score:s},{score:half}]),{rounds:2,found:1,points:7,of:12});}
+console.log('challenge mode verified: seeded choice, planting of 8 fault kinds, scoring, two-fault rounds.');
