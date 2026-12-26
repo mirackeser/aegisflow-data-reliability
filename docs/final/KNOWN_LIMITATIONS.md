@@ -22,6 +22,14 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - **Lag between sensors (A21).** Searched within ±12 records on the first 4,000 records of each file, only for pairs with
   |r| ≥ 0.5 in the references. A lag of one record is not reported. A lag says the sensors are out of step; it does not
   say which one is wrong or that one causes the other.
+- **Relations in windows (`aegisflow_dr.relations`).** A relation is watched only when it is stable in the references
+  (|r| ≥ 0.5 in at least 80% of the 60-record windows). Its break is named to the window: in the benchmark a late break
+  was named a median 14 records early and at worst 148 records late (`docs/evaluation/relations-benchmark.md`). On long
+  files, the windows keep the references' size and are spread out, so a short break between two windows can be missed.
+  The check adds no fault that the other detectors together miss; it adds the interval. A clock shift of 3 records is
+  not found by any detector at wave periods of 60–140 records.
+- **Declared rules** in the sensor dictionary are a person's statement. They are checked as written. When the
+  references break a rule too, the page says the rule may need review; it never changes the rule or the file.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
 - **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not

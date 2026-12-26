@@ -628,7 +628,8 @@ def make_server(workbench, token, port=0, catalog=None):
                         if type(encoded) is not list:
                             raise InputRejected('references_b64 must be a list of base64 strings')
                         result = workbench.baselines.segments(request.get('name'), from_base64(request.get('csv_b64')),
-                                                              [from_base64(item) for item in encoded])
+                                                              [from_base64(item) for item in encoded],
+                                                              workbench.labels.overview()['labels'])
                     else:
                         result = workbench.baselines.remove(request.get('name'))
                     self.respond(200, json.dumps(result).encode())

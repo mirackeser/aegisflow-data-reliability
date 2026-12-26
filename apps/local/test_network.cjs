@@ -56,3 +56,32 @@ assert.deepEqual(W.nwEvents(['a'],null,null),[]);assert.deepEqual(W.nwOrder([]),
 {const m=W.nwModel({names:['a','b','c'],refColumns:[ref],curColumns:{a,b,c},model,profile,segments,records:100,isChange});
  assert.equal(m.edges.length,1);assert.equal(m.order[0].column,'a');assert.equal(m.states.b,'problem');assert.equal(m.cut,0);}
 console.log('relation map and fault timeline verified.');
+
+// ---------- window evidence from the engine ----------
+{
+ assert.deepEqual(W.nwRelItems(null),[]);
+ const rel={edges:[],rules:{window:60},findings:[
+  {category:'relationship',a:'t',b:'p',reference:{median_r:0.99,band:[0.98,0.995],stability:1},intervals:[{first_record:181,last_record:400,median_r:0.1},{first_record:20,last_record:90,median_r:0.2}]},
+  {category:'physical',sensor:'s',other:'r',tolerance:0.5,checked:350,broken:5,first_record:101,last_record:105,largest_excess:1.5,when:{column:'pump',above:0},references_broken:3},
+  {category:'physical',sensor:'s',other:'r',tolerance:0,checked:400,broken:1,first_record:9,last_record:9,largest_excess:2,references_broken:null},
+  {category:'declared_relationship',sensor:'t',other:'p',sign:'negative',intervals:[{first_record:1,last_record:400,median_r:0.99}],references_agree:false}],
+  insufficient:[{a:'t',b:'f',source:'inferred',reason:'unstable_in_references',stability:0.42},{kind:'at_most',sensor:'s',other:'x',reason:'missing_sensor'}]};
+ const items=W.nwRelItems(rel);
+ assert.deepEqual(items.map(i=>[i.category,i.key]),[['relationship','nw.rel.inferred'],['relationship','nw.rel.inferred'],
+  ['physical','nw.rel.at_most.when'],['physical','nw.rel.at_most'],['declared_relationship','nw.rel.moves.negative'],
+  ['insufficient','nw.rel.short.unstable_in_references'],['insufficient','nw.rel.short.missing_sensor']]);
+ assert.deepEqual([items[0].params.from,items[0].params.to,items[0].params.stab],[181,400,100]);
+ assert.deepEqual(items[2].note,{key:'nw.rel.refs.broken',params:{n:3}});
+ assert.equal(items[3].note,null,'references without the sensors say nothing');
+ assert.deepEqual(items[4].note,{key:'nw.rel.refs.disagree',params:{}});
+ assert.deepEqual([items[5].params.a,items[5].params.b,items[5].params.stab],['t','f',42]);
+ assert.deepEqual([items[6].params.a,items[6].params.b,items[6].params.stab],['s','x',null]);
+ assert.deepEqual(W.NW_CATEGORY_TONE,{physical:'bad',relationship:'warn',declared_relationship:'warn'});
+ // Every key the list can use exists in both languages.
+ const {STRINGS}=require('./strings.js');
+ for(const key of ['nw.rel.inferred','nw.rel.at_most','nw.rel.at_most.when','nw.rel.moves.positive','nw.rel.moves.negative','nw.rel.refs.broken',
+  'nw.rel.refs.disagree',...['unstable_in_references','no_window','missing_sensor','no_record_in_condition'].map(r=>'nw.rel.short.'+r),
+  ...['relationship','physical','declared_relationship','insufficient'].map(c=>'nw.rel.cat.'+c).filter(k=>!k.endsWith('insufficient'))])
+  assert.ok(STRINGS[key]&&STRINGS[key].length===2,key);
+ console.log('window relation evidence verified.');
+}

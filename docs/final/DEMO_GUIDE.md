@@ -52,6 +52,13 @@ yazar: "pressure_kpa, flow_lpm sensörüne göre 4 kayıt geç (referanslarda 0)
 referanstaki gecikmede 0,4809". Değerler doğru olabilir, ama yanlış zamana kaydedilmiştir.
 Aşağıdaki **Sensör ilişkileri ve arıza zaman çizelgesi** kutusunda aynı şey haritada görünür: "1 kopan ilişki",
 flow_lpm ile pressure_kpa arasındaki çizgi kırmızı ve kesikli, etiketi "0,99 → 0,48".
+Kutunun altındaki **Pencere analizi** bölümü ilişkinin hangi kayıtlarda koptuğunu yazar. Saat kayması dosyanın tamamını
+etkilediği için burada "1–400. kayıtlarda korelasyon 0,43; referanslarda 0,99" yazar.
+İstersen **Sensör kartları → Sensörler arası kurallar** bölümünden süreç bilgisiyle bir kural ekle, örneğin "temp_c en
+fazla flow_lpm + 10". Sonra yeniden analiz et. Kural bozulursa **Fiziksel kural** olarak, kayıt aralığıyla birlikte
+listelenir. Referanslar da kurala uymuyorsa sayfa bunu söyler: "kuralı gözden geçir". Kural hiçbir dosyayı değiştirmez.
+Ölçüm: `docs/evaluation/relations-benchmark.md`. 80 sağlam dosyada yanlış alarm yok. Pencere analizi, dosyanın
+ortasında başlayan kopmaların 17–18'ini bütün dosyaya bakan kuraldan fazla bulur.
 
 ## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
 

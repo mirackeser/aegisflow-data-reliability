@@ -466,6 +466,11 @@ class WorkflowTests(unittest.TestCase):
    seg={'name':'plant','csv_b64':b64(current),'references_b64':[b64(r) for r in references]}
    status,result=call('/api/baselines/segments',seg)
    self.assertEqual((status,result['name'],result['segments']['references']),(200,'plant',len(references)))
+   self.assertEqual(result['relations']['version'],'relations-v1')
+   self.assertFalse(any(e['source']=='declared' for e in result['relations']['edges']))
+   self.w.labels.save({'labels':{'temp_c':{'rules':[{'kind':'at_most','other':'pressure_kpa','tolerance':1}]}}})
+   declared=[e for e in call('/api/baselines/segments',seg)[1]['relations']['edges'] if e['source']=='declared']
+   self.assertEqual([(e['a'],e['b'],e['kind']) for e in declared],[('temp_c','pressure_kpa','at_most')],'the dictionary rules are checked')
    self.assertEqual(call('/api/baselines/segments',seg,headers={})[0],403)
    self.assertEqual(call('/api/baselines/segments',{**seg,'references_b64':[b64(current)]})[0],422)
    self.assertEqual(call('/api/baselines/segments',{**seg,'references_b64':'x'})[0],422)
