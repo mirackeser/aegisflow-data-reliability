@@ -1544,6 +1544,16 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .nw-key li{display:flex;align-items:center;gap:6px}.nw-key-line{width:22px;border-top:3px solid var(--ok)}
 .nw-key-line.broken{border-top:3px dashed var(--bad)}.nw-key-line.new{border-top:3px dotted var(--info)}
 .nw-broken{margin:10px 0 0;padding-left:18px}
+.sn-rules{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.sn-rules h3{margin:0 0 4px;font-size:.95rem}
+.sn-rule-list{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}.sn-rule-list li{display:flex;gap:10px;align-items:center;justify-content:space-between;max-width:640px}
+.sn-rule-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-top:8px}
+.sn-rule-field{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.nw-evidence{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}
+.nw-evidence h3{margin:0 0 4px;font-size:.95rem}
+.nw-rel-list{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.nw-rel-list li{display:flex;gap:8px;align-items:baseline}.nw-rel-list .chip{flex:none}
+.nw-rel-short{margin-top:8px;font-size:.9rem}.nw-rel-short summary{cursor:pointer;color:var(--muted)}
+.nw-rel-short ul{margin:6px 0 0;padding-left:18px}
 /* sealed record book */
 .lg-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:6px}
 .lg-head{margin:0;display:flex;gap:8px;align-items:center;font-size:.9rem}

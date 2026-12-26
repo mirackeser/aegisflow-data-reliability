@@ -11,6 +11,11 @@ An entry may also carry the sensor's physical limits (``min`` and ``max``, for e
 and, for a time column, the expected sampling interval in seconds (``interval``). The analysis page counts readings
 outside the limits, and a file whose typical interval differs from the expected one, as problems in the file; they never
 change the engine's checks. Together the entries form a sensor card: name, unit, limits and sampling interval.
+
+An entry may also carry declared rules between sensors (``rules``, see ``aegisflow_dr.relations``): this sensor at most
+another (``at_most``, with a tolerance and an optional operating condition) or moving with another in a stated
+direction (``moves_with``). They are a person's statement about the process, checked as such and kept apart from the
+relations the references show.
 """
 import math
 import json
@@ -19,10 +24,12 @@ from pathlib import Path
 from threading import Lock
 
 from aegisflow_dr.pipeline import InputRejected
+from aegisflow_dr.relations import rule as relation_rule
 
 FILE, REJECTED, FORMAT = "labels.json", "labels.rejected.json", "1"
 MAX_LABELS, MAX_COLUMN_CHARS, MAX_LABEL_CHARS, MAX_UNIT_CHARS = 500, 120, 80, 20
 MAX_INTERVAL = 31_536_000  # a year in seconds
+MAX_RULES_PER_SENSOR = 10
 
 
 def _text(value, limit, what, *, required=False):
@@ -49,8 +56,8 @@ class LabelStore:
 
     @staticmethod
     def _entry(column, item):
-        if type(item) is not dict or not set(item) <= {"label", "unit", "min", "max", "interval"}:
-            raise InputRejected("A sensor entry has a label, a unit, optional physical limits and a sampling interval")
+        if type(item) is not dict or not set(item) <= {"label", "unit", "min", "max", "interval", "rules"}:
+            raise InputRejected("A sensor entry has a label, a unit, optional physical limits, a sampling interval and rules")
         entry = {"label": _text(item.get("label", ""), MAX_LABEL_CHARS, "label"),
                  "unit": _text(item.get("unit", ""), MAX_UNIT_CHARS, "unit")}
         for key in ("min", "max"):
@@ -66,7 +73,15 @@ class LabelStore:
             if type(interval) not in (int, float) or not math.isfinite(interval) or not 0 < interval <= MAX_INTERVAL:
                 raise InputRejected("The sampling interval must be a number of seconds above 0 and at most a year")
             entry["interval"] = interval
-        return _text(column, MAX_COLUMN_CHARS, "column name", required=True), entry
+        name = _text(column, MAX_COLUMN_CHARS, "column name", required=True)
+        rules = item.get("rules")
+        if rules is not None:
+            if type(rules) is not list or len(rules) > MAX_RULES_PER_SENSOR:
+                raise InputRejected("A sensor has at most %d rules" % MAX_RULES_PER_SENSOR)
+            checked = [relation_rule(name, r) for r in rules]
+            if checked:
+                entry["rules"] = [{k: v for k, v in r.items() if k != "sensor"} for r in checked]
+        return name, entry
 
     @classmethod
     def _parse(cls, data):

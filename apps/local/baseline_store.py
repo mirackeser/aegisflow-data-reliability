@@ -15,6 +15,7 @@ from threading import Lock
 from aegisflow_dr.baseline import build_baseline, compare as compare_baseline, load_baseline
 from aegisflow_dr.hypotheses import investigate as investigate_baseline
 from aegisflow_dr.pipeline import InputRejected
+from aegisflow_dr.relations import describe as describe_relations
 from aegisflow_dr.segments import describe as describe_segments
 
 FILE = "baselines.json"
@@ -171,10 +172,11 @@ class BaselineStore:
             record = self.items[key]["record"]
         return {"name": key, "investigation": investigate_baseline(record, payload, as_of=as_of)}
 
-    def segments(self, name, payload, references):
+    def segments(self, name, payload, references, labels=None):
         """Change point and drift evidence of ``payload`` against a saved baseline and its reference files
-        (``aegisflow_dr.segments``): ``{"name": key, "segments": record}``. The references are the files the baseline was
-        built from; they are needed for the reference ceilings and are not stored."""
+        (``aegisflow_dr.segments``), and the sensor relations the references show with the sensor dictionary's declared
+        rules (``aegisflow_dr.relations``): ``{"name": key, "segments": record, "relations": graph}``. The references are
+        the files the baseline was built from; they are needed for the reference ceilings and are not stored."""
         if type(payload) is not bytes or type(references) is not list or not all(type(r) is bytes for r in references):
             raise InputRejected("The CSV and the reference files must be files")
         with self.lock:
@@ -183,7 +185,8 @@ class BaselineStore:
         digests = sorted(r["sha256"] for r in record["references"])
         if sorted(hashlib.sha256(r).hexdigest() for r in references) != digests:
             raise InputRejected("The reference files are not the ones this baseline was built from")
-        return {"name": key, "segments": describe_segments(record, payload, references)}
+        return {"name": key, "segments": describe_segments(record, payload, references),
+                "relations": describe_relations(references, payload, labels)}
 
     def remove(self, name):
         with self.lock:

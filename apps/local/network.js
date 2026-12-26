@@ -124,6 +124,52 @@ function nwTimeline(net){
  const axis=nwSvg('g',{class:'nw-axis'},...ticks.map(v=>nwSvg('text',{x:x(v).toFixed(1),y:H-8,'text-anchor':'middle'},N(v))));
  return nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-timeline',role:'img','aria-label':t('nw.tl.aria')},rows,axis);
 }
+// ---------- window evidence from the engine (aegisflow_dr.relations) ----------
+// The map above compares whole files in the browser. The engine also cuts the files into rolling windows: a relation
+// is broken only where it leaves everything the references showed, and it gets the records where that happened. A
+// person's declared rules (sensor dictionary) are checked as such. Too little data is said, never counted as a finding.
+const NW_CATEGORY_TONE={physical:'bad',relationship:'warn',declared_relationship:'warn'};
+function nwRelItems(rel){
+ if(!rel)return [];
+ const out=[];
+ for(const f of rel.findings||[]){
+  if(f.category==='relationship')for(const i of f.intervals)out.push({category:f.category,key:'nw.rel.inferred',
+   params:{a:f.a,b:f.b,from:i.first_record,to:i.last_record,cur:i.median_r,ref:f.reference.median_r,lo:f.reference.band[0],
+    hi:f.reference.band[1],stab:Math.round(100*f.reference.stability)}});
+  else if(f.category==='physical')out.push({category:f.category,key:f.when?'nw.rel.at_most.when':'nw.rel.at_most',
+   params:{a:f.sensor,b:f.other,tol:f.tolerance,n:f.broken,of:f.checked,from:f.first_record,to:f.last_record,ex:f.largest_excess,
+    c:f.when?.column,v:f.when?.above},note:f.references_broken>0?{key:'nw.rel.refs.broken',params:{n:f.references_broken}}:null});
+  else for(const i of f.intervals)out.push({category:f.category,key:'nw.rel.moves.'+f.sign,
+   params:{a:f.sensor,b:f.other,from:i.first_record,to:i.last_record,cur:i.median_r},
+   note:f.references_agree===false?{key:'nw.rel.refs.disagree',params:{}}:null});
+ }
+ for(const s of rel.insufficient||[])out.push({category:'insufficient',key:'nw.rel.short.'+s.reason,
+  params:{a:s.a??s.sensor,b:s.b??s.other,stab:typeof s.stability==='number'?Math.round(100*s.stability):null}});
+ return out;
+}
+function nwRelText(item){
+ const p={...item.params};
+ for(const k of ['a','b','c'])if(typeof p[k]==='string')p[k]=snName(p[k]);
+ for(const k of ['cur','ref','lo','hi'])if(k in p)p[k]=nwR(p[k]);
+ for(const k of ['from','to','n','of','stab'])if(typeof p[k]==='number')p[k]=N(p[k]);
+ for(const k of ['tol','ex','v'])if(typeof p[k]==='number')p[k]=N(p[k]);
+ return t(item.key,p)+(item.note?' '+t(item.note.key,item.note.params&&{n:N(item.note.params.n??0)}):'');
+}
+function nwEvidence(rel){
+ const items=nwRelItems(rel);
+ if(!rel||!rel.edges)return null;
+ const found=items.filter(i=>i.category!=='insufficient'),short=items.filter(i=>i.category==='insufficient');
+ const declared=rel.edges.filter(e=>e.source==='declared').length,watched=rel.edges.filter(e=>e.source==='inferred'&&e.watched).length;
+ return h('div',{class:'nw-evidence'},
+  h('h3',{text:t('nw.rel.title')}),
+  h('p',{class:'hint',text:t('nw.rel.x',{w:N(rel.rules.window),k:N(watched),d:N(declared)})}),
+  found.length?h('ul',{class:'nw-rel-list'},found.map(i=>h('li',{},chip(t('nw.rel.cat.'+i.category),NW_CATEGORY_TONE[i.category]),
+   h('span',{text:nwRelText(i)})))):h('p',{text:t(watched||declared?'nw.rel.none':'nw.rel.nothing')}),
+  short.length?h('details',{class:'nw-rel-short'},h('summary',{text:t('nw.rel.short',{n:N(short.length)})}),
+   h('ul',{},short.map(i=>h('li',{text:nwRelText(i)})))):null,
+  h('p',{class:'hint',text:t('nw.rel.cause')}));
+}
+
 function nwPanel(r){
  const net=r?.net;
  if(!net||net.names.length<2)return null;
@@ -140,7 +186,8 @@ function nwPanel(r){
    h('figure',{class:'nw-fig'},nwTimeline(net),h('figcaption',{},h('strong',{text:orderText})),
     h('p',{class:'hint',text:t('nw.tl.cap')}))),
   broken.length?h('ul',{class:'nw-broken'},broken.map(e=>h('li',{text:t('nw.broken',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})}))):null,
-  net.cut?h('p',{class:'hint',text:t('nw.cut',{n:N(net.cut)})}):null);
+  net.cut?h('p',{class:'hint',text:t('nw.cut',{n:N(net.cut)})}):null,
+  nwEvidence(r.relations));
 }
 
-if(typeof module!=='undefined')module.exports={NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};
+if(typeof module!=='undefined')module.exports={nwRelItems,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};

@@ -686,3 +686,24 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S4.saLagItems(null),[]);
  console.log('timing shift items verified');
 }
+
+// ---------- rules between sensors ----------
+{
+ assert.deepEqual(S.snRuleKinds(),['at_most','positive','negative']);
+ assert.deepEqual(S.snRuleFrom({sensor:'a',kind:'at_most',other:'b',tol:'',when:'',above:''}),{column:'a',rule:{kind:'at_most',other:'b',tolerance:0}});
+ assert.deepEqual(S.snRuleFrom({sensor:'a',kind:'at_most',other:'b',tol:'0,5',when:'p',above:'1'}),
+  {column:'a',rule:{kind:'at_most',other:'b',tolerance:0.5,when:{column:'p',above:1}}},'a decimal comma is a point');
+ assert.deepEqual(S.snRuleFrom({sensor:'a',kind:'negative',other:'b'}),{column:'a',rule:{kind:'moves_with',other:'b',sign:'negative'}});
+ assert.deepEqual(S.snRuleFrom({sensor:'a',kind:'positive',other:'b',tol:'x'}).rule.sign,'positive','the margin is not read for a direction rule');
+ for(const bad of [{sensor:'a',kind:'at_most',other:'a'},{sensor:'',kind:'at_most',other:'b'},{sensor:'a',kind:'at_most',other:''}])
+  assert.equal(S.snRuleFrom(bad).error,'sn.rule.bad.same');
+ for(const tol of ['-1','x'])assert.equal(S.snRuleFrom({sensor:'a',kind:'at_most',other:'b',tol}).error,'sn.rule.bad.tol');
+ for(const [when,above] of [['p',''],['p','x'],['a','1'],['b','1'],['','3']])
+  assert.equal(S.snRuleFrom({sensor:'a',kind:'at_most',other:'b',tol:'',when,above}).error,'sn.rule.bad.above',when+above);
+ const labels={b:{label:'B',unit:'°C',min:0,interval:60,rules:[{kind:'moves_with',other:'a',sign:'positive'}]},a:{label:'',unit:'',rules:[{kind:'at_most',other:'b',tolerance:0}]}};
+ assert.deepEqual(S.snEntryWith(labels,'b',[]),{label:'B',unit:'°C',min:0,max:null,interval:60,rules:[]},'every other field is kept');
+ assert.deepEqual(S.snEntryWith(labels,'new',[{kind:'at_most',other:'b',tolerance:0}]).label,'');
+ assert.deepEqual(S.snRuleList(labels).map(i=>[i.column,i.index,i.rule.kind]),[['a',0,'at_most'],['b',0,'moves_with']]);
+ assert.deepEqual(S.snRuleList({x:{label:'X'}}),[]);
+ console.log('rules between sensors verified');
+}

@@ -498,7 +498,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -551,12 +551,13 @@ async function saAnalyse(refs,file,asOf,example=null){
   const body={name:SA_BASELINE,csv_b64};
   // Time-zone-aware data gets the entered local time as a UTC instant; naive data gets the wall-clock value as typed.
   if(asOf)body.as_of=saved.time_aware===true&&!Number.isNaN(new Date(asOf).getTime())?new Date(asOf).toISOString().replace(/\.\d{3}Z$/,'Z'):asOf;
-  const [comparison,investigation,profile,segments]=await Promise.all([
+  const [comparison,investigation,profile,inside]=await Promise.all([
    request('/api/baselines/compare','POST',JSON.stringify(body),JSON_HEADERS),
    request('/api/baselines/investigate','POST',JSON.stringify(body),JSON_HEADERS),
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}),
-   // Change points and drift inside the file: extra evidence, so the analysis goes on without it.
-   request('/api/baselines/segments','POST',JSON.stringify({name:SA_BASELINE,csv_b64,references_b64}),JSON_HEADERS).then(v=>v.segments,()=>null)]);
+   // Change points, drift and sensor relations inside the file: extra evidence, so the analysis goes on without it.
+   request('/api/baselines/segments','POST',JSON.stringify({name:SA_BASELINE,csv_b64,references_b64}),JSON_HEADERS).then(v=>v,()=>null)]);
+  const segments=inside?.segments||null,relations=inside?.relations||null;
   // The references' own spikes and shifts, at the same sensitivity, so the new file's are judged against normal behaviour.
   const refRates=saRefRates(await Promise.all(refs.map(async f=>request('/api/profile','POST',await f.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}))));
   const record=investigation.investigation;
@@ -570,7 +571,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile))],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records):null;
-  result={model,record,profile,segments,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
+  result={model,record,profile,segments,relations,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
    comparison,refHeader,curHeader,health,series,net,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments),savedId:null,savedAt:null};
   if(saNoCommon(result))result.summary.mismatch=true;  // the history then shows the same single message
  }catch(failure){error=failure.message;}
@@ -722,7 +723,7 @@ function snLimit(value){
 async function snSave(form,columns){
  const labels=Object.fromEntries(columns.map((c,i)=>[c,{label:form.elements['sn-label-'+i].value,unit:form.elements['sn-unit-'+i].value,
   min:snLimit(form.elements['sn-min-'+i]?.value??''),max:snLimit(form.elements['sn-max-'+i]?.value??''),
-  interval:snLimit(form.elements['sn-int-'+i]?.value??'')}]));
+  interval:snLimit(form.elements['sn-int-'+i]?.value??''),...(saLabels[c]?.rules?{rules:saLabels[c].rules}:{})}]));  // rules are kept
  if(Object.values(labels).some(e=>Number.isNaN(e.min)||Number.isNaN(e.max)||(e.min!==null&&e.max!==null&&e.min>e.max))){
   saLabelMessage=t('sn.limit.bad');render();document.getElementById('sn-summary')?.focus();return;
  }
@@ -734,6 +735,72 @@ async function snSave(form,columns){
  catch(error){saLabelMessage=error.message;}
  saLabelBusy=false;render();
  document.getElementById('sn-summary')?.focus();
+}
+// ---------- rules between sensors (checked by aegisflow_dr.relations) ----------
+// A person states how two sensors relate: one at most another (plus a margin, optionally only while a third sensor is
+// above a value), or two moving the same or opposite way. The engine checks each rule in every analysis.
+let snRuleMessage='';
+function snRuleKinds(){return ['at_most','positive','negative'];}
+function snRuleFrom({sensor,kind,other,tol,when,above}){
+ if(!sensor||!other||sensor===other)return {error:'sn.rule.bad.same'};
+ if(kind!=='at_most')return {column:sensor,rule:{kind:'moves_with',other,sign:kind}};
+ const margin=snLimit(tol??'');
+ if(margin!==null&&!(margin>=0))return {error:'sn.rule.bad.tol'};
+ const rule={kind:'at_most',other,tolerance:margin??0};
+ if(when){
+  const value=snLimit(above??'');
+  if(value===null||Number.isNaN(value)||when===sensor||when===other)return {error:'sn.rule.bad.above'};
+  rule.when={column:when,above:value};
+ }else if(String(above??'').trim())return {error:'sn.rule.bad.above'};
+ return {column:sensor,rule};
+}
+// The whole dictionary entry of ``column`` with ``rules`` in place of its rules (a save replaces the entry).
+function snEntryWith(labels,column,rules){
+ const e=labels[column]||{};
+ return {label:e.label||'',unit:e.unit||'',min:typeof e.min==='number'?e.min:null,max:typeof e.max==='number'?e.max:null,
+  interval:typeof e.interval==='number'?e.interval:null,rules};
+}
+function snRuleList(labels){
+ return Object.keys(labels).sort().flatMap(column=>(labels[column].rules||[]).map((rule,index)=>({column,index,rule})));
+}
+function snRuleText({column,rule}){
+ const p={a:snName(column),b:snName(rule.other)};
+ if(rule.kind==='moves_with')return t('sn.rule.text.'+rule.sign,p);
+ return t(rule.when?'sn.rule.text.at_most.when':'sn.rule.text.at_most',{...p,tol:N(rule.tolerance),c:rule.when&&snName(rule.when.column),v:rule.when&&N(rule.when.above)});
+}
+async function snRuleSave(column,rules,message){
+ saLabelBusy=true;snRuleMessage='';
+ try{saLabels=(await request('/api/labels/save','POST',JSON.stringify({labels:{[column]:snEntryWith(saLabels,column,rules)}}),JSON_HEADERS)).labels;snRuleMessage=t(message);}
+ catch(error){snRuleMessage=error.message;}
+ saLabelBusy=false;render();
+ document.getElementById('sn-rules-title')?.focus();
+}
+function snRuleAdd(form){
+ const v=name=>form.elements[name].value;
+ const made=snRuleFrom({sensor:v('sn-r-sensor'),kind:v('sn-r-kind'),other:v('sn-r-other'),tol:v('sn-r-tol'),when:v('sn-r-when'),above:v('sn-r-above')});
+ if(made.error){snRuleMessage=t(made.error);render();document.getElementById('sn-rules-title')?.focus();return;}
+ snRuleSave(made.column,[...(saLabels[made.column]?.rules||[]),made.rule],'sn.rule.saved');
+}
+function snRules(numbers){
+ if(numbers.length<2)return null;
+ const list=snRuleList(saLabels),option=c=>h('option',{value:c,text:snName(c)});
+ const field=(label,control)=>h('label',{class:'sn-rule-field'},h('span',{text:t(label)}),control);
+ return h('div',{class:'sn-rules'},
+  h('h3',{id:'sn-rules-title',tabindex:'-1',text:t('sn.rules.title')}),
+  h('p',{class:'hint',text:t('sn.rules.x')}),
+  list.length?h('ul',{class:'sn-rule-list'},list.map(item=>h('li',{},h('span',{text:snRuleText(item)}),
+   h('button',{type:'button',class:'text-button',disabled:saLabelBusy,'aria-label':t('sn.rule.remove.for',{text:snRuleText(item)}),
+    onclick:()=>snRuleSave(item.column,saLabels[item.column].rules.filter((_,i)=>i!==item.index),'sn.rule.removed')},t('sn.rule.remove'))))):
+   h('p',{class:'hint',text:t('sn.rules.none')}),
+  h('form',{class:'sn-rule-form',onsubmit:e=>{e.preventDefault();snRuleAdd(e.target);}},
+   field('sn.rule.sensor',h('select',{name:'sn-r-sensor'},numbers.map(option))),
+   field('sn.rule.kind',h('select',{name:'sn-r-kind'},snRuleKinds().map(k=>h('option',{value:k,text:t('sn.rule.kind.'+k)})))),
+   field('sn.rule.other',h('select',{name:'sn-r-other'},numbers.map((c,i)=>h('option',{value:c,text:snName(c),selected:i===1||null})))),
+   field('sn.rule.tol',h('input',{type:'text',inputmode:'decimal',name:'sn-r-tol',maxlength:'24',class:'sn-unit',placeholder:'0'})),
+   field('sn.rule.when',h('select',{name:'sn-r-when'},h('option',{value:'',text:t('sn.rule.when.none')}),numbers.map(option))),
+   field('sn.rule.above',h('input',{type:'text',inputmode:'decimal',name:'sn-r-above',maxlength:'24',class:'sn-unit'})),
+   h('button',{type:'submit',class:'secondary',disabled:saLabelBusy},t('sn.rule.add'))),
+  snRuleMessage?h('p',{class:'hint',role:'status',text:snRuleMessage}):null);
 }
 function snPanel(r){
  const columns=[...new Set(r.curHeader||[])];
@@ -760,7 +827,8 @@ function snPanel(r){
        h('input',{type:'text',inputmode:'decimal',name:'sn-int-'+i,maxlength:'24',class:'sn-unit','aria-label':t('sn.interval.for',{column:c}),placeholder:t('sn.interval.ph'),value:typeof saLabels[c]?.interval==='number'?String(saLabels[c].interval):''})))]
      :[h('td',{colspan:'2',class:'hint',text:t('sn.limit.na')})])))))),
    h('div',{class:'button-row'},h('button',{type:'submit',class:'primary',disabled:saLabelBusy},t('sn.save'))),
-   saLabelMessage?h('p',{class:'hint',role:'status',text:saLabelMessage}):null));
+   saLabelMessage?h('p',{class:'hint',role:'status',text:saLabelMessage}):null),
+  snRules(columns.filter(c=>roles.get(c)==='numeric')));
 }
 // ---------- folder watching ----------
 // The workbench watches one folder; while a page is open, each new file there is analysed against a saved reference

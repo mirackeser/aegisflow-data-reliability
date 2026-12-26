@@ -158,9 +158,14 @@ class StoreTests(unittest.TestCase):
         from aegisflow_dr import segments as sg
         references, current, as_of, _ = he.scenario(0, "calibration_offset")
         self.store.save("plant", references)
+        from aegisflow_dr import relations as rl
         result = self.store.segments("plant", current, list(references))
-        self.assertEqual(set(result), {"name", "segments"})
+        self.assertEqual(set(result), {"name", "segments", "relations"})
         self.assertEqual(result["segments"], sg.describe(self.store.get("plant"), current, list(references)))
+        self.assertEqual(result["relations"], rl.describe(list(references), current))
+        rules = {"temp_c": {"rules": [{"kind": "at_most", "other": "missing_sensor"}]}}
+        declared = self.store.segments("plant", current, list(references), rules)["relations"]
+        self.assertEqual(declared["insufficient"][-1]["reason"], "missing_sensor")
         self.assertEqual(result["segments"]["references"], len(references))
         with self.assertRaises(InputRejected):
             self.store.segments("plant", current, [current])  # not the files the baseline was built from

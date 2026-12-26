@@ -50,6 +50,24 @@ class LabelStoreTests(unittest.TestCase):
         store.save({"labels": {"fast": {"interval": None}}})
         self.assertNotIn("fast", store.overview()["labels"])
 
+    def test_declared_rules(self):
+        store = LabelStore(self.tmp.name)
+        rules = [{"kind": "at_most", "other": "return_c", "tolerance": 0.5, "when": {"column": "pump", "above": 0}},
+                 {"kind": "moves_with", "other": "flow", "sign": "positive"}]
+        store.save({"labels": {"supply_c": {"label": "Gidiş", "rules": rules}, "x": {"rules": []}}})
+        saved = store.overview()["labels"]
+        self.assertEqual(saved["supply_c"]["rules"], rules)
+        self.assertNotIn("x", saved, "an entry with no rules and nothing else is removed")
+        self.assertEqual(LabelStore(self.tmp.name).overview()["labels"]["supply_c"]["rules"], rules)
+        store.save({"labels": {"p": {"rules": [{"kind": "at_most", "other": "q"}]}}})
+        self.assertEqual(store.overview()["labels"]["p"], {"label": "", "unit": "", "rules": [{"kind": "at_most", "other": "q", "tolerance": 0}]})
+        for bad in ("x", [{"kind": "x", "other": "q"}], [{"kind": "at_most", "other": "supply_c"}], [{"kind": "at_most"}],
+                    [{"kind": "moves_with", "other": "q"}], [{"kind": "at_most", "other": "q", "tolerance": -1}],
+                    [{"kind": "at_most", "other": "q", "when": {"column": "z"}}], [{"kind": "at_most", "other": "q" * 121}],
+                    [{"kind": "at_most", "other": "q"}] * 11):
+            with self.assertRaises(InputRejected, msg=str(bad)[:60]):
+                store.save({"labels": {"supply_c": {"rules": bad}}})
+
     def test_refusals(self):
         store = LabelStore(self.tmp.name)
         for request in ("x", {}, {"labels": {}}, {"labels": []}, {"labels": {"a": "x"}}, {"labels": {"a": {"other": 1}}},
