@@ -141,6 +141,17 @@ function svCreep(shifts){
  for(let i=1;i<last.length;i++)if(Math.abs(last[i])-Math.abs(last[i-1])<SV_CREEP_STEP)return null;
  return Math.abs(last[last.length-1])>=SV_CREEP_MIN?last:null;
 }
+// A sensor's state over its analyses, oldest first, with fixed rules written before any measurement:
+// healthy -(changed)-> degraded -(changed again)-> quarantined -(clean)-> recovering -(clean again)-> healthy;
+// a degraded sensor that is clean next time is healthy again, a recovering one that changes is quarantined again.
+// "Quarantined" is advice to check the sensor before its data feed a decision; no value is changed or filled in.
+const SV_LIFE={healthy:{changed:'degraded',ok:'healthy'},degraded:{changed:'quarantined',ok:'healthy'},
+ quarantined:{changed:'quarantined',ok:'recovering'},recovering:{changed:'quarantined',ok:'healthy'}};
+function svLifecycle(statuses){
+ let state='healthy';const path=[];
+ for(const s of statuses){if(s==='changed'||s==='ok')state=SV_LIFE[state][s];path.push(state);}
+ return {state,path};
+}
 function svHealth(analyses){
  const compared=analyses.filter(a=>!a.summary.mismatch).sort((x,y)=>x.saved_at.localeCompare(y.saved_at));
  if(!compared.length)return {ref:null,others:0,columns:[],rows:[]};
@@ -151,7 +162,7 @@ function svHealth(analyses){
   const cells=same.map(a=>{const c=a.summary.columns.find(c=>c.name===name);
    return c?{id:a.id,at:a.saved_at,file:a.file,status:c.status,shift:c.shift===undefined?null:c.shift,change:c.change===undefined?null:c.change}:null;});
   const seen=cells.filter(Boolean),changed=seen.filter(c=>c.status==='changed');
-  return {name,cells,seen:seen.length,changed:changed.length,lastChanged:changed.length?changed[changed.length-1].at:null,
+  return {name,cells,life:svLifecycle(seen.map(c=>c.status)),seen:seen.length,changed:changed.length,lastChanged:changed.length?changed[changed.length-1].at:null,
    moved:seen.filter(c=>c.change!==null).length,creep:svCreep(seen.map(c=>c.shift))};
  }).sort((a,b)=>(b.creep?1:0)-(a.creep?1:0)||b.changed-a.changed||a.name.localeCompare(b.name));
  return {ref,others,columns:same.map(a=>({id:a.id,at:a.saved_at,file:a.file})),rows};
@@ -168,7 +179,7 @@ function svMatches(a,query){
  const hay=svFold([a.file,...(a.references||[]),...(a.summary?.columns||[]).map(c=>c.name),a.review?.note,a.review?.verdict,SV_STATE_WORDS[svState(a)]].join(' '));
  return words.every(w=>hay.includes(w));
 }
-if(typeof module!=='undefined')module.exports={svMatches,svFold,svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
+if(typeof module!=='undefined')module.exports={svLifecycle,SV_LIFE,svMatches,svFold,svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
 
 // ---------- browser ----------
 let svQuery='',svPending=null,svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
@@ -358,6 +369,7 @@ function svChart(name,points){
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
  return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('sv-ok',t('sv.status.ok')),key('sv-changed',t('sv.status.changed'))));
 }
+const SV_LIFE_TONE={healthy:'ok',degraded:'warn',quarantined:'bad',recovering:'info'};
 function svHealthPanel(list){
  const hl=svHealth(list);
  if(!hl.rows.length||hl.columns.length<2)return null;
@@ -377,10 +389,12 @@ function svHealthPanel(list){
    h('caption',{class:'sr-only',text:t('sv.health.title')}),
    h('thead',{},h('tr',{},h('th',{scope:'col',text:t('sv.trend.pick')}),
     ...hl.columns.map((c,i)=>h('th',{scope:'col',class:'sv-hcol',title:c.file+' · '+when(c.at),text:N(i+1)})),
-    h('th',{scope:'col',text:t('sv.health.summary')}))),
+    h('th',{scope:'col',text:t('sv.life.title')}),h('th',{scope:'col',text:t('sv.health.summary')}))),
    h('tbody',{},hl.rows.map(r=>h('tr',{class:r.creep?'creep':null},h('th',{scope:'row',text:snName(r.name)}),...r.cells.map(cell),
+    h('td',{class:'sv-life'},chip(t('sv.life.'+r.life.state),SV_LIFE_TONE[r.life.state])),
     h('td',{class:'sv-hsum',text:t(r.changed?'sv.health.row':'sv.health.row.ok',{k:N(r.changed),n:N(r.seen),at:r.lastChanged?when(r.lastChanged):''})
      +(r.moved?' · '+t('sv.health.row.moved',{n:N(r.moved)}):'')})))))),
+  hl.rows.some(r=>r.life.state!=='healthy')?h('p',{class:'hint',text:t('sv.life.x')}):null,
   h('ul',{class:'sa-keys'},[['ok','sv.status.ok'],['changed','sv.status.changed'],['moved','sv.health.key.moved']].map(([cls,key])=>
    h('li',{},h('span',{class:'sa-key sv-hkey '+cls,'aria-hidden':'true'}),h('span',{text:t(key)})))));
 }

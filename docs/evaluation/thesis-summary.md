@@ -126,6 +126,16 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 - **What the changes are.** Largely differences between fortnights from weather and season.
 - **No labels.** Without labels they cannot be split into true and false alarms.
 
+## 3b. Which evidence layer finds which fault (synthetic, 2026-12-25)
+
+240 faults of 8 kinds planted in 30 fresh synthetic files, plus the 30 files unmodified
+([layer-benchmark.md](layer-benchmark.md), `tools/layer_benchmark.cjs`, two seeds). Found alone: reference comparison
+63% [57–69], in-file checks 42–46%, change point and drift test 63–64%; all together 223/240 = 93% [89.0–95.5] in both
+seeds, with no false alarm on the 90 sensors of the unmodified files [0–4.1%]. The union beats each layer alone on the
+same cases (exact McNemar p < 0.001). The 17 misses are the smallest faults: 40 empty values (10%, the reference
+comparison's limit) and 1 sd drifts. Synthetic healthy files are the easy case; this says nothing about precision on
+plant data.
+
 ## 4. Limits
 
 - **The core is rule-based.** Fixed checks and fixed probes decide every finding and every "possible explanation".
