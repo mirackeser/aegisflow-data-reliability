@@ -49,6 +49,7 @@ from aegisflow_dr.quality import summary as quality_summary
 from aegisflow_dr.connectors import SourceCatalog
 from aegisflow_dr.cardinality import join_cardinality
 from aegisflow_dr.consistency import compare as compare_sources
+from aegisflow_dr.cases import recall as recall_cases
 from aegisflow_dr.similar import similar_index
 from aegisflow_dr.execution_view import build_plan
 from aegisflow_dr.monitoring import monitor
@@ -630,6 +631,8 @@ def make_server(workbench, token, port=0, catalog=None):
                         result = workbench.baselines.segments(request.get('name'), from_base64(request.get('csv_b64')),
                                                               [from_base64(item) for item in encoded],
                                                               workbench.labels.overview()['labels'], request.get('as_of'))
+                        # Earlier analyses a person judged, with findings like these: shown, never applied.
+                        result['cases'] = recall_cases(result['signature'], workbench.analyses.library())
                     else:
                         result = workbench.baselines.remove(request.get('name'))
                     self.respond(200, json.dumps(result).encode())

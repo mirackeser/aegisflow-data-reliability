@@ -13,6 +13,7 @@ from pathlib import Path
 from threading import Lock
 
 from aegisflow_dr.baseline import build_baseline, compare as compare_baseline, load_baseline
+from aegisflow_dr.cases import signature as case_signature
 from aegisflow_dr.counterfactual import explain as explain_counterfactual
 from aegisflow_dr.hypotheses import investigate as investigate_baseline
 from aegisflow_dr.pipeline import InputRejected
@@ -181,7 +182,9 @@ class BaselineStore:
         relation finding is linked to what the single-sensor checks say about its two sensors
         (``relations["attribution"]``), from the same investigation ``investigate`` gives for this ``as_of``. Each
         distribution shift of the comparison is checked again on the parts of the file before and from the sensor's
-        change point (``aegisflow_dr.counterfactual``): ``{..., "counterfactual": record}``."""
+        change point (``aegisflow_dr.counterfactual``): ``{..., "counterfactual": record}``. ``signature`` lists what the
+        comparison flagged and the hypothesis loop supported (``aegisflow_dr.cases``), for finding earlier judged
+        analyses with findings like these."""
         if type(payload) is not bytes or type(references) is not list or not all(type(r) is bytes for r in references):
             raise InputRejected("The CSV and the reference files must be files")
         with self.lock:
@@ -192,10 +195,13 @@ class BaselineStore:
             raise InputRejected("The reference files are not the ones this baseline was built from")
         inside = describe_segments(record, payload, references)
         relations = describe_relations(references, payload, labels)
-        relations["attribution"] = attribute_relations(relations, investigate_baseline(record, payload, as_of=as_of),
+        investigation = investigate_baseline(record, payload, as_of=as_of)
+        comparison = compare_baseline(record, payload, as_of=as_of)
+        relations["attribution"] = attribute_relations(relations, investigation,
                                                        [column for column, _ in flagged_segments(inside)])
-        counterfactual = explain_counterfactual(record, payload, compare_baseline(record, payload, as_of=as_of), inside)
-        return {"name": key, "segments": inside, "relations": relations, "counterfactual": counterfactual}
+        counterfactual = explain_counterfactual(record, payload, comparison, inside)
+        return {"name": key, "segments": inside, "relations": relations, "counterfactual": counterfactual,
+                "signature": case_signature(comparison, investigation)}
 
     def remove(self, name):
         with self.lock:

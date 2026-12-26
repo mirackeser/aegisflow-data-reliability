@@ -96,6 +96,26 @@ class AnalysisStoreTests(unittest.TestCase):
         path.write_text(json.dumps(data))
         self.assertTrue(AnalysisStore(self.tmp.name).rejected_on_load)
 
+    def test_a_signature_is_kept_and_judged_analyses_form_the_library(self):
+        store = AnalysisStore(self.tmp.name, clock=lambda: "2026-12-27T08:00:00Z")
+        tokens = ["check:distribution_shift@temp_c", "mechanism:unit_change@temp_c"]
+        signed = store.save(analysis(summary={**analysis()["summary"], "signature": tokens}))
+        store.save(analysis(file="old.csv"))  # saved before signatures existed: never in the library
+        unjudged = store.save(analysis(file="later.csv", summary={**analysis()["summary"], "signature": []}))
+        self.assertEqual(store.get(signed["id"])["summary"]["signature"], tokens)
+        self.assertEqual(store.library(), [])  # nothing judged yet
+        store.review({"id": signed["id"], "verdict": "false_alarm", "note": "setpoint raised"})
+        for item in store.overview()["analyses"]:
+            if item["file"] == "old.csv":
+                store.review({"id": item["id"], "verdict": "confirmed", "note": ""})
+        self.assertEqual(store.library(), [{"id": signed["id"], "saved_at": "2026-12-27T08:00:00Z", "file": "unit_error.csv",
+                                            "signature": tokens, "verdict": "false_alarm", "note": "setpoint raised"}])
+        self.assertEqual(AnalysisStore(self.tmp.name).library(), store.library())
+        self.assertNotIn(unjudged["id"], [item["id"] for item in store.library()])
+        for bad in ("check:a@b", ["check:a@b", "check:a@b"], ["<script>"], [5]):
+            with self.assertRaises(InputRejected, msg=str(bad)):
+                store.save(analysis(summary={**analysis()["summary"], "signature": bad}))
+
     def test_oldest_drop_out_at_the_limit(self):
         store = AnalysisStore(self.tmp.name, limit=3)
         ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]

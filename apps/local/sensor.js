@@ -418,7 +418,8 @@ function saCoverage(model,health){
 // The history summary: per current column its mean (numeric cells only) and whether any check marked it changed.
 // Each sensor's mean, state, distance from the reference mean in reference standard deviations (``shift``) and the
 // record where A20 found its level moving inside the file (``change``), so the history can follow a sensor across files.
-function saSummary(model,health,curTable,curHeader,refTables=[],segments=null){
+// ``signature`` (what the engine found, aegisflow_dr.cases) is kept so a later result can find this one once it is judged.
+function saSummary(model,health,curTable,curHeader,refTables=[],segments=null,signature=null){
  const columns=curHeader.slice(0,40).map(name=>{
   const col=saColumn(curTable,name),st=col?saStats(col.values):{n:0,mean:null},hc=health.columns.find(c=>c.name===name);
   const cells=hc?[hc.schema,hc.empty,hc.distribution]:[];
@@ -429,7 +430,8 @@ function saSummary(model,health,curTable,curHeader,refTables=[],segments=null){
   return {name,mean:st.n?Number(st.mean.toPrecision(6)):null,status,shift,change};
  });
  // ``problems`` (definite problems among the findings) lets the history page tell "only changes to review" apart.
- return {state:model.state,findings:model.count,...(Number.isInteger(model.problems)?{problems:model.problems}:{}),records:model.records,columns};
+ return {state:model.state,findings:model.count,...(Number.isInteger(model.problems)?{problems:model.problems}:{}),records:model.records,columns,
+  ...(Array.isArray(signature)?{signature}:{})};
 }
 // A numeric column's chart data, computed once from the files and saved with the analysis, so a reopened result draws
 // the same chart without the files.
@@ -498,7 +500,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -557,7 +559,7 @@ async function saAnalyse(refs,file,asOf,example=null){
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}),
    // Change points, drift and sensor relations inside the file: extra evidence, so the analysis goes on without it.
    request('/api/baselines/segments','POST',JSON.stringify({...body,references_b64}),JSON_HEADERS).then(v=>v,()=>null)]);
-  const segments=inside?.segments||null,relations=inside?.relations||null,counterfactual=inside?.counterfactual||null;
+  const segments=inside?.segments||null,relations=inside?.relations||null,counterfactual=inside?.counterfactual||null,cases=inside?.cases||null;
   // The references' own spikes and shifts, at the same sensitivity, so the new file's are judged against normal behaviour.
   const refRates=saRefRates(await Promise.all(refs.map(async f=>request('/api/profile','POST',await f.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}))));
   const record=investigation.investigation;
@@ -571,8 +573,8 @@ async function saAnalyse(refs,file,asOf,example=null){
   const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile))],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records):null;
-  result={model,record,profile,segments,relations,counterfactual,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
-   comparison,refHeader,curHeader,health,series,net,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments),savedId:null,savedAt:null};
+  result={model,record,profile,segments,relations,counterfactual,cases,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
+   comparison,refHeader,curHeader,health,series,net,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments,inside?.signature||null),savedId:null,savedAt:null};
   if(saNoCommon(result))result.summary.mismatch=true;  // the history then shows the same single message
  }catch(failure){error=failure.message;}
  if(seq!==saSeq)return;
@@ -1461,6 +1463,37 @@ function saCounterNote(r,column){
  const text=saCounterLine(r,column);
  return text&&h('div',{class:'sa-cf-note'},h('p',{text}),h('p',{class:'hint',text:t('sa.cf.x')}));
 }
+// ---------- earlier judged analyses with findings like these (aegisflow_dr.cases) ----------
+// Earlier analyses a person marked as a real problem, a false alarm or still being checked, whose findings overlap this
+// result's: shown with their verdict, note and date so the person can see what was decided before. They never set this
+// analysis's verdict or the person's own, and nothing is corrected from them.
+function saCaseToken(token){
+ const m=/^(check|mechanism):([a-z_]+)@(.+)$/.exec(token||'');
+ if(!m)return String(token);
+ const name=m[1]==='check'?tt('bl.check.'+m[2],m[2]):tt('hy.mech.'+m[2],m[2]);
+ return m[3]==='*'?name:name+' · '+(typeof snName==='function'?snName(m[3]):m[3]);
+}
+function saCasesLine(c){
+ if(!c?.searched)return {key:'sa.cases.none',p:{}};
+ if(!c.found)return {key:'sa.cases.nomatch',p:{n:N(c.searched)}};
+ return {key:'sa.cases.found',p:{found:N(c.found),n:N(c.searched),confirmed:N(c.tally.confirmed),false_alarm:N(c.tally.false_alarm),checking:N(c.tally.checking)}};
+}
+function saCasesPanel(r){
+ const c=r.cases;
+ if(!c?.signature?.length||saPrinting)return null;
+ const line=saCasesLine(c),list=(items,key)=>items.length?h('p',{class:'hint',text:t(key,{items:items.map(saCaseToken).join(', ')})}):null;
+ return h('section',{class:'panel sa-cases',id:'sa-cases','aria-labelledby':'sa-cases-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-cases-title',text:t('sa.cases.title')}),
+   chip(t(c.found?'sa.cases.chip':'sa.cases.chip.none',{n:N(c.found)}),c.found?'info':'muted')),
+  h('p',{text:t(line.key,line.p)}),
+  c.matches.length?h('ul',{class:'sa-cases-list'},c.matches.map(m=>h('li',{},
+   h('div',{class:'sa-case-head'},chip(t('rv.'+m.verdict),RV_TONE[m.verdict]),h('strong',{text:m.file}),
+    h('span',{class:'hint',text:when(m.saved_at)}),h('span',{class:'hint',text:t('sa.cases.score',{p:N(Math.round(m.score*100))})})),
+   m.note?h('p',{class:'rv-quote',text:m.note}):null,
+   list(m.shared,'sa.cases.shared'),list(m.only_here,'sa.cases.here'),list(m.only_there,'sa.cases.there'),
+   h('button',{type:'button',class:'text-button',onclick:()=>saOpenSaved(m.id)},t('sa.cases.open'))))):null,
+  h('p',{class:'hint',text:t('sa.cases.x')}));
+}
 // Columns with strong change or drift evidence that no card shows: one compact list under the findings.
 function saSegmentOnly(r,shown){
  const items=(r.segments?.columns||[]).filter(c=>!shown.has(c.column)&&(c.change?.evidence==='strong'||c.drift.evidence==='strong'));
@@ -1781,6 +1814,7 @@ function renderSensor(){
   r&&!r.reopened&&typeof nwPanel==='function'?nwPanel(r):null,
   r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
   r&&!r.model.count&&!saNoCommon(r)?saSegmentPanel(r):null,
+  r&&!r.reopened?saCasesPanel(r):null,
   r?h('div',{class:'sa-pair'},saComments(),saReviewPanel(r)):null,
   r&&(!r.reopened||afRun)?afPanel():null,
   r&&!r.reopened?saExtras(r):null,
