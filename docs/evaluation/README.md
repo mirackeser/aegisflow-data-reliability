@@ -116,6 +116,9 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window
   relation check has no false alarm on 80 unmodified files, names where a break is, and finds 17–18 late breaks the
   whole-file rule misses; it adds no fault that all detectors together miss
+- [Without which records would the distribution check pass?](counterfactual.md): 452 scored files over two group
+  sets; the check on parts of the file gave the expected answer in 451, with the split within 10 records of the true
+  start, and no note on a sensor that was not changed
 - [Is a broken relation put down to the right sensor?](relation-attribution.md): 471 scored files over two seeds; the
   evidence names exactly the changed sensor in 95%, and no file blames a sensor that was not changed
 - [When two or three faults act at once](multi-fault.md): 2,640 generated cases per set of groups. Two faults on two

@@ -1494,6 +1494,7 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .sa-cp{stroke:var(--text);stroke-width:1.2;stroke-dasharray:4 3}.sa-seg{stroke:var(--text);stroke-width:2;opacity:.55}
 .sa-key.cp{height:0;border-top:2px dashed var(--text);border-radius:0}
 .sa-cp-note{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.86rem}.sa-cp-note p{margin:2px 0}
+.sa-cf-note{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--teal);background:var(--panel2);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font-size:.86rem}.sa-cf-note p{margin:2px 0}
 .sa-cp-only{margin-top:16px}.sa-cp-only h3{font-size:.95rem;margin:0 0 4px}.sa-cp-only ul{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 
 /* Proposed correction: decisions, then the corrected copy */

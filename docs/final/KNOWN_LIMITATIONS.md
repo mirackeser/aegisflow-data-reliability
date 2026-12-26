@@ -35,6 +35,11 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   - Stuck values plus scattered empty values on one sensor: the empty values are rarely explained (3–6 of 60).
   - Three faults, one per sensor, are all explained in 71% of cases with the default budget of 6 probes, and 100% with
     20. The budget was not changed. The page says when the budget is used up.
+- **Which records a distribution shift comes from** (`docs/evaluation/counterfactual.md`). The card applies the same
+  check to the parts of the file before and after the sensor's strongest change point. Only one split per sensor is
+  used, and both parts need 150 values, so a change in the first or last 150 records cannot be checked this way. The
+  note says what the check finds without some records, not what the sensor should have measured. It is not kept in a
+  saved analysis.
 - **Why a relation broke** (`docs/evaluation/relation-attribution.md`). The page links a broken relation to what the
   single-sensor checks say about its two sensors. In the measurement it named exactly the changed sensor in 95% of the
   files, and it named no wrong one. In a decoupling over the whole file, pressure often has no finding of its own, so the
