@@ -673,6 +673,24 @@ console.log('sensor analysis core verified.');
   assert.deepEqual([...new Set(STRINGS['sa.cf.'+o][1].match(/\{\w+\}/g))].sort(),[...new Set(STRINGS['sa.cf.'+o][0].match(/\{\w+\}/g))].sort(),o);
  console.log('counterfactual lines verified.');
 }
+{// Earlier judged analyses with findings like these (aegisflow_dr.cases): token names and the summary line.
+ const S=require('./sensor.js'),assert=require('assert');
+ assert.equal(S.saCaseToken('check:distribution_shift@temp_c'),'Distribution shift · temp_c');
+ assert.equal(S.saCaseToken('mechanism:unit_change@*'),'Unit change');
+ assert.equal(S.saCaseToken('check:not_a_check@p'),'not_a_check · p','an unknown name is shown as it is');
+ assert.equal(S.saCaseToken('garbage'),'garbage');
+ assert.deepEqual(S.saCasesLine(null),{key:'sa.cases.none',p:{}},'an older server without the record');
+ assert.deepEqual(S.saCasesLine({searched:0,found:0}),{key:'sa.cases.none',p:{}});
+ assert.deepEqual(S.saCasesLine({searched:4,found:0}),{key:'sa.cases.nomatch',p:{n:'4'}});
+ const found=S.saCasesLine({searched:5,found:3,tally:{confirmed:2,false_alarm:1,checking:0}});
+ assert.equal(t(found.key,found.p),'3 of the 5 analyses you judged had findings like these. Your verdicts on them: real problem 2, false alarm 1, being checked 0.');
+ const {STRINGS}=require('./strings.js');
+ for(const k of ['title','chip','chip.none','none','nomatch','found','score','shared','here','there','open','x']){
+  assert.ok(STRINGS['sa.cases.'+k],'sa.cases.'+k);
+  assert.deepEqual([...new Set(STRINGS['sa.cases.'+k][1].match(/\{\w+\}/g)||[])].sort(),[...new Set(STRINGS['sa.cases.'+k][0].match(/\{\w+\}/g)||[])].sort(),k);
+ }
+ console.log('earlier cases lines verified.');
+}
 
 // Strong change point evidence on a sensor without a card changes the next step; with a card it does not.
 {

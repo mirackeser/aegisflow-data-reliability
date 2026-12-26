@@ -40,6 +40,11 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   used, and both parts need 150 values, so a change in the first or last 150 records cannot be checked this way. The
   note says what the check finds without some records, not what the sensor should have measured. It is not kept in a
   saved analysis.
+- **Earlier cases like this one** (`docs/evaluation/cases.md`). The card finds earlier analyses with a person's verdict
+  whose findings overlap the new ones, sensor by sensor. It needs the same column names: with renamed columns only
+  findings on the whole file matched (200 of 520 queries). It does not weigh how large a shift was. With one verdict in
+  five reversed, the three examples shown were right in 79.5% of cases, so the card gives the count of all verdicts
+  first. Analyses saved before this change have no signature and are never matched. A verdict is shown, never applied.
 - **Why a relation broke** (`docs/evaluation/relation-attribution.md`). The page links a broken relation to what the
   single-sensor checks say about its two sensors. In the measurement it named exactly the changed sensor in 95% of the
   files, and it named no wrong one. In a decoupling over the whole file, pressure often has no finding of its own, so the

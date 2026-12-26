@@ -38,6 +38,13 @@ tabanlı roller yine çalışır, model rolleri "kanıt gerekli" der.
 Vurgulanacak nokta: ajan hiçbir şeyi kendisi uygulamaz. Kararı insan verir. Yüklenen dosya hiç değişmez. Kopya
 yalnızca o çalıştırmanın analiz ettiği dosyadan (SHA-256 ile kontrol edilir) hazırlanır.
 
+**Geçmiş vakalar (yaklaşık 1 dk).** "Birim hatası" örneğini çalıştır. **Senin kararın** kutusunda "Gerçek sorun"u seç,
+bir not yaz (örneğin "Basınç vericisi yanlış birime ayarlanmış") ve kaydet. Aynı örneği bir daha çalıştır. **Buna
+benzeyen geçmiş vakalar** kartı önceki analizi kararı, notu ve tarihiyle gösterir: "bulguların %100 kadarı ortak",
+"Ortak: Dağılım kayması · pressure_kpa, Birim değişikliği · pressure_kpa". "Kalibrasyon kayması" örneğinde kart "benzer
+yok" der. Önceki karar yalnızca bilgi için gösterilir: yeni analizin sonucunu ya da kararını değiştirmez, ona dayanarak
+hiçbir düzeltme yapılmaz. Ölçüm: `docs/evaluation/cases.md`.
+
 ## 2. Dosyanın ortasında başlayan kayma (yaklaşık 1 dk)
 
 Referans: `apps/local/examples/reference.csv`, yeni dosya: `docs/demo/sentetik_ara_kayma.csv`.

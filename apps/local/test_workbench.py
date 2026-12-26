@@ -469,6 +469,16 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(result['relations']['version'],'relations-v1')
    self.assertEqual(len(result['relations']['attribution']),len(result['relations']['findings']))
    self.assertEqual(result['counterfactual']['version'],'counterfactual-v1')
+   # Earlier analyses a person judged: none yet, then the judged one with the same findings is shown with its verdict.
+   self.assertEqual((result['cases']['version'],result['cases']['searched'],result['cases']['matches']),('cases-v1',0,[]))
+   self.assertEqual(result['cases']['signature'],result['signature'])
+   from test_analysis_store import analysis
+   summary={**analysis()['summary'],'signature':result['signature']}
+   saved=self.w.analyses.save(analysis(summary=summary));self.w.analyses.save(analysis(summary=summary))
+   self.w.analyses.review({'id':saved['id'],'verdict':'confirmed','note':'pump swapped'})
+   again=call('/api/baselines/segments',seg)[1]['cases']
+   self.assertEqual((again['searched'],again['found'],again['tally']['confirmed']),(1,1,1))
+   self.assertEqual((again['matches'][0]['id'],again['matches'][0]['score'],again['matches'][0]['note']),(saved['id'],1.0,'pump swapped'))
    self.assertEqual(call('/api/baselines/segments',{**seg,'as_of':as_of})[0],200,'the as_of of the analysis is accepted')
    self.assertEqual(call('/api/baselines/segments',{**seg,'as_of':'not a time'})[0],422)
    self.assertFalse(any(e['source']=='declared' for e in result['relations']['edges']))

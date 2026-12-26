@@ -9,6 +9,8 @@ original files. The raw files are never stored. The store keeps the newest ``MAX
 A person can add their own verdict to a saved analysis afterwards (``review``): a real problem, a false alarm or still
 being checked, with a short note and the time it was given. It is the person's judgement, kept next to the engine's
 result and never mixed into it. Files written before this field existed still load (it is then absent, read as none).
+``library`` gives the judged analyses with their signature, so a new result can be shown next to earlier verdicts on
+similar findings (``aegisflow_dr.cases``); the verdicts are shown, never applied.
 
 Everything here is the user's own result on their own computer. It is shown with ``textContent`` only and is never
 followed as an instruction. A file that does not parse is moved aside, as the other stores do, and the store starts empty.
@@ -22,6 +24,7 @@ import secrets
 from datetime import datetime, timezone
 from threading import Lock
 
+from aegisflow_dr.cases import valid_signature
 from aegisflow_dr.pipeline import InputRejected
 
 FILE, REJECTED, FORMAT = "analyses.json", "analyses.rejected.json", "1"
@@ -59,9 +62,10 @@ def _number(value):
 
 
 def _summary(value):
-    # ``problems`` (definite problems, the rest being changes to review) and ``mismatch`` (no data column in common with
-    # the reference) are optional: analyses saved before them lack them.
-    if type(value) is not dict or set(value) - {"problems", "mismatch"} != {"state", "findings", "records", "columns"}:
+    # ``problems`` (definite problems, the rest being changes to review), ``mismatch`` (no data column in common with
+    # the reference) and ``signature`` (what the engine found, for finding earlier judged analyses, ``aegisflow_dr.cases``)
+    # are optional: analyses saved before them lack them.
+    if type(value) is not dict or set(value) - {"problems", "mismatch", "signature"} != {"state", "findings", "records", "columns"}:
         raise InputRejected("The summary is malformed")
     if value["state"] not in STATES:
         raise InputRejected("Unknown analysis state")
@@ -93,7 +97,9 @@ def _summary(value):
             item["change"] = column["change"]
         out.append(item)
     summary = {"state": value["state"], "findings": value["findings"], "records": value["records"], "columns": out}
-    for key in ("problems", "mismatch"):
+    if "signature" in value and not valid_signature(value["signature"]):
+        raise InputRejected("The summary signature is malformed")
+    for key in ("problems", "mismatch", "signature"):
         if key in value:
             summary[key] = value[key]
     return summary
@@ -213,6 +219,14 @@ class AnalysisStore:
         """The analyses exactly as kept (oldest first), for the sealed record book (``ledger_store``)."""
         with self.lock:
             return [dict(item) for item in self.items]
+
+    def library(self):
+        """The analyses a person judged that carry a signature, for ``aegisflow_dr.cases.recall``."""
+        with self.lock:
+            return [{"id": item["id"], "saved_at": item["saved_at"], "file": item["file"],
+                     "signature": item["summary"]["signature"], "verdict": item["review"]["verdict"],
+                     "note": item["review"]["note"]}
+                    for item in self.items if item["review"] and "signature" in item["summary"]]
 
     def get(self, analysis_id):
         with self.lock:
