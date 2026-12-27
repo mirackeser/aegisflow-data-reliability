@@ -112,7 +112,7 @@ class Measurement(unittest.TestCase):
         report = (ROOT / "docs" / "evaluation" / "shared-outages.md").read_text(encoding="utf-8")
         summary = {"variants": {v: {"files": 100, "right": 100, "cards": c, "topics": t, "hidden": 0} for v, c, t in (
             ("clean", 0, 0), ("device", 700, 100), ("module", 300, 100), ("jitter", 300, 100), ("module_own", 300, 200),
-            ("single", 100, 100), ("separate", 200, 200), ("scattered", 300, 300), ("staggered", 297, 297))}}
+            ("single", 100, 100), ("separate", 200, 200), ("scattered", 300, 300), ("staggered", 300, 300))}}
         self.assertIn(E.markdown(summary), report)
 
     def test_the_command_line(self):

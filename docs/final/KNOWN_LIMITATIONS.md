@@ -5,10 +5,16 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 
 ## Data
 
-- **No plant data.** All labelled results are synthetic. The only real data is the public UCI Air Quality set, which has
-  no fault labels: on it we report how often each method fires and whether planted offsets are found, never precision.
+- **On the only labelled real data it does not separate faults from healthy windows** (`docs/evaluation/real-data-skab.md`).
+  SKAB is a water loop whose healthy state drifts. AegisFlow flagged 33 of 33 fault windows and 32 of 32 healthy ones, three
+  sigma 31 of 33 and 14 of 32. Its faults are faults of the process, not of a sensor.
+- **No plant data.** The other real data, the public UCI Air Quality set, has no fault labels: on it we report how often
+  each method fires and whether planted offsets are found, never precision.
+- **How a table is written** (`docs/evaluation/small-gaps.md`). Dates, long or scientific numbers and marks such as NaN are
+  read and listed on the page. A column with a unit in its cells (`23.4 C`) and a time of day without a date are not; the page
+  names the first. When day and month could be either, the reading is a guess and is shown.
 - **The second looks bring little relief on real data.** On unmodified UCI windows the sensor twin, the usual level and
-  the references' own variation take the problem flags from 121 to 118 with one reference file and from 90 to 79 with
+  the references' own variation took the problem flags from 121 to 118 with one reference file and from 90 to 79 with
   three. No window becomes clean, and the twin names the faulty sensor in only 10 of 100 planted faults
   ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
 - **Shared outages** (`docs/evaluation/shared-outages.md`) are recognised from 5 empty records on, when the sensors stop
@@ -17,8 +23,8 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 
 ## Detection
 
-- **Irregular time stamps** (`timestamp_irregular`) are not found by AegisFlow's level checks: 0 of 18 in the development
-  set. The interval check covers gaps, not jitter.
+- **Irregular time stamps** are found from 5 uneven steps on, each at least 40% off the usual step. Smaller jitter is not
+  reported.
 - **Small offsets in noisy, cyclic data** are often not located: a change point needs a clear statistic (30) and at least
   10 records on each side. In the first held-out run the offsets that were not located, or located far off, were mostly
   the smallest sizes at the highest noise, and noise 2 hiding the cycle.
@@ -86,10 +92,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   change the verdict of the fixed checks; it only stands beside it.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
-- **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not
-  flagged: the reference comparison needs the empty share to rise by more than 10 percentage points and the in-file
-  check starts at 20%. In the layer benchmark these were 15 of the 17 misses of 240 faults in each seed
-  (`docs/evaluation/layer-benchmark.md`). The relation timeline still shows where the empty run starts.
+- **Very small empty stretches.** Fewer than 10 empty values, or a rise of 2 percentage points or less, are not flagged. The
+  rule brings more warnings on real data with natural gaps (UCI: 162 problem cards instead of 131, 95 instead of 90 with shared
+  outages put together), and planted faults on such columns count as missed (80 instead of 90 of 120).
 
 ## Correction
 

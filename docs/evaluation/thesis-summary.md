@@ -5,8 +5,9 @@
    fixed probes test which candidate explanations the measurements support.
 2. Artificial intelligence only advises: a local model (`qwen3:4b`) adds a suggestion that the Judge checks, and the
    result is the same without it (see the [demo](../demo.md), section "Model kapalıyken").
-3. Precision on real data is unknown: real data has no fault labels, so only planted faults were measured, and the
-   share of warnings that are real faults cannot be computed.
+3. On the one real dataset with fault labels (SKAB, a water loop) the system flags healthy windows as often as faulty ones
+   ([real-data-skab.md](real-data-skab.md)). On the other real data (UCI) there are no labels, so only planted faults
+   were measured.
 
 This page uses only measured numbers. Sections 1–3 were last re-measured on 2026-12-05, after the level-shift
 persistence rule (a level shift must also move the level); section 5 lists what that rule changed. Each section names the
@@ -127,6 +128,8 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 - **No labels.** Without labels they cannot be split into true and false alarms.
 
 ## 3b. Which evidence layer finds which fault (synthetic, 2026-12-25)
+
+After the small-gap rule of 2026-12-27 the union finds 238 and 239 of 240 ([small-gaps.md](small-gaps.md)). As first measured:
 
 240 faults of 8 kinds planted in 30 fresh synthetic files, plus the 30 files unmodified
 ([layer-benchmark.md](layer-benchmark.md), `tools/layer_benchmark.cjs`, two seeds). Found alone: reference comparison

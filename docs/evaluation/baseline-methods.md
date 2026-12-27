@@ -55,6 +55,9 @@ The two simple methods were not tuned; their only parameter is the rule itself.
 | AegisFlow, any card | 10 | 13 | 0 | 256 |
 | AegisFlow, problems | 5 | 13 | 0 | 121 |
 
+> **On 2026-12-27** a rule for small gaps was added ([small-gaps.md](small-gaps.md)). It flags more columns of this data
+> even without a planted fault, so the counts above changed: AegisFlow under "Problems" 90 to 80 of 120, with 149 instead of 121 columns flagged on unmodified pairs; range and three sigma are the same. The tables above show the measurement as it was made.
+
 ## What it shows
 
 - **The simple methods flag most columns on healthy real data.** Two weeks of hourly air-quality data rarely stay within

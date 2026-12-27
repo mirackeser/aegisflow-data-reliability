@@ -62,6 +62,19 @@ class DemoFileTests(unittest.TestCase):
                          ("flow_lpm", "pressure_kpa", 0, build_demo_file.CLOCK_LAG, True))
 
 
+    def test_the_excel_style_file_is_read_like_the_plain_one_and_only_its_gap_is_a_problem(self):
+        from aegisflow_dr.profiling import profile_csv
+        from aegisflow_dr.tabular import normalize
+        written = build_demo_file.STYLE_TARGET.read_bytes()
+        self.assertEqual(written, build_demo_file.build_style())
+        read = normalize(written)
+        self.assertEqual((read["read_as"]["missing"], read["unread"]), ({"pressure_kpa": 20}, []))
+        self.assertTrue(read["read_as"]["dates"] and read["read_as"]["joined"] and read["decimal_comma"])
+        base = build_baseline([p.read_bytes() for p in build_demo_file.FIX_TARGETS[:3]])
+        self.assertEqual([(f["check"], f["column"]) for f in compare(base, read["csv"])["findings"]],
+                         [("empty_rate_change", "pressure_kpa")])
+        self.assertEqual([f["check"] for f in profile_csv(read["csv"])["findings"] if f["check"].startswith("timestamp")], [])
+
     def test_the_weekly_files_drift_slowly_from_the_reference(self):
         weeks = build_demo_file.build_weeks()
         self.assertEqual([t.read_bytes() for t in build_demo_file.WEEK_TARGETS], weeks)

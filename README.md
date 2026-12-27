@@ -87,14 +87,17 @@ Measured numbers only; the details and how to re-run them are in
 - **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
   suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
   cases, [What the local model adds](docs/evaluation/model-contribution.md)).
-- **Precision on real data is unknown.** Real data has no fault labels, so detection was measured only on planted
-  faults, and the share of warnings that are real faults cannot be computed.
-- **One real dataset.** One device, one city, one year.
+- **On a real process that drifts it does not separate faults from healthy data.** On the labelled water loop SKAB it
+  flagged 33 of 33 fault windows and 32 of 32 healthy ones; three sigma flagged 31 of 33 and 14 of 32
+  ([Labelled faults of a real test bench](docs/evaluation/real-data-skab.md)). A flag means "different from the
+  reference", not "faulty".
+- **Two real datasets.** One air-quality station without fault labels and one test bench.
 - **Small and slow shifts may appear only as "changes to review".** 2 of the 13 calibration offsets found on real
   data are there (9 before the 2026-12-22 spread-probe change), and a slow +3 °C drift over 1,000 rows gave only a
   change.
 - **Offsets cost warnings on healthy data.** Since the spread probe measures each side of a clear change point, more
-  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117. Whether they are real is unknown.
+  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117, and 162 since
+  small gaps count ([details](docs/evaluation/small-gaps.md)). Whether they are real is unknown.
 - **Long healthy files: the threshold grows with the length.** With a fixed spike threshold, 22 of 40 pure-noise files
   of 100,000 rows had a chance spike. The threshold now never falls below a Bonferroni bound for the number of values
   tested (5 % per column and check); the same files give 3 of 40. Files below about 7,400 values are judged as before;

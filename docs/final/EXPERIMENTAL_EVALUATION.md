@@ -25,7 +25,7 @@ hypotheses, plant cases) are in `docs/evaluation/`.
 
 What it means: the baselines find more faults but raise an alarm on 42-49% of healthy files. AegisFlow raises none on
 healthy s1, and the change points add 114 faults found (recall 0.549 → 0.784) without a false alarm on healthy files.
-Missed by all AegisFlow methods: irregular time stamps (0 of 18) and missing values (0 of 18 as a fault in s1's level).
+Missed by all AegisFlow methods in this set: irregular time stamps (0 of 18; a check for them was added later, `docs/evaluation/small-gaps.md`) and missing values (0 of 18 as a fault in s1's level).
 Offsets of 0.5 are found 21 of 54 times; offsets of 2 and 3, 54 of 54.
 
 **Offset location** (216 offsets): 166 located; median start error 0 records, 128 within 2, 154 within 10, largest 43.
@@ -72,10 +72,25 @@ sides and quarter agreement.
   approve it, and the report of the copy shows the before/after numbers to judge it. The rule was not retuned on this
   data (that would leak the evaluation into the method).
 
+- **After the rule for small gaps** (2026-12-27, `docs/evaluation/small-gaps.md`): 80 of 120 planted faults, 84 with the second
+  looks, because more columns are flagged without a planted fault (149 instead of 121). The next item was measured before it.
 - **With the sensor twin and the other second looks** (2026-12-27): 94 of 120 planted faults instead of 90, no fault
   hidden, and 118 instead of 121 flagged columns on the 26 unmodified windows. The twin rarely names a sensor here, but
   when a fault makes it name one, it is the faulty one in 10 of 11 cases
   ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
+
+## Labelled real data (SKAB, 33 runs of a water loop)
+
+| Method | Fault windows flagged | Healthy windows flagged |
+| --- | --- | --- |
+| Range | 30/33 | 9/32 |
+| Three sigma | 31/33 | 14/32 |
+| Isolation Forest | 19/33 | 2/32 |
+| LOF | 29/33 | 10/32 |
+| AegisFlow | 33/33 | 32/32 |
+
+The healthy process drifts, and AegisFlow asks whether the distribution is the same. It is not, so it flags every window. No
+rule was changed afterwards ([real-data-skab.md](../evaluation/real-data-skab.md)).
 
 ## New in increment 105 (synthetic checks, not a benchmark)
 

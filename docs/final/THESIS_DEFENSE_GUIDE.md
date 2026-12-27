@@ -25,13 +25,19 @@ bir sistem.
 
 ## Olası sorular
 
-**Neden derin öğrenme değil?** Etiketli fabrika verisi yok; olmayan veriyle model eğitmek sahte başarı üretir.
+**Neden derin öğrenme değil?** Etiketli fabrika verisi yok (SKAB küçük bir deney düzeneğidir); olmayan veriyle model eğitmek sahte başarı üretir.
 Kural tabanlı çekirdek açıklanabilir ve test edilebilir; her eşiğin gerekçesi kodda yazılıdır.
 
-**Gerçek veride doğruluk nedir?** Bilinmiyor ve iddia edilmiyor. UCI Air Quality verisinde fault etiketi yok. Orada
+**Gerçek veride doğruluk nedir?** Etiketli tek gerçek veride (SKAB, bir su devresi) sistem arızalı pencereyi sağlamdan
+ayıramadı: 33 arızalı pencerenin 33'ünü, 32 sağlam pencerenin de 32'sini işaretledi. 3-sigma 31 ve 14'te kaldı. Nedeni,
+sağlam sürecin de yavaşça kaymasıdır. AegisFlow "dağılım aynı mı?" diye sorar ve burada doğru cevap "hayır"dır. Yani uyarı
+"farklı" demektir, "arızalı" demek değildir. Sonuçtan sonra hiçbir kural değiştirilmedi
+(`docs/evaluation/real-data-skab.md`). UCI Air Quality verisinde ise arıza etiketi yok. Orada
 yalnızca değiştirilmemiş pencerelerde yöntemlerin ne sıklıkta uyarı verdiği ve yerleştirilen hataların bulunup bulunmadığı
 ölçüldü. 27 Aralık'ta sensör ikizi ve öteki ek sorularla tekrarlandı: 120 hatanın 94'ü bulundu (ek sorular olmadan 90),
-hiçbir hata gizlenmedi. Değiştirilmemiş pencerelerdeki işaretler ise çok az azaldı (121'den 118'e).
+hiçbir hata gizlenmedi. Değiştirilmemiş pencerelerdeki işaretler ise çok az azaldı (121'den 118'e). Küçük boşluk kuralı
+eklenince bu sayılar 84 ve 80 oldu, çünkü gerçek kesinti yaşayan sütunlar artık baştan işaretli
+(`docs/evaluation/small-gaps.md`).
 
 **Range ve 3-sigma ile karşılaştırma?** Aynı dosyalar ve aynı kurallarla ölçüldü (tablo değerlendirme belgesinde).
 Son görülmemiş sette (held_out_2) range sağlam dosyaların %42'sinde, 3-sigma %49'unda yanlış alarm verdi. AegisFlow ile

@@ -96,7 +96,7 @@ bulgu sayılmaz, sayfa kuralı gözden geçirmeyi ister. Ölçüm: `docs/evaluat
 `docs/demo/sentetik_kesinti_cihaz.csv`. Yedi sensörün yedisi de boş değer kontrolünden kalır, ama sayfa yedi ayrı arıza
 yerine tek kart gösterir: "7 sensör aynı anda sustu", 52–118. kayıtlar. "7 bulguyu tek tek göster" ile bulguların hepsi
 açılır, hiçbiri silinmemiştir. Vurgulanacak nokta: bu özellik gerçek veri ölçümünden doğdu. UCI verisinde okunacak sorun
-sayısı 131'den 90'a indi. Ölçüm: `docs/evaluation/shared-outages.md`.
+sayısı 162'den 95'e indi. Ölçüm: `docs/evaluation/shared-outages.md`.
 
 **Sensör ikizi (yaklaşık 2 dk).** Referans `docs/demo/sentetik_ikiz_referans.csv`, yeni dosya
 `docs/demo/sentetik_ikiz_ariza.csv`. Sabit kontrollerin hiçbiri sorun bulmaz, ama sonuç "İncelenmesi gereken 1 değişim var"
@@ -116,6 +116,12 @@ itibaren 6,46 yüksek okur, ama makinenin yükü de sürekli değiştiği için 
 bitince **Önerilen düzeltme** kutusu "106. kayıttan itibaren 6,468 çıkar" der ve miktarın diğer sensörlerden geldiğini
 yazar. Vurgulanacak nokta: sistem "bu sensör, diğerlerine göre ne okumalıydı?" sorusunu sorar. Ölçüm:
 `docs/evaluation/correction-size.md`.
+
+**Excel biçimli dosya ve küçük boşluk (yaklaşık 1 dk).** Referans olarak aynı üç `sentetik_duzeltme_referans` dosyası, yeni
+dosya olarak `docs/demo/sentetik_excel_bicimi.csv`. Dosya Türkçe Excel'in yazdığı gibidir: noktalı virgül, ondalık virgül,
+`01.01.2026`, ayrı saat sütunu ve 20 hücrede `NaN`. Sayfa "1 sorun bulundu" der (pressure_kpa boş oranı 0'dan %5'e çıkmış)
+ve sonuç kutusunda neyi nasıl okuduğunu tek tek yazar. Vurgulanacak nokta: sistem dosyayı sessizce yorumlamaz.
+Ölçüm: `docs/evaluation/small-gaps.md`.
 
 **Bağlam profili (yaklaşık 2 dk).** Referans `docs/demo/sentetik_baglam_referans.csv`, yeni dosya
 `docs/demo/sentetik_baglam_ariza.csv`. temp_c gün içinde kendiliğinden inip çıkar, bu yüzden sabit kontroller 1,5
@@ -175,7 +181,7 @@ Aynı sensörde kalibrasyon kayması ve gürültü birlikte olduğunda sistem ya
 yok" der. Ölçüm: `docs/evaluation/multi-fault.md`.
 
 Ölçümle desteklemek için: `docs/evaluation/layer-benchmark.md`. 240 eklenmiş arızada referans karşılaştırması,
-dosya içi kontroller ve değişim noktası tek başına %42–64 bulur; üçü birlikte %93 (McNemar p < 0,001). 30 sağlam
+dosya içi kontroller ve değişim noktası tek başına %42–72 bulur; üçü birlikte %99 (McNemar p < 0,001). 30 sağlam
 dosyada 90 sensörde yanlış alarm yok.
 
 ## 6. Mühürlü kayıt defteri (yaklaşık 1 dk)
@@ -196,5 +202,6 @@ klasöründe göster; gerçek kayıtlara dokunma.
 - *Yeşil sonuç verinin doğru olduğunu mu gösterir?* Hayır. Yalnızca çalışan kontrollerin fark bulmadığını gösterir.
 - *Model yanlış bir şey söylerse?* Hakem (A27) kanıta dayanmayan her iddiayı reddeder. Düzeltmeyi model değil,
   kural tabanlı A30 önerir.
-- *Gerçek veride ne kadar doğru?* Etiketli gerçek veri yok. UCI verisinde yalnızca yöntemlerin ne sıklıkta uyarı
+- *Gerçek veride ne kadar doğru?* Etiketli tek gerçek veride (SKAB su devresi) arızalı 33 pencerenin 33'ünü, ama sağlam 32
+  pencerenin de 32'sini işaretledi: süreç kendisi kaydığı için uyarı "farklı" demektir, "arızalı" değil. UCI verisinde yalnızca yöntemlerin ne sıklıkta uyarı
   verdiği ve yerleştirilen kaymaların bulunup bulunmadığı ölçüldü; kesinlik (precision) iddia edilmez.

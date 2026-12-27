@@ -4,7 +4,8 @@ One command plants every fault kind of the challenge mode in fresh synthetic fil
 of the analysis names, alone and together. It answers the question "does the combination add anything, or would one
 check do?" with paired counts and a significance test.
 
-Measured on 2026-12-25 at normal sensitivity. Tool: [`tools/layer_benchmark.cjs`](../../tools/layer_benchmark.cjs),
+First measured on 2026-12-25 and again on 2026-12-27 at normal sensitivity, after the rule for small gaps
+([small-gaps.md](small-gaps.md)) was added. Before it the union found 223 of 240 in both seeds. Tool: [`tools/layer_benchmark.cjs`](../../tools/layer_benchmark.cjs),
 test: `tools/test_layer_benchmark.cjs`.
 
 ```bash
@@ -47,8 +48,8 @@ node tools/layer_benchmark.cjs --markdown < layers.json
 | unit | 30/30 | 30/30 | 30/30 | 30/30 |
 | noise | 13/30 | 21/30 | 30/30 | 30/30 |
 | stuck | 30/30 | 11/30 | 30/30 | 30/30 |
-| gap | 20/30 | 2/30 | 0/30 | 21/30 |
-| scattered | 24/30 | 0/30 | 0/30 | 24/30 |
+| gap | 30/30 | 2/30 | 0/30 | 30/30 |
+| scattered | 30/30 | 0/30 | 0/30 | 30/30 |
 | spike | 0/30 | 30/30 | 2/30 | 30/30 |
 | drift | 12/30 | 0/30 | 28/30 | 28/30 |
 
@@ -56,22 +57,22 @@ node tools/layer_benchmark.cjs --markdown < layers.json
 
 | Layer | Recall | Precision | Specificity | F1 | MCC | False alarms on unmodified files (sensors) | Unmodified files with any alarm |
 |---|---|---|---|---|---|---|---|
-| Reference only | 63% (152/240) [57.1–69.2%] | 100% | 100% | 0.78 | 0.74 | 0/90 [0.0–4.1%] | 0/30 |
+| Reference only | 70% (168/240) [63.9–75.4%] | 100% | 100% | 0.82 | 0.79 | 0/90 [0.0–4.1%] | 0/30 |
 | In-file only | 42% (101/240) [36.0–48.4%] | 100% | 100% | 0.59 | 0.58 | 0/90 [0.0–4.1%] | 0/30 |
 | Segments only | 63% (150/240) [56.2–68.4%] | 100% | 100% | 0.77 | 0.73 | 0/90 [0.0–4.1%] | 0/30 |
-| All (AegisFlow) | 93% (223/240) [89.0–95.5%] | 100% | 100% | 0.96 | 0.95 | 0/90 [0.0–4.1%] | 0/30 |
+| All (AegisFlow) | 99% (238/240) [97.0–99.8%] | 100% | 100% | 1.00 | 0.99 | 0/90 [0.0–4.1%] | 0/30 |
 
 **All layers against each layer alone** (exact McNemar test on the same planted cases)
 
 | Layer alone | Only all found | Only the layer found | p |
 |---|---|---|---|
-| Reference only | 71 | 0 | < 0.001 |
-| In-file only | 122 | 0 | < 0.001 |
-| Segments only | 73 | 0 | < 0.001 |
+| Reference only | 70 | 0 | < 0.001 |
+| In-file only | 137 | 0 | < 0.001 |
+| Segments only | 88 | 0 | < 0.001 |
 
 **Start of a step fault (offset, unit):** a strong change point on the planted sensor in 60/60 files; within 5 records of the true start in 58/60; error median 0 records, p95 4.0.
 
-**Time per analysis** (four local requests in parallel, 270 analyses): median 319 ms, p95 1173 ms.
+**Time per analysis** (four local requests in parallel, 270 analyses): median 213 ms, p95 553 ms.
 
 ## Same run, second seed (40000000)
 
@@ -81,41 +82,38 @@ The same 30 groups with other sensors, sizes and starts.
 
 | Layer | Recall | Precision | Specificity | F1 | MCC | False alarms on unmodified files (sensors) | Unmodified files with any alarm |
 |---|---|---|---|---|---|---|---|
-| Reference only | 63% (151/240) [56.6–68.8%] | 100% | 100% | 0.77 | 0.74 | 0/90 [0.0–4.1%] | 0/30 |
+| Reference only | 72% (172/240) [65.7–77.0%] | 100% | 100% | 0.83 | 0.80 | 0/90 [0.0–4.1%] | 0/30 |
 | In-file only | 46% (111/240) [40.1–52.6%] | 100% | 100% | 0.63 | 0.61 | 0/90 [0.0–4.1%] | 0/30 |
 | Segments only | 64% (153/240) [57.5–69.6%] | 100% | 100% | 0.78 | 0.74 | 0/90 [0.0–4.1%] | 0/30 |
-| All (AegisFlow) | 93% (223/240) [89.0–95.5%] | 100% | 100% | 0.96 | 0.95 | 0/90 [0.0–4.1%] | 0/30 |
+| All (AegisFlow) | 100% (239/240) [97.7–99.9%] | 100% | 100% | 1.00 | 1.00 | 0/90 [0.0–4.1%] | 0/30 |
 
 **All layers against each layer alone** (exact McNemar test on the same planted cases)
 
 | Layer alone | Only all found | Only the layer found | p |
 |---|---|---|---|
-| Reference only | 72 | 0 | < 0.001 |
-| In-file only | 112 | 0 | < 0.001 |
-| Segments only | 70 | 0 | < 0.001 |
+| Reference only | 67 | 0 | < 0.001 |
+| In-file only | 128 | 0 | < 0.001 |
+| Segments only | 86 | 0 | < 0.001 |
 
-The per-fault table of the second seed differs by at most 5 cases a cell; the pooled recall of the union is again 223
-of 240.
+The per-fault table of the second seed differs by at most 5 cases a cell; the union finds 239 of 240.
 
 ## Reading
 
-- **No layer is enough alone.** Each layer alone finds 42–64% of the planted faults; together they find 93%. In both
-  seeds every fault that one layer finds is also in the union (by construction), and the union finds 70–122 faults
+- **No layer is enough alone.** Each layer alone finds 42–72% of the planted faults; together they find 99%. In both
+  seeds every fault that one layer finds is also in the union (by construction), and the union finds 67–137 faults
   that a given layer misses, with no case the other way (McNemar p < 0.001 for each layer).
 - **The layers split the work by fault kind.** Spikes are found almost only by the in-file checks (30/30, the
   reference comparison 0/30). Scattered empties are found only by the reference comparison. Offsets and drift are found
   most reliably by the change point and drift test. This is why the analysis keeps all three.
 - **Start of a step fault.** For offsets and unit errors a strong change point was on the planted sensor in 60/60
   files; the start was within 5 records in 58/60 in both seeds (p95 error 3–4 records).
-- **What is missed.** All 17 misses of the union, in both seeds, are faults at the smallest size: 40 empty values
-  (10% of the file) as one gap or scattered, and 1 sd drifts. 40 of 400 is exactly the reference comparison's limit
-  (an increase of more than 10 percentage points of empty share), so it is not flagged by design; the in-file check
-  starts at 20%. The limits were set before this benchmark and were not changed after it.
+- **What is missed.** The 3 misses of the union in both seeds together are drifts. The 40 empty values of 400 that made
+  most of the earlier misses are now found: that limit was changed after this benchmark had shown it, so the new numbers
+  are not unseen-set results. The rule itself was measured on groups not used before.
 - **No false alarm in 90 sensors** of the unmodified files ([0–4.1%] at 95%). The healthy files come from the same
   generator as their reference, so this is the easy case. On real data the analysis reports much more (see
   [the real-data trial](real-data-uci-air-quality.md)); this benchmark says nothing about precision on plant data.
-- **Time.** Each analysis is four local requests in parallel; median 306–319 ms on this laptop (p95 0.4–1.2 s; the
-  slower p95 was measured while the browser was in use).
+- **Time.** Each analysis is four local requests in parallel; median 213–216 ms on this laptop (p95 0.6 s).
 
 ## What this is not
 
