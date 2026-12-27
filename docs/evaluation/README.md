@@ -119,6 +119,9 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [Process rules](process-rules.md): 40 generated cooling loops; the declared rules found all 160 faults and raised
   nothing on 40 clean files; a leak that no inferred relation saw (0 of 40) was found every time. The rules were written
   by the same authors as the process, so this is a best case
+- [Sensor twin](sensor-twin.md): 40 generated machines; the faulty sensor was singled out in all 240 files in which it has
+  a twin, no healthy one was blamed, and none of 80 process changes was taken for a fault. Its what-if answer is wrong
+  when one sensor is moved by hand (0 of 80), and its interval is too narrow (59 of 80). A best case on generated data
 - [Where a slow trend is heading](trend-forecast.md): no projection without a trend or after a single step (0 of 200
   each); in the drift settings 221 of 228 "reaches the limit" statements came true within 5 files; a drift that has
   just started is announced beforehand in only 30% of the moments; a random walk is taken for a trend in 6%

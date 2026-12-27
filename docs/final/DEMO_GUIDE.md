@@ -89,6 +89,18 @@ kayıt içinde en az 3 artmalı". Yeniden analiz et. Sonuç "tutarsız" olur ve 
 Vurgulanacak nokta: hiçbir fizik kuralı koda gömülü değildir, kuralı süreci bilen kişi yazar. Referans da kuralı bozuyorsa
 bulgu sayılmaz, sayfa kuralı gözden geçirmeyi ister. Ölçüm: `docs/evaluation/process-rules.md`.
 
+**Sensör ikizi (yaklaşık 2 dk).** Referans `docs/demo/sentetik_ikiz_referans.csv`, yeni dosya
+`docs/demo/sentetik_ikiz_ariza.csv`. Sabit kontrollerin hiçbiri sorun bulmaz, ama sonuç "İncelenmesi gereken 1 değişim var"
+der. **Sensör ikizi** kutusunda "Uyumsuz olan temp_c" yazar: 181–400. kayıtlarda diğer iki sensöre göre olması gerekenden
+ortalama 2,97 yüksek. Grafikte ölçülen çizgi beklenen çizginin üstüne çıkar. Şimdi yeni dosya olarak
+`sentetik_ikiz_surec.csv` seç. Bu kez üç sensör de değişmiştir ve sayfa 3 değişim listeler, ama ikiz "Sensörler uyumlu"
+der: üçü birlikte değişmiştir. Vurgulanacak nokta: aynı araç arızalı sensörü süreç değişiminden ayırır.
+Kutunun altındaki **Ya bir sensör başka bir değer gösterseydi?** bölümünde temp_c seç ve seviyeyi 36,85 dolayına (%20
+aşağı) çek: current_a için 12,29 yerine yaklaşık 9,34, pressure_kpa için 297,2 yerine yaklaşık 326,3 beklenir. Bu,
+referansların o seviyede gösterdiğidir; süreci elle değiştirmenin sonucunu söylemez. Ölçüm:
+`docs/evaluation/sensor-twin.md`. İkizi olan arızalı sensör 240 dosyanın hepsinde bulundu, 80 süreç değişiminin hiçbiri
+arıza sanılmadı. Veri üretilmiş veridir, en iyi durumu gösterir.
+
 ## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
 
 Referans `apps/local/examples/reference.csv` ile sırayla `docs/demo/sentetik_hafta_1.csv` … `sentetik_hafta_4.csv`

@@ -84,6 +84,19 @@ class DemoFileTests(unittest.TestCase):
         [late] = [f for f in declared if f["kind"] == "responds"]
         self.assertEqual((late["category"], late["first_record"], late["steps"][0]["delay"] > 5), ("temporal", 251, True))
 
+    def test_the_twin_files_tell_a_faulty_sensor_from_a_process_change(self):
+        from aegisflow_dr import twin, twin_eval
+        files = build_demo_file.build_twin()
+        self.assertEqual([t.read_bytes() for t in build_demo_file.TWIN_TARGETS], files)
+        self.assertNotIn(build_demo_file.TWIN_GROUP, range(1300, twin_eval.FIRST + twin_eval.GROUPS))
+        reference, faulty, process = files
+        fault = twin.describe([reference], faulty)
+        self.assertEqual(fault["isolated"], "temp_c")
+        self.assertEqual({s["sensor"] for s in fault["sensors"] if s["status"] == "departs"}, {"temp_c"})
+        self.assertEqual(twin_eval.per_sensor([reference], build_baseline([reference]), set(), faulty), set())
+        moved = twin.describe([reference], process)
+        self.assertEqual([s["status"] for s in moved["sensors"]], ["agrees", "agrees", "agrees", "no_twin"])
+
 
 if __name__ == "__main__":
     unittest.main()

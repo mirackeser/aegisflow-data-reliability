@@ -95,19 +95,24 @@ function svPeriod(analyses,key,now=new Date()){
 // latest one. Keys and raw parameters; the page formats them.
 // The person's own verdicts (``review``), and an inconsistent result that has none yet: it is waiting for one.
 const SV_REVIEWS=['confirmed','false_alarm','checking'];
-const svAwaiting=a=>svState(a)==='inconsistent'&&!a.review;
+// A result in which only the sensor twin singled out a sensor (``summary.twin``) passed the checks, but it is shown and
+// counted as one change to review.
+const svTwinOnly=s=>!!s.twin&&/^consistent/.test(s.state);
+const svLook=a=>svTwinOnly(a.summary)?'inconsistent':svState(a);
+const svAwaiting=a=>svLook(a)==='inconsistent'&&!a.review;
 // A saved result's title, in the analysis page's words: problems, changes to review, or both. Analyses saved before the
 // two were kept apart (no ``problems``) keep their old title.
 function svStateText(summary){
  const p=summary.problems,n=summary.findings;
  if(summary.mismatch)return {key:'sa.mismatch.title',params:{}};  // no data column in common with the reference
+ if(svTwinOnly(summary))return {key:'sv.state.changes',params:{n:1}};
  if(summary.state!=='inconsistent'||typeof p!=='number'||p===n)return {key:'sv.state.'+summary.state,params:{n}};
  return p===0?{key:'sv.state.changes',params:{n}}:{key:'sv.state.both',params:{p,c:n-p}};
 }
-const svOnlyChanges=a=>svState(a)==='inconsistent'&&a.summary.problems===0;
+const svOnlyChanges=a=>svTwinOnly(a.summary)||svState(a)==='inconsistent'&&a.summary.problems===0;
 function svSummary(analyses){
  if(!analyses.length)return {count:0,sentences:[{key:'sv.sum.none',params:{}}],sensors:[],from:null,to:null};
- const by=s=>analyses.filter(a=>svState(a)===s).length;
+ const by=s=>analyses.filter(a=>svLook(a)===s).length;
  const review=analyses.filter(svOnlyChanges).length,bad=by('inconsistent')-review,ok=by('consistent'),partial=by('consistent_partial'),
   uncompared=by('not_compared');
  const ordered=[...analyses].sort((x,y)=>x.saved_at.localeCompare(y.saved_at)),latest=ordered[ordered.length-1];
@@ -222,8 +227,8 @@ const SV_REVIEW_TONE={confirmed:'bad',false_alarm:'ok',checking:'info'};
 function svStateLabel(summary){const s=svStateText(summary);return t(s.key,Object.fromEntries(Object.entries(s.params).map(([k,v])=>[k,N(v)])));}
 function svItem(a){
  const changed=a.summary.mismatch?[]:a.summary.columns.filter(c=>c.status==='changed').map(c=>c.name);
- const tone=SV_TONE[svState(a)];
- return h('li',{class:'sv-item '+svState(a)},
+ const tone=SV_TONE[svLook(a)];
+ return h('li',{class:'sv-item '+svLook(a)},
   h('span',{class:'sa-mark small '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),
   h('div',{class:'sv-main'},
    h('p',{class:'sv-when',text:when(a.saved_at)}),
@@ -274,8 +279,8 @@ function svFindingItems(detail){
   ...m.inFile.map(p=>({key:['file',p.check,p.column??''].join('|'),text:saInFileHeadline(p)}))];
 }
 function svSide(a,label){
- const tone=SV_TONE[svState(a)];
- return h('div',{class:'sv-side '+svState(a)},
+ const tone=SV_TONE[svLook(a)];
+ return h('div',{class:'sv-side '+svLook(a)},
   h('p',{class:'sv-side-label',text:label}),
   h('p',{class:'sv-when',text:when(a.saved_at)}),
   h('p',{class:'sv-side-state'},h('span',{class:'sa-mark small '+tone},saIcon(tone==='warn'?'warn':tone==='ok'?'ok':'info')),h('strong',{text:svStateLabel(a.summary)})),

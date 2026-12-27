@@ -64,8 +64,9 @@ def _number(value):
 def _summary(value):
     # ``problems`` (definite problems, the rest being changes to review), ``mismatch`` (no data column in common with
     # the reference) and ``signature`` (what the engine found, for finding earlier judged analyses, ``aegisflow_dr.cases``)
-    # are optional: analyses saved before them lack them.
-    if type(value) is not dict or set(value) - {"problems", "mismatch", "signature"} != {"state", "findings", "records", "columns"}:
+    # are optional: analyses saved before them lack them. So is ``twin``, the one sensor that only the sensor twin singled
+    # out: the history then shows a change to review.
+    if type(value) is not dict or set(value) - {"problems", "mismatch", "signature", "twin"} != {"state", "findings", "records", "columns"}:
         raise InputRejected("The summary is malformed")
     if value["state"] not in STATES:
         raise InputRejected("Unknown analysis state")
@@ -99,7 +100,9 @@ def _summary(value):
     summary = {"state": value["state"], "findings": value["findings"], "records": value["records"], "columns": out}
     if "signature" in value and not valid_signature(value["signature"]):
         raise InputRejected("The summary signature is malformed")
-    for key in ("problems", "mismatch", "signature"):
+    if "twin" in value and value["twin"] not in [item["name"] for item in out]:
+        raise InputRejected("The summary names an unknown sensor")
+    for key in ("problems", "mismatch", "signature", "twin"):
         if key in value:
             summary[key] = value[key]
     return summary

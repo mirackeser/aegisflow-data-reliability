@@ -12,7 +12,10 @@ fixed checks cannot see and the cross-sensor lag check (A21) can. Six weekly fil
 deviations from the reference mean: analysed in order, the History page shows a slow drift across files after the
 third, and from the fifth on where it is heading; the sixth tests that projection. ``sentetik_sogutma_referans.csv``
 and ``sentetik_sogutma_yeni.csv`` are a generated cooling loop (``aegisflow_dr.rules_eval``) where, in the new file, the
-flow follows the pump 12 records late from one pump start on: a declared process rule names it. Run from the repository
+flow follows the pump 12 records late from one pump start on: a declared process rule names it.
+``sentetik_ikiz_referans.csv`` is a generated machine (``aegisflow_dr.twin_eval``) with two new files: in
+``sentetik_ikiz_ariza.csv`` temp_c alone reads half a standard deviation high from record 183 on, in
+``sentetik_ikiz_surec.csv`` the load of the machine rises and every sensor is right: the sensor twin tells them apart. Run from the repository
 root:
 ``python tools/build_demo_file.py``.
 """
@@ -115,6 +118,18 @@ def build_cooling():
             for variant, file in (("clean", 0), ("slow_valve", 1))]
 
 
+TWIN_GROUP = 43  # not one of the measured groups; the first where no check of a single sensor flags the offset
+TWIN_TARGETS = [ROOT / "docs" / "demo" / ("sentetik_ikiz_%s.csv" % name) for name in ("referans", "ariza", "surec")]
+
+
+def build_twin():
+    """The machine's reference file, a file with a faulty sensor and a file with a real process change."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from aegisflow_dr import twin_eval
+    return [twin_eval.csv_bytes(twin_eval.values(TWIN_GROUP, variant)[0], file)
+            for variant, file in (("reference", 0), ("offset_0.5", 1), ("process", 1))]
+
+
 def build_offset():
     """The mid-file offset demo file as bytes."""
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
@@ -132,6 +147,7 @@ if __name__ == "__main__":
     TARGET.parent.mkdir(exist_ok=True)
     reference, shifted = build_related()
     for target, data in ((TARGET, build()), (OFFSET_TARGET, build_offset()), (RELATED_REFERENCE, reference),
-                         (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling())):
+                         (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling()),
+                             *zip(TWIN_TARGETS, build_twin())):
         target.write_bytes(data)
         print(target.name, len(data))

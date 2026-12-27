@@ -171,14 +171,16 @@ function nwRelText(item){
 }
 // The link of a finding to the single-sensor checks (aegisflow_dr.relations.attribute): a supported mechanism on one
 // of the two sensors, a single-sensor finding without one, or nothing on either sensor.
-function nwAttText(att){
+function nwAttText(att,odd=null){
  if(!att)return null;
  if(att.status==='sensor')return t(att.sensors.length>1?'nw.att.sensors':'nw.att.sensor',
   {list:att.sensors.map(s=>`${snName(s.sensor)}: ${s.mechanisms.map(m=>t('hy.mech.'+m)).join(', ')}`).join('; ')});
+ // The data twin can single out one of the two where the single-sensor checks cannot.
+ if(odd&&(att.a===odd||att.b===odd))return t('nw.att.twin',{a:snName(odd)});
  if(att.status==='flagged')return t('nw.att.flagged',{list:att.flagged.map(snName).join(', ')});
  return t(att.category==='relationship'?'nw.att.between':att.b===null?'nw.att.alone.rule':'nw.att.between.rule');
 }
-function nwEvidence(rel){
+function nwEvidence(rel,odd=null){
  const items=nwRelItems(rel);
  if(!rel||!rel.edges)return null;
  const found=items.filter(i=>i.category!=='insufficient'),short=items.filter(i=>i.category==='insufficient');
@@ -186,7 +188,7 @@ function nwEvidence(rel){
  return h('div',{class:'nw-evidence'},
   h('h3',{text:t('nw.rel.title')}),
   h('p',{class:'hint',text:t('nw.rel.x',{w:N(rel.rules.window),k:N(watched),d:N(declared)})}),
-  found.length?h('ul',{class:'nw-rel-list'},found.map(i=>{const why=nwAttText(i.attribution);
+  found.length?h('ul',{class:'nw-rel-list'},found.map(i=>{const why=nwAttText(i.attribution,odd);
    return h('li',{},chip(t('nw.rel.cat.'+i.category),NW_CATEGORY_TONE[i.category]),h('span',{text:nwRelText(i)}),
     why?h('p',{class:'nw-att '+i.attribution.status,text:why}):null);})):h('p',{text:t(watched||declared?'nw.rel.none':'nw.rel.nothing')}),
   short.length?h('details',{class:'nw-rel-short'},h('summary',{text:t('nw.rel.short',{n:N(short.length)})}),
@@ -211,7 +213,7 @@ function nwPanel(r){
     h('p',{class:'hint',text:t('nw.tl.cap')}))),
   broken.length?h('ul',{class:'nw-broken'},broken.map(e=>h('li',{text:t('nw.broken',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})}))):null,
   net.cut?h('p',{class:'hint',text:t('nw.cut',{n:N(net.cut)})}):null,
-  nwEvidence(r.relations));
+  nwEvidence(r.relations,r.twin?.isolated));
 }
 
 if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};

@@ -140,6 +140,9 @@ console.log('history and saved-analysis core verified.');
 {
  const {t}=require('./strings.js');
  const with_=(id,at,summary)=>({id,saved_at:at,file:id+'.csv',references:['r.csv'],summary:{state:'inconsistent',records:10,columns:[],...summary}});
+ // only the sensor twin singled a sensor out: one change to review, never "no inconsistency"
+ assert.deepEqual(V.svStateText({state:'consistent',findings:0,problems:0,twin:'temp_c'}),{key:'sv.state.changes',params:{n:1}});
+ assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:2,twin:'temp_c'}),{key:'sv.state.inconsistent',params:{n:2}});
  assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:0}),{key:'sv.state.changes',params:{n:2}});
  assert.deepEqual(V.svStateText({state:'inconsistent',findings:5,problems:2}),{key:'sv.state.both',params:{p:2,c:3}});
  assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:2}),{key:'sv.state.inconsistent',params:{n:2}});
