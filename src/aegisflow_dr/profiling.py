@@ -32,9 +32,12 @@ SENSITIVITY = {"sensitive": 4.25, "normal": None, "loose": 6.0}  # None: OUTLIER
 FAMILY_ALPHA = 0.05
 FLAT_RUN, FLAT_DISTINCT = 8, 0.3
 GAP_FACTOR, MIN_DELTAS = 3.0, 10
+# A step between two records that is off by at least UNEVEN of the usual step, but is no gap, is uneven; from UNEVEN_LEAST
+# such steps on the clock is irregular. One late record makes two uneven steps. Set before it was measured.
+UNEVEN, UNEVEN_LEAST = 0.4, 5
 ROLE_SHARE = 0.9
 CHECKS = ("empty_rate", "type_mismatch", "duplicate_rows", "constant_column", "outlier", "level_shift", "flatline",
-          "timestamp_duplicate", "timestamp_out_of_order", "timestamp_gap", "timestamp_mixed_timezone")
+          "timestamp_duplicate", "timestamp_out_of_order", "timestamp_gap", "timestamp_irregular", "timestamp_mixed_timezone")
 
 _INTEGER = re.compile(r"[+-]?\d{1,15}")
 _DECIMAL = re.compile(r"[+-]?\d{1,15}\.\d{1,15}")
@@ -230,6 +233,10 @@ def _timestamp_findings(column, values):
         if gaps:
             findings.append(_finding("timestamp_gap", column, [n for n, _ in gaps], typical_seconds=step,
                                      missing_intervals=[round(d / step) - 1 for _, d in gaps][:MAX_RECORDS_LISTED]))
+        uneven = [(n, abs(d - step)) for n, d in deltas if d <= GAP_FACTOR * step and abs(d - step) >= UNEVEN * step]
+        if len(uneven) >= UNEVEN_LEAST:
+            findings.append(_finding("timestamp_irregular", column, [n for n, _ in uneven], typical_seconds=step,
+                                     peak=max(off for _, off in uneven)))
     return findings
 
 

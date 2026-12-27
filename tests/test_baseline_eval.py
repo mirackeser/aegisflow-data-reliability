@@ -235,7 +235,7 @@ class MutantTests(unittest.TestCase):
         self.assertDetectionDrops(variants, "stale")
 
     def test_disabled_empty_rate_is_exposed(self):
-        variants = self.broken(baseline, "EMPTY_RATE_DELTA", float("inf"))
+        variants = self.broken(baseline, "empty_rose", lambda *_: False)
         self.assertEqual(variants["null_increase"]["detected_cases"], 0)
         self.assertDetectionDrops(variants, "null_increase")
 

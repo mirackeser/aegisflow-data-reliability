@@ -265,6 +265,25 @@ class ChecksTests(unittest.TestCase):
         del rows[4:6]
         self.assertNotIn(("timestamp_gap", "ts"), checks(pr.profile_csv(csv(["ts", "v"], rows))))
 
+    def test_uneven_steps(self):
+        def late(records, by):
+            rows = series(60)
+            for i in records:
+                rows[i][0] = (datetime.fromisoformat(rows[i][0]) + timedelta(seconds=by)).isoformat()
+            return checks(pr.profile_csv(csv(["ts", "v"], rows))).get(("timestamp_irregular", "ts"))
+        found = late((10, 20, 30), 0.5)  # one late record: a long step to it and a short one after it
+        self.assertEqual((found["records"], found["count"]), ([11, 12, 21, 22, 31, 32], 6))
+        self.assertEqual(found["detail"], {"typical_seconds": 1.0, "peak": 0.5})
+        self.assertIsNone(late((10, 20), 0.5), "four uneven steps are too few")
+        self.assertIsNone(late((10, 20, 30), 0.3), "within 40% of the usual step")
+        self.assertIsNone(late((), 0))
+
+    def test_a_gap_is_not_an_uneven_step(self):
+        rows = [r for i, r in enumerate(series(100)) if i % 12 not in (5, 6, 7)]
+        found = checks(pr.profile_csv(csv(["ts", "v"], rows)))
+        self.assertIn(("timestamp_gap", "ts"), found)
+        self.assertNotIn(("timestamp_irregular", "ts"), found)
+
     def test_mixed_timezone_skips_ordering_checks(self):
         rows = series(30)
         rows[5][0] += "Z"

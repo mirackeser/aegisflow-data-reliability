@@ -37,7 +37,8 @@ const SA_OBSERVED=['flatline','duplicate_rows','timestamp_duplicate'];
 // the records) or clearly larger (the biggest more than SA_PEAK times the reference's biggest; none in the reference
 // means any is larger). Rates are per record and peaks in the column's units, the highest over the reference files.
 // Views saved before peaks were measured have no ``_peaks`` mark and are judged by rate alone, as when they were saved.
-const SA_RELATIVE=['outlier','level_shift'],SA_PEAK=2;
+// Uneven time steps are judged the same way: a logger that is irregular in the references too is not a new problem.
+const SA_RELATIVE=['outlier','level_shift','timestamp_irregular'],SA_PEAK=2;
 // A spike or level shift larger than the reference column's whole observed range is a problem. Measured on UCI Air
 // Quality at normal (26 fortnight pairs): unmodified groups reach at most 0.94 (spikes) and 1.55 (one level shift, the
 // rest at most 0.96); planted +10 SD spikes are at least 1.12 and the jumps of planted ×10 unit errors at least 2.97.
@@ -62,7 +63,7 @@ function saUsual(f,records,refRates){
 }
 // Columns where the reference itself has spikes or level shifts: shown under the verdict, because a reference with
 // faults would hide the same faults in the new file.
-const saDirtyRef=refRates=>[...new Set(Object.keys(refRates||{}).filter(k=>SA_RELATIVE.includes(k.split('|')[0])).map(k=>k.split('|')[1]))];
+const saDirtyRef=refRates=>[...new Set(Object.keys(refRates||{}).filter(k=>k.split('|')[0]!=='timestamp_irregular'&&SA_RELATIVE.includes(k.split('|')[0])).map(k=>k.split('|')[1]))];
 // The dirty-reference line, when the not-counted list (which already asks to check the reference) is not shown.
 const saDirtyShown=m=>m.usual?.length?[]:saDirtyRef(m.refRates);
 // How large a spike or level-shift group's biggest jump is against the reference column's whole observed range
@@ -148,7 +149,7 @@ const saVerdictKey=m=>saOnlyChanges(m)?'sa.verdict.changes.x':'sa.verdict.'+m.st
 // checks). Each is a fixed key per check (sa.do.*); nothing is inferred about the cause.
 const SA_DO=['column_missing','column_added','role_change','sampling_interval_change','volume_change','freshness','empty_rate_change',
  'distribution_shift','empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
- 'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval','process_rule'];
+ 'timestamp_out_of_order','timestamp_gap','timestamp_irregular','timestamp_mixed_timezone','physical_limit','expected_interval','process_rule'];
 function saNextAction(model,segmentOnly=[]){
  // A definite problem comes first; a change to review only when there is none.
  const cards=[...model.findings,...model.inFile],pick=cards.find(c=>!saIsChange(c))||cards[0];
@@ -508,7 +509,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -539,10 +540,11 @@ function saChanged(){saFix=null;saBatchRun=null;saSeq++;saBusy=false;saError='';
 async function saNormalize(file){
  const table=await request('/api/convert','POST',JSON.stringify({data_b64:await blBase64(file)}),JSON_HEADERS);
  const bytes=Uint8Array.from(atob(table.csv_b64),c=>c.charCodeAt(0));
- const note={name:file.name,format:table.format,sheet:table.sheet,delimiter:table.delimiter,encoding:table.encoding,decimal:table.decimal_comma};
+ const note={name:file.name,format:table.format,sheet:table.sheet,delimiter:table.delimiter,encoding:table.encoding,decimal:table.decimal_comma,
+  readAs:table.read_as,unread:table.unread};
  return {file:new File([bytes],file.name,{type:'text/csv'}),note};
 }
-const saNoteNeeded=n=>n.format==='xlsx'||n.delimiter!==','||n.encoding!=='utf-8'||n.decimal.length>0;
+const saNoteNeeded=n=>n.format==='xlsx'||n.delimiter!==','||n.encoding!=='utf-8'||n.decimal.length>0||saReadParts(n).length>0;
 const saSleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
 async function saAnalyse(refs,file,asOf,example=null){
@@ -1393,10 +1395,20 @@ function saCoverageBox(r){
    h('strong',{text:t('bl.check.'+n.check)+(n.column?' · '+snName(n.column):'')}),h('span',{text:' — '+blReason(n)})))):null,
   null);
 }
+// How the reader understood numbers, empty marks and dates written another way, and the columns it could not read as
+// numbers. Views saved before this was kept have neither.
+function saReadParts(n){
+ const r=n.readAs||{},missing=Object.entries(r.missing||{});
+ return [r.numbers?.length?t('sa.note.numbers',{columns:r.numbers.join(', ')}):null,
+  missing.length?t('sa.note.missing',{list:missing.map(([name,count])=>name+' ('+N(count)+')').join(', ')}):null,
+  ...Object.entries(r.dates||{}).map(([column,order])=>t('sa.note.date.'+order,{column})),
+  ...(r.joined||[]).map(([date,time])=>t('sa.note.joined',{date,time})),
+  n.unread?.length?t('sa.note.unread',{columns:n.unread.join(', ')}):null].filter(Boolean);
+}
 // What the file reader converted, in one sentence per file.
 function saNoteText(n){
  const parts=[n.format==='xlsx'?t('sa.note.xlsx',{sheet:n.sheet||'1'}):n.delimiter===';'?t('sa.note.semicolon'):n.delimiter==='\t'?t('sa.note.tab'):null,
-  n.encoding==='cp1254'?t('sa.note.cp1254'):null,n.decimal.length?t('sa.note.decimal',{columns:n.decimal.join(', ')}):null].filter(Boolean);
+  n.encoding==='cp1254'?t('sa.note.cp1254'):null,n.decimal.length?t('sa.note.decimal',{columns:n.decimal.join(', ')}):null,...saReadParts(n)].filter(Boolean);
  return n.name+': '+parts.join('; ');
 }
 // ---------- health matrix ----------
@@ -1965,7 +1977,7 @@ function saInFileHeadline(p){
  return t('sa.if.'+(SA_IF.includes(p.check)?p.check:'other')+(p.check==='process_rule'&&p.detail.checked===undefined?'.windows':''),params);
 }
 const SA_IF=['empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
- 'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval','process_rule'];
+ 'timestamp_out_of_order','timestamp_gap','timestamp_irregular','timestamp_mixed_timezone','physical_limit','expected_interval','process_rule'];
 // The sensor card's own checks have their own name and explanation; the engine's come from the profile strings.
 const SA_CARD_CHECK={physical_limit:'sa.if.limit',expected_interval:'sa.if.interval',process_rule:'sa.if.rule'};
 const saCheckName=c=>SA_CARD_CHECK[c]?t(SA_CARD_CHECK[c]+'.name'):tt('pf.check.'+c,c);

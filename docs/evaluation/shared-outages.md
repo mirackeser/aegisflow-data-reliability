@@ -34,7 +34,7 @@ Seven sensors, 400 records, silences of 60 to 120 records at seeded places. Run:
 | single | 100/100 (96–100%) | 100 | 100 | 0/100 (0–4%) |
 | separate | 100/100 (96–100%) | 200 | 200 | 0/100 (0–4%) |
 | scattered | 100/100 (96–100%) | 300 | 300 | 0/100 (0–4%) |
-| staggered | 100/100 (96–100%) | 297 | 297 | 0/100 (0–4%) |
+| staggered | 100/100 (96–100%) | 300 | 300 | 0/100 (0–4%) |
 
 - `device`: all seven sensors at once. `module`: three. `jitter`: as module, each sensor up to one record later.
 - `module_own`: as module, and one of the three has a second loss of its own. It stays apart.
@@ -49,13 +49,16 @@ and the table comes from new groups.
 
 | | Before | With shared outages |
 |---|---|---|
-| Problems to read, all windows | 131 | 90 |
-| Problems to read, median per window (largest) | 5 (15) | 3 (7) |
-| Of these, about empty values | 81 | 40 |
+| Problems to read, all windows | 162 | 95 |
+| Problems to read, median per window (largest) | 5 (16) | 3.5 (7) |
+| Of these, about empty values | 112 | 45 |
 
-- Findings were put together in 11 of the 26 windows. The groups follow the way the station is built: the nine channels
+Measured again after the rule for small gaps ([small-gaps.md](small-gaps.md)); before it the problems to read fell from 131
+to 90.
+
+- Findings were put together in 14 of the 26 windows. The groups follow the way the station is built: the nine channels
   of the sensor device stop together, and the reference analysers stop together.
-- 24 of the 40 left are one analyser (NMHC) that gave few or no values for most of the year.
+- 24 of the 45 left are one analyser (NMHC) that gave few or no values for most of the year.
 - **A single failure is not hidden.** One sensor lost 48 hours in 165 planted cases. It was never put into a shared
   outage (0 of 165, 0–2%). In 155 of them the loss was large enough to be flagged at all.
 

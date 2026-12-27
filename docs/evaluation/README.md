@@ -114,10 +114,15 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [AegisFlow against two simple methods](baseline-methods.md): a range check and a three-sigma check on the same planted
   faults and unmodified pairs
 - [The second looks on real data](real-data-second-looks.md): the sensor twin, the usual level and the references' own
-  variation on the same planted faults. No fault is hidden (90 to 94 of 120 found); the flags on unmodified windows fall
+  variation on the same planted faults. No fault is hidden (90 to 94 of 120 found, 80 to 84 after the small-gap rule); the flags on unmodified windows fall
   only a little
 - [Which evidence layer finds which fault](layer-benchmark.md): 240 planted and 30 unmodified synthetic files; the
-  reference comparison, the in-file checks and the change point alone find 42–64%, together 93% (McNemar p < 0.001)
+  reference comparison, the in-file checks and the change point alone find 42–72%, together 99% (McNemar p < 0.001)
+- [Small gaps, uneven clocks and the ways people write a table](small-gaps.md): columns that were silently read as text are
+  read; 10 to 40 empty values of 400 are found in 600 of 600 generated files (0 before), with no healthy file flagged; the
+  price on real data is stated
+- [Labelled faults of a real test bench](real-data-skab.md): 33 runs of SKAB. AegisFlow flags all fault windows and all
+  healthy ones too, so it does not separate them there; three sigma flags 31 of 33 and 14 of 32
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window
   relation check has no false alarm on 80 unmodified files, names where a break is, and finds 17–18 late breaks the
   whole-file rule misses; it adds no fault that all detectors together miss
@@ -134,7 +139,7 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
   rose from 1 to 52 of 100 generated files; on real data the median error fell from 17.9% to 6.4%
 - [How many references are enough](reference-count.md): with one reference 64 of 100 healthy files are flagged, with five 22
 - [Sensors that go silent together](shared-outages.md): one outage is shown as one event. On 26 unmodified real windows
-  the problems to read fall from 131 to 90; none of 165 planted single failures was put into a shared outage
+  the problems to read fall from 162 to 95; none of 165 planted single failures was put into a shared outage
 - [Context profiles](context-profiles.md): 800 generated files. With a daily cycle the fixed layers found 8 of 40 offsets
   of one standard deviation, the profile per hour 36. On 280 healthy files the fixed layers named a sensor in 39, the
   profile in 2. A best case on generated data

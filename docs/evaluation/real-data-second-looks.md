@@ -10,6 +10,9 @@ Measured on 2026-12-27 at normal sensitivity. Data: UCI Air Quality, downloaded 
 (`air+quality.zip`, SHA-256 `d4a64013fb385288a8a48d9d193ca7079b2e1bbddf6f8d458feb8c08ab2b8a2a`). Tool:
 [`tools/real_data_second_looks.cjs`](../../tools/real_data_second_looks.cjs).
 
+> **Later the same day** a rule for small gaps was added ([small-gaps.md](small-gaps.md)). It flags more columns of this data
+> even without a planted fault, so the counts below changed: 94 to 84 of 120 with one reference, 60 to 55 of 66 with three. The tables show the measurement as it was made.
+
 ## The old numbers first
 
 The trial, the method comparison and the correction measurement were run again with their own tools. Planted faults

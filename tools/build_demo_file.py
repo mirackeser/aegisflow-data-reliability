@@ -21,7 +21,9 @@ flow follows the pump 12 records late from one pump start on: a declared process
 ``sentetik_kesinti_cihaz.csv`` all seven are empty over the same records: seven findings, one shared outage.
 ``sentetik_baglam_referans.csv`` holds six healthy days in which temp_c follows the hour and current_a an operating mode.
 In ``sentetik_baglam_ariza.csv`` temp_c reads 1.5 higher from the third day on, hidden by its daily cycle; in
-``sentetik_baglam_mod.csv`` the machine only runs longer. The context profile tells them apart. Run from the repository root:
+``sentetik_baglam_mod.csv`` the machine only runs longer. The context profile tells them apart.
+``sentetik_excel_bicimi.csv`` is a new file for the references of ``build_fix`` as Turkish Excel writes it, healthy except
+for 20 readings marked NaN. Run from the repository root:
 ``python tools/build_demo_file.py``.
 """
 import csv
@@ -187,6 +189,27 @@ def build_fix():
     return [methods_eval.csv_bytes(columns, i) for i, columns in enumerate([*references, new])]
 
 
+STYLE_TARGET = ROOT / "docs" / "demo" / "sentetik_excel_bicimi.csv"
+STYLE_SENSOR, STYLE_MISSING = "pressure_kpa", 20
+
+
+def build_style():
+    """A healthy new file for build_fix's references as Turkish Excel would write it: semicolons, decimal commas, day first
+    dates and separate date and time columns, with "NaN" for STYLE_MISSING readings of one sensor from record 201 on."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from aegisflow_dr import methods_eval
+    columns = methods_eval._healthy("coupled", FIX_GROUP, methods_eval.REFERENCES)
+    rows = list(csv.reader(io.StringIO(methods_eval.csv_bytes(columns, methods_eval.REFERENCES).decode())))
+    j = rows[0].index(STYLE_SENSOR)
+    out = [["ts", "saat", *rows[0][1:]]]
+    for number, row in enumerate(rows[1:], 1):
+        if 200 < number <= 200 + STYLE_MISSING:
+            row[j] = "NaN"
+        moment = datetime.fromisoformat(row[0])
+        out.append([moment.strftime("%d.%m.%Y"), moment.strftime("%H:%M:%S"), *(v.replace(".", ",") for v in row[1:])])
+    return ("\n".join(";".join(row) for row in out) + "\n").encode()
+
+
 def build_offset():
     """The mid-file offset demo file as bytes."""
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
@@ -206,6 +229,6 @@ if __name__ == "__main__":
     for target, data in ((TARGET, build()), (OFFSET_TARGET, build_offset()), (RELATED_REFERENCE, reference),
                          (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling()),
                              *zip(TWIN_TARGETS, build_twin()), *zip(CONTEXT_TARGETS, build_context()),
-                             *zip(OUTAGE_TARGETS, build_outage()), *zip(FIX_TARGETS, build_fix())):
+                             *zip(OUTAGE_TARGETS, build_outage()), *zip(FIX_TARGETS, build_fix()), (STYLE_TARGET, build_style())):
         target.write_bytes(data)
         print(target.name, len(data))

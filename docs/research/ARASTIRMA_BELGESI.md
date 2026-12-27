@@ -195,7 +195,9 @@ dosyanın 10'undan 5'ine indi, bulunan hata 744'ten 739'a düştü. Sayfada bulg
 - Başlangıç hatasının ortancası 2 kayıttır. Aykırı kayıt sayan yöntemlerde yaklaşık 50 kayıttır.
 - Doğru açıklama 360 dosyanın 272'sinde ilk sırada, 296'sında ilk üçteydi. 43 dosyada sistem açıklama vermedi.
 - Meydan okuma sayfasında, sonuca bakılmadan seçilen yeni bir tohumla 240 turun 231'inde hata bulundu, 201'inde doğru
-  açıklandı ([challenge.md](../evaluation/challenge.md)).
+  açıklandı. Kaçan 9 turun hepsi küçük boşluktu. Küçük boşluk kuralından sonra aynı turlarda 240 hata bulundu, 211'i doğru
+  açıklandı; bu turlar daha önce görülmüştü ([challenge.md](../evaluation/challenge.md),
+  [small-gaps.md](../evaluation/small-gaps.md)).
 
 ### 8.4 Düzeltme
 
@@ -223,6 +225,10 @@ UCI verisine eklenen 120 hatada, sütun başına aynı kuralla (27 Aralık 2026 
 | Üç sigma | 29/120 | 7 |
 | AegisFlow, sorunlar | 90/120 | 5 |
 | AegisFlow, ek sorularla | 94/120 | 4 |
+| AegisFlow, sorunlar, küçük boşluk kuralından sonra | 80/120 | 5 |
+
+Son satır bir bedeldir. Kural, gerçek kesinti yaşayan sütunları artık baştan işaretler. Zaten işaretli bir sütuna eklenen hata
+bulunmuş sayılmaz ([small-gaps.md](../evaluation/small-gaps.md)). Aşağıdaki sayılar kuraldan öncedir.
 
 Değiştirilmemiş 26 dosya çiftinin hiçbiri tamamen temiz çıkmadı. Bu işaretlerin kaçının gerçek hata olduğu bilinmiyor, çünkü
 veride hata etiketi yok ([baseline-methods.md](../evaluation/baseline-methods.md)).
@@ -234,8 +240,8 @@ Değiştirilmemiş dosyalardaki işaretli sütunlar tek referansla 121'den 118'e
 ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
 
 Bu ölçüm yeni bir katman doğurdu. Değiştirilmemiş dosyalardaki 131 sorunun 81'i boş değerdi ve çoğunda cihazın bütün
-sensörleri aynı anda susmuştu. Birlikte susan sensörler artık tek olay olarak gösteriliyor. Okunacak sorun sayısı 131'den
-90'a indi. Eklenen 165 tek sensör kesintisinin hiçbiri ortak kesintiye karışmadı. Fikir bu veriden çıktığı için sonuç
+sensörleri aynı anda susmuştu. Birlikte susan sensörler artık tek olay olarak gösteriliyor. Okunacak sorun sayısı küçük
+boşluk kuralıyla birlikte 162'den 95'e indi. Eklenen 165 tek sensör kesintisinin hiçbiri ortak kesintiye karışmadı. Fikir bu veriden çıktığı için sonuç
 görülmemiş veri sonucu sayılmaz ([shared-outages.md](../evaluation/shared-outages.md)).
 
 ### 8.7 Düzeltme miktarı ve referans sayısı
@@ -252,7 +258,29 @@ Tek referans dosyasıyla sağlam 100 dosyanın 64'ü işaretlendi, beş referans
 bulundu. Sayfa, bulgular üçten az referansa dayanıyorsa bunu söylüyor
 ([reference-count.md](../evaluation/reference-count.md)).
 
-### 8.8 Maliyet
+### 8.8 Etiketli gerçek deney: SKAB
+
+SKAB, bir su devresinde yapılmış 34 deneydir ve arızalı kayıtları etiketlidir [19]. Bir deney, arızası referans bölümünde
+başladığı için dışarıda kaldı. Her deneyin ilk 400 kaydı referans alındı:
+
+| Yöntem | İşaretlenen arızalı pencere | İşaretlenen sağlam pencere |
+|---|---|---|
+| Aralık | 30/33 | 9/32 |
+| Üç sigma | 31/33 | 14/32 |
+| Isolation Forest | 19/33 | 2/32 |
+| LOF | 29/33 | 10/32 |
+| AegisFlow | 33/33 | 32/32 |
+
+**AegisFlow bu düzenekte arızayı sağlamdan ayıramadı.** Sağlam süreç de yavaşça kayıyor: 32 deneyin
+15'inde sıcaklığın ortalaması, arıza başlamadan önce referanstan en az bir standart sapma uzaklaşmış. AegisFlow dağılımın aynı olup olmadığını sorar ve burada doğru cevap "hayır"dır. Üç
+sigma ise yalnızca görülmüş sınırın dışına çıkan kayıtları sayar ve kayan bir süreçte daha iyi çalışır. SKAB'daki arızalar
+süreç arızasıdır; AegisFlow sensör ve veri hataları için yapıldı.
+
+Referansların kendi oynaklığını süzgeç yapmak denendi. Beş ayrı deney referans alındığında işaretlenen sağlam pencere 32'den
+5'e, arızalı pencere 33'ten 10'a indi. Gizlediği, kazandırdığından çok olduğu için eklenmedi. Sonuçtan sonra hiçbir kural
+değiştirilmedi ([real-data-skab.md](../evaluation/real-data-skab.md)).
+
+### 8.9 Maliyet
 
 Tam analiz dosya başına ortalama 0,63 saniye, yaygın yöntemler en çok 0,03 saniye sürdü. Sürenin çoğu değişim noktasına
 gider. Bu süreler tek bilgisayarda bir kez ölçüldü.
@@ -260,7 +288,8 @@ gider. Bu süreler tek bilgisayarda bir kez ölçüldü.
 ## 9. Sınırlar
 
 - **Ana sonuçlar üretilmiş veridendir ve en iyi durumu gösterir.** Hataları, kontrolleri ve süreçleri aynı kişi yazdı.
-- **Gerçek veride kesinlik bilinmiyor.** Etiketli gerçek tesis verisi yoktu.
+- **Kayan gerçek süreçte sağlam veri de işaretlenir.** Etiketli gerçek deneyde 32 sağlam pencerenin 32'si işaretlendi.
+  Çalışan bir tesisten etiketli veri yoktu.
 - Karşılaştırılan yöntemlerin yalın halleri kullanıldı. Eğitilmiş derin öğrenme modelleriyle karşılaştırma yapılmadı.
 - Sensör ikizi en az üç bağlı sensör ister. İki sensörle hangisinin bozulduğu ayırt edilemez.
 - "Olsaydı" sorusu, bir sensör elle değiştirildiğinde yanlış cevap verir (80 dosyanın hiçbirinde doğru değil,
@@ -273,7 +302,8 @@ Tam liste: [KNOWN_LIMITATIONS.md](../final/KNOWN_LIMITATIONS.md).
 
 ## 10. Sonraki adım
 
-Eksik olan en önemli şey etiketli gerçek veridir. Bir tesisten alınacak bakım kayıtlı veri, kesinliğin ilk kez ölçülmesini
+İlk iş, yavaş kayan süreçlerde sağlam oynaklığı arızadan ayıran bir karar kuralıdır ve SKAB dışındaki bir veride sınanmalıdır.
+Eksik olan ikinci şey çalışan bir tesisin etiketli verisidir. Bakım kayıtlı veri, kesinliğin gerçek kullanımda ölçülmesini
 sağlar. Bunun için şirketin izni gerekir.
 
 ## Kaynaklar
@@ -296,3 +326,4 @@ sağlar. Bunun için şirketin izni gerekir.
 16. Lavin, A., Ahmad, S. (2015). Evaluating Real-Time Anomaly Detection Algorithms: The Numenta Anomaly Benchmark. *IEEE ICMLA*, 38–44. doi:10.1109/ICMLA.2015.141
 17. Wilson, E. B. (1927). Probable Inference, the Law of Succession, and Statistical Inference. *Journal of the American Statistical Association*, 22(158), 209–212. doi:10.1080/01621459.1927.10502953
 18. McNemar, Q. (1947). Note on the Sampling Error of the Difference Between Correlated Proportions or Percentages. *Psychometrika*, 12(2), 153–157. doi:10.1007/BF02295996
+19. Katser, I. D., Kozitsin, V. O. (2020). Skoltech Anomaly Benchmark (SKAB). *Kaggle*. doi:10.34740/KAGGLE/DSV/1693952

@@ -107,6 +107,10 @@ again on 2026-12-27: the 34 proposals and their errors are the same ([real-data-
 
 The explanation still fails for small offsets: with 1 sd it was right in 3 of 9 rounds, with 2 or 3 sd in 13 of 15.
 
+**After the rule for small gaps** ([small-gaps.md](small-gaps.md), 2026-12-27) the same 240 rounds of seed 53000000 give 240
+found and 211 rightly explained. The 9 rounds missed before were gaps and scattered empty values. The rounds had been seen
+before.
+
 **Two different faults on two sensors** (60 rounds, seed 54000000). Both found: 52 of 60.
 
 | Fault kind | Faults | Found | Right explanation | Start within 5 |
