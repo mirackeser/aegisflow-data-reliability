@@ -84,6 +84,8 @@ rounds but explained in none. The spread probe used the plain standard deviation
 about 40%, so the offset no longer looked like one. The probe now sets a few far values aside (at most 5% of a segment)
 and records how many. On the same rounds the explanation went from 0 to 17 of 25; no other row changed. The held-out
 hypothesis measurement, the multi-fault measurement and the method comparison gave the same results before and after.
+So did the 621 files of [segments.md](segments.md) (`held_out_2` and `period_mismatch_2`), including every proposed
+correction. The real UCI data was not measured again, because the file is not on this machine.
 
 **New seed after the change** (240 rounds, seed 53000000, not looked at before):
 

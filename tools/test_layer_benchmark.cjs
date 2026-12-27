@@ -52,4 +52,7 @@ assert.equal(s.time.median_ms,200);
 const md=B.markdown({kinds:['offset','spike'],summary:s});
 assert.match(md,/\| offset \| 0\/1 \| 0\/1 \| 1\/1 \| 1\/1 \|/);
 assert.match(md,/McNemar/);
+// the published run used these eight kinds in this order; a kind added to the challenge page must not change its seeds
+assert.deepEqual(B.KINDS,['offset','unit','noise','stuck','gap','scattered','spike','drift']);
+assert.ok(B.KINDS.every(k=>require('../apps/local/challenge.js').CH_KINDS.includes(k)));
 console.log('layer benchmark verified.');

@@ -104,6 +104,8 @@ function scenarioFiles(first,count){
   ' out.append({"group":g,"reference":refs[0].decode(),"current":cur.decode(),"as_of":as_of})\nprint(json.dumps(out))\n';
  return JSON.parse(execFileSync(py,['-c',code,String(first),String(count)],{env:{...process.env,PYTHONPATH:path.join(ROOT,'src')},maxBuffer:1<<28}));
 }
+// The eight kinds of the published run. The challenge page has more by now; the list and its order fix the seeds.
+const KINDS=['offset','unit','noise','stuck','gap','scattered','spike','drift'];
 async function client(){
  const {token}=await (await fetch(BASE+'/api/session',{headers:{'Sec-Fetch-Site':'same-origin'}})).json();
  const auth={Origin:BASE,Authorization:'Bearer '+token};
@@ -130,14 +132,14 @@ async function main(seed,groups){
   sensors=C.CH_SENSORS.filter(s=>table.header.includes(s)).length;
   const base=await analyse(f.current);times.push(base.ms);
   const named=layersOf(base.result);clean.push(Object.fromEntries(LAYERS.map(l=>[l,named[l].size])));
-  for(const [ki,kind] of C.CH_KINDS.entries()){
-   const truth=C.chChoose({kind},seed+gi*C.CH_KINDS.length+ki),sd=C.chSd(ref.rows.map(r=>r[ref.header.indexOf(truth.column)]));
+  for(const [ki,kind] of KINDS.entries()){
+   const truth=C.chChoose({kind},seed+gi*KINDS.length+ki),sd=C.chSd(ref.rows.map(r=>r[ref.header.indexOf(truth.column)]));
    const run=await analyse(C.chCsv(table.header,C.chInject(table.header,table.rows,truth,sd)));times.push(run.ms);
    const score=C.chScore(truth,run.result);
    cases.push({group:f.group,truth,layers:scoreCase(truth,layersOf(run.result)),place:score.place});
   }
  }
- return {version:VERSION,seed,groups:{first:FIRST_GROUP,count:groups},sensors,kinds:C.CH_KINDS,cases,clean,summary:summarise(cases,clean,sensors,times)};
+ return {version:VERSION,seed,groups:{first:FIRST_GROUP,count:groups},sensors,kinds:KINDS,cases,clean,summary:summarise(cases,clean,sensors,times)};
 }
 
 const pct=v=>v===null?'—':Math.round(100*v)+'%';
@@ -164,4 +166,4 @@ if(require.main===module){
  if(process.argv[2]==='--markdown')process.stdout.write(markdown(JSON.parse(fs.readFileSync(0,'utf8'))));
  else main(Number(process.argv[2])||SEED,Number(process.argv[3])||GROUPS).then(r=>process.stdout.write(JSON.stringify(r,null,1)+'\n'),e=>{console.error(e.message);process.exit(1);});
 }
-module.exports={wilson,mcnemar,mcc,LAYERS,layersOf,scoreCase,metrics,quantile,summarise,markdown,VERSION,SEED,GROUPS,FIRST_GROUP};
+module.exports={KINDS,wilson,mcnemar,mcc,LAYERS,layersOf,scoreCase,metrics,quantile,summarise,markdown,VERSION,SEED,GROUPS,FIRST_GROUP};
