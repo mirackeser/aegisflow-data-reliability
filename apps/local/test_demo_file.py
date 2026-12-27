@@ -97,6 +97,20 @@ class DemoFileTests(unittest.TestCase):
         moved = twin.describe([reference], process)
         self.assertEqual([s["status"] for s in moved["sensors"]], ["agrees", "agrees", "agrees", "no_twin"])
 
+    def test_the_context_files_hold_a_hidden_fault_and_a_healthy_longer_run(self):
+        from aegisflow_dr import profiles, twin_eval
+        from aegisflow_dr.profiling import profile_csv
+        files = build_demo_file.build_context()
+        self.assertEqual([t.read_bytes() for t in build_demo_file.CONTEXT_TARGETS], files)
+        reference, faulty, mode = files
+        base = build_baseline([reference])
+        usual = {(f["check"], f["column"]) for f in profile_csv(reference)["findings"]}
+        self.assertEqual(twin_eval.per_sensor([reference], base, usual, faulty), set())
+        self.assertEqual(twin_eval.per_sensor([reference], base, usual, mode), {"current_a", "state"})
+        status = lambda payload: {s["sensor"]: s["status"] for s in profiles.describe([reference], payload)["sensors"]}
+        self.assertEqual(status(faulty), {"temp_c": "departs", "current_a": "agrees", "flow_lpm": "no_profile"})
+        self.assertEqual(status(mode), {"temp_c": "agrees", "current_a": "agrees", "flow_lpm": "no_profile"})
+
 
 if __name__ == "__main__":
     unittest.main()

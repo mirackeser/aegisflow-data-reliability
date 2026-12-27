@@ -15,8 +15,10 @@ and ``sentetik_sogutma_yeni.csv`` are a generated cooling loop (``aegisflow_dr.r
 flow follows the pump 12 records late from one pump start on: a declared process rule names it.
 ``sentetik_ikiz_referans.csv`` is a generated machine (``aegisflow_dr.twin_eval``) with two new files: in
 ``sentetik_ikiz_ariza.csv`` temp_c alone reads half a standard deviation high from record 183 on, in
-``sentetik_ikiz_surec.csv`` the load of the machine rises and every sensor is right: the sensor twin tells them apart. Run from the repository
-root:
+``sentetik_ikiz_surec.csv`` the load of the machine rises and every sensor is right: the sensor twin tells them apart.
+``sentetik_baglam_referans.csv`` holds six healthy days in which temp_c follows the hour and current_a an operating mode.
+In ``sentetik_baglam_ariza.csv`` temp_c reads 1.5 higher from the third day on, hidden by its daily cycle; in
+``sentetik_baglam_mod.csv`` the machine only runs longer. The context profile tells them apart. Run from the repository root:
 ``python tools/build_demo_file.py``.
 """
 import csv
@@ -24,6 +26,7 @@ import io
 import math
 import random
 import sys
+from datetime import datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -130,6 +133,32 @@ def build_twin():
             for variant, file in (("reference", 0), ("offset_0.5", 1), ("process", 1))]
 
 
+CONTEXT_GROUP = 50  # chosen by hand: the fixed checks miss the fault file and flag the mode file, so that the page shows both cases
+CONTEXT_TARGETS = [ROOT / "docs" / "demo" / ("sentetik_baglam_%s.csv" % name) for name in ("referans", "ariza", "mod")]
+CONTEXT_OFFSET = 1.5
+
+
+def _context_file(part, days, offset_from=None, busy=0.5):
+    """Five-minute readings: temp_c follows the hour of the day, current_a the operating mode, flow_lpm neither."""
+    rng, begin, state = random.Random("context-demo:%d:%s" % (CONTEXT_GROUP, part)), datetime(2026, 3, 2) + timedelta(days=7 * (part != "referans")), []
+    count = 288 * days
+    while len(state) < count:
+        state += [int(rng.random() < busy)] * rng.randint(20, 60)
+    lines, noise = ["ts,temp_c,current_a,flow_lpm,state"], [0.0, 0.0, 0.0]
+    for i in range(count):
+        at = begin + timedelta(minutes=5 * i)
+        noise = [0.8 * v + rng.gauss(0, 0.6) for v in noise]
+        temp = 60 + 4 * math.sin(2 * math.pi * (at.hour + at.minute / 60 - 9) / 24) + 0.8 * noise[0]
+        temp += CONTEXT_OFFSET * (offset_from is not None and i >= offset_from)
+        lines.append("%s,%.3f,%.3f,%.3f,%d" % (at.isoformat(), temp, 12 + 6 * state[i] + 0.5 * noise[1], 20 + 0.4 * noise[2], state[i]))
+    return ("\n".join(lines) + "\n").encode()
+
+
+def build_context():
+    """Six healthy days; four days with an offset that the daily cycle hides; four healthy days mostly in one mode."""
+    return [_context_file("referans", 6), _context_file("ariza", 4, offset_from=576), _context_file("mod", 4, busy=0.92)]
+
+
 def build_offset():
     """The mid-file offset demo file as bytes."""
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
@@ -148,6 +177,6 @@ if __name__ == "__main__":
     reference, shifted = build_related()
     for target, data in ((TARGET, build()), (OFFSET_TARGET, build_offset()), (RELATED_REFERENCE, reference),
                          (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling()),
-                             *zip(TWIN_TARGETS, build_twin())):
+                             *zip(TWIN_TARGETS, build_twin()), *zip(CONTEXT_TARGETS, build_context())):
         target.write_bytes(data)
         print(target.name, len(data))

@@ -70,6 +70,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - **Comparison with common methods** (`docs/evaluation/methods.md`). Generated files with faults by the same authors. When
   the healthy process wanders, the full system flagged 11 of 30 clean files. It named exactly the faulty sensor in 75% of
   the fault files. An analysis takes about 0.6 s for 400 records, the simple methods a few milliseconds.
+- **Context profiles** (`docs/evaluation/context-profiles.md`). Measured on generated files only. A yearly pattern needs
+  references from several years and was not measured. An operating mode needs its own column. The profile does not
+  change the verdict of the fixed checks; it only stands beside it.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
 - **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not

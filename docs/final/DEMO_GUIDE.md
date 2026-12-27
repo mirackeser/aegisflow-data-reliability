@@ -101,6 +101,13 @@ referansların o seviyede gösterdiğidir; süreci elle değiştirmenin sonucunu
 `docs/evaluation/sensor-twin.md`. İkizi olan arızalı sensör 240 dosyanın hepsinde bulundu, 80 süreç değişiminin hiçbiri
 arıza sanılmadı. Veri üretilmiş veridir, en iyi durumu gösterir.
 
+**Bağlam profili (yaklaşık 2 dk).** Referans `docs/demo/sentetik_baglam_referans.csv`, yeni dosya
+`docs/demo/sentetik_baglam_ariza.csv`. temp_c gün içinde kendiliğinden inip çıkar, bu yüzden sabit kontroller 1,5
+derecelik kaymayı görmez. **Bağlam profili** kutusu "Olağan dışı: temp_c" der ve grafikte noktalar günün hemen her
+saatinde olağan çizginin üstündedir. Sonra yeni dosya olarak `sentetik_baglam_mod.csv` seç: makine yalnızca daha uzun
+çalışmıştır. Sabit karşılaştırma current_a için kart açar, sayfa ise bunun aynı çalışma modunda olağan seviye olduğunu
+yazar. Vurgulanacak nokta: aynı değer bir saatte olağan, başka bir saatte arıza olabilir.
+
 ## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
 
 Referans `apps/local/examples/reference.csv` ile sırayla `docs/demo/sentetik_hafta_1.csv` … `sentetik_hafta_4.csv`

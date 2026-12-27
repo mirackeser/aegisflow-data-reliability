@@ -122,6 +122,9 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [All methods on the same files](methods.md): 840 generated files, one rule. The full system found 740 of 750 faults, the
   best of four common methods (range, three sigma, Isolation Forest, LOF) 403. It still flagged 11 of 60 clean files and 6
   of 30 process changes. A best case on generated data
+- [Context profiles](context-profiles.md): 800 generated files. With a daily cycle the fixed layers found 8 of 40 offsets
+  of one standard deviation, the profile per hour 36. On 280 healthy files the fixed layers named a sensor in 39, the
+  profile in 2. A best case on generated data
 - [Sensor twin](sensor-twin.md): 40 generated machines; the faulty sensor was singled out in all 240 files in which it has
   a twin, no healthy one was blamed, and none of 80 process changes was taken for a fault. Its what-if answer is wrong
   when one sensor is moved by hand (0 of 80), and its interval is too narrow (59 of 80). A best case on generated data
