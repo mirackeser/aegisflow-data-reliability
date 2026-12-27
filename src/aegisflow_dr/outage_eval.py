@@ -123,7 +123,8 @@ def main(argv=None):
         parts = [one(g) for g in groups]
     summary = summarise([c for part in parts for c in part])
     print(json.dumps(summary, indent=1) if args.json else markdown(summary))
+    return 0
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
