@@ -6,7 +6,7 @@ advisory and is recorded as ``llm_suggestion`` evidence and proposals with ``exe
 validate a proposal without a sandbox writer or a backfill target, which this deployment does not have, so they
 return NEEDS_EVIDENCE with that reason instead of pretending to validate.
 """
-from ... import sensor_team
+from ... import sensor_team, twin_fix
 from ...pipeline import InputRejected
 from ...profiling import profile_csv
 from ...pipeline import diagnose_csv
@@ -74,6 +74,7 @@ def _sensor_corrections(run):
     together = sorted(s["sensor"] for s in twins["sensors"] if s["status"] == "agrees") if twins else []
     found = _sensor_check(run, sensor_team.corrections, investigation, run.ctx.baseline, run.ctx.memo["aggregates"][1],
                           described, together)
+    found = _sensor_check(run, twin_fix.refine, found, investigation, run.ctx.references, run.ctx.payload, twins)
     ref = run.put("sensor_corrections", found)
     run.claim("a30.sensor_summary", {"corrections": len(found["corrections"]), "manual": len(found["manual"]),
                                      "manual_mechanisms": [m["mechanism"] for m in found["manual"]][:MAX_LIST],
@@ -84,7 +85,7 @@ def _sensor_corrections(run):
         run.claim("a30.manual", {"column": item["column"], "mechanism": item["mechanism"], "reason": item["reason"]}, ref)
     for item in found["corrections"][:MAX_LIST]:
         params = {"column": item["column"], "mechanism": item["mechanism"], "operation": item["operation"],
-                  "value": item["value"], "from_record": item["from_record"], "executed": False}
+                  "value": item["value"], "from_record": item["from_record"], "basis": item["basis"], "executed": False}
         run.claim("a30.correction", params, ref)
         run.propose("a30.correction", params)
 

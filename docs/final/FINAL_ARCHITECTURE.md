@@ -47,7 +47,8 @@ flowchart LR
 ## Corrections never touch the file
 
 A30 proposes a subtraction or division only for a supported unit change or calibration offset, and only when A20's
-evidence makes it safe (a verified step, or a whole-file shift seen in every quarter). A31 applies the proposal to a
+evidence makes it safe (a verified step, or a whole-file shift seen in every quarter), or when the sensor twin singles
+out that sensor and shows a clean step (`twin_fix`). A31 applies the proposal to a
 copy in memory and records the original's SHA-256 before and after; A32 checks the copy for new findings; A33 waits
 for a person. Nothing is written back.
 

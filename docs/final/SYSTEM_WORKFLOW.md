@@ -43,7 +43,9 @@ sensor analysis. Specialists call only the tools the registry allows (`docs/fina
 - **A27 (Judge)** accepts a claim only if it cites stored evidence and its free-text words are in the allowed list.
 - **A30** proposes a correction only for a strong, verified step: a strong change point that is a step with flat sides,
   or a whole-file shift that every quarter of the file agrees with. Gradual, uncertain, period-mismatch and
-  insufficient cases go to a person (`a30.manual`, with the reason).
+  insufficient cases go to a person (`a30.manual`, with the reason). When A21's twin singles out the sensor, the step is
+  measured against what the other sensors lead one to expect (`twin_fix`); when that size and the sensor's own level
+  disagree, a person decides.
 - **A31** tries the correction on a copy in memory and reads the original's SHA-256 before and after.
 - **A32** checks that the copy has no new finding.
 - **A33** asks a person to approve. Nothing is applied by an agent.

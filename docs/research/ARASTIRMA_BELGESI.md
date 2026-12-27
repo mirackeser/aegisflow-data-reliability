@@ -94,6 +94,7 @@ Ayrıntı: [FINAL_ARCHITECTURE.md](../final/FINAL_ARCHITECTURE.md), [AGENT_CATAL
 | Hatalı sensörü ayırma | `twin.py` | Ayrılan sensörler sırayla dışarıda bırakılır | Yalnız bir sensör çıkınca diğerleri uyuşuyorsa o sensör |
 | Bağlam profili | `profiles.py` | Saat, gün, ay ve çalışma moduna göre ortancalar | Görülmemiş referansta hatayı en az %10 azaltıyorsa kullanılır |
 | Ortak kesinti | `outage.py` | Boş kayıt dizilerinin başlangıç ve bitişini karşılaştırma | En az 5 kayıt, en çok 1 kayıt fark; bu kayıtlar çıkınca sensör boş değer kontrolünü geçmeli |
+| Düzeltme miktarı | `twin_fix.py` | Ölçülen eksi beklenen değerde basamak arama | İkiz tek sensörü ayırmalı, sensörün kendi açıklaması kalibrasyon kayması olmalı |
 | Açıklama | `hypotheses.py` | 12 aday mekanizma, 8 sabit yoklama | Desteklenen, açık ve çürütülen adaylar sıralanır |
 | Eğilim | `forecast.py` | Mann-Kendall [12] ve %90 tahmin aralığı | Eğilim anlamlıysa ve tek bir sıçramadan gelmiyorsa |
 | Benzer vaka | `cases.py` | Bulgu kümelerinin Jaccard benzerliği | Yalnız insan kararı taşıyan analizler aranır |
@@ -237,7 +238,21 @@ sensörleri aynı anda susmuştu. Birlikte susan sensörler artık tek olay olar
 90'a indi. Eklenen 165 tek sensör kesintisinin hiçbiri ortak kesintiye karışmadı. Fikir bu veriden çıktığı için sonuç
 görülmemiş veri sonucu sayılmaz ([shared-outages.md](../evaluation/shared-outages.md)).
 
-### 8.7 Maliyet
+### 8.7 Düzeltme miktarı ve referans sayısı
+
+Gerçek veri iki zayıflık gösterdi. İkisi de ölçülerek azaltıldı.
+
+Düzeltme ajanı kaymanın miktarını yalnız sensörün kendi seviyesinden alıyordu. Süreç de hareket edince miktar yanlış
+çıkıyordu. Artık ikiz tek bir sensörü ayırdığında miktar, diğer sensörlere göre beklenen değerden hesaplanıyor. İki tahmin
+%25'ten fazla ayrılırsa karar insana kalıyor. Yeni 100 dosyada doğru düzeltme 1'den 52'ye çıktı. UCI verisinde öneri sayısı
+34'ten 66'ya çıktı, ortanca hata %17,9'dan %6,4'e indi. En büyük hata hâlâ %91'dir
+([correction-size.md](../evaluation/correction-size.md)).
+
+Tek referans dosyasıyla sağlam 100 dosyanın 64'ü işaretlendi, beş referansla 22'si. Hataların 400'de 398'i her durumda
+bulundu. Sayfa, bulgular üçten az referansa dayanıyorsa bunu söylüyor
+([reference-count.md](../evaluation/reference-count.md)).
+
+### 8.8 Maliyet
 
 Tam analiz dosya başına ortalama 0,63 saniye, yaygın yöntemler en çok 0,03 saniye sürdü. Sürenin çoğu değişim noktasına
 gider. Bu süreler tek bilgisayarda bir kez ölçüldü.

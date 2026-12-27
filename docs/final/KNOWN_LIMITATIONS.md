@@ -76,6 +76,8 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - **Comparison with common methods** (`docs/evaluation/methods.md`). Generated files with faults by the same authors. When
   the healthy process wanders, the full system flagged 11 of 30 clean files. It named exactly the faulty sensor in 75% of
   the fault files. An analysis takes about 0.6 s for 400 records, the simple methods a few milliseconds.
+- **Few references** (`docs/evaluation/reference-count.md`). With one reference file 64 of 100 healthy generated files were
+  flagged, with five 22. The page says so when findings rest on fewer than three.
 - **Usual variation, corrections and chance relations** (`docs/evaluation/reference-variation.md`). The sentence "this may be
   usual variation" needs three reference files and stood on a faulty sensor in 7 of 750 files. It never removes a finding.
   If two of three related sensors fail alike, the twin reads it as a process change. Generated data only.
@@ -96,9 +98,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - An offset is corrected only when its change point is strong and both sides are flat, or when every quarter of the file
   shows the same shift. The first held-out run (v1) corrected drifts as offsets; the rule was tightened and the final
   numbers come from new unseen sets (held_out_2, period_mismatch_2). The v1 failures are reported, not hidden.
-- **On real data the proposal is often off.** On UCI windows with a planted 2 sd offset, the 34 proposals were off
-  the planted size by a median 17.9% (largest 91%) and 14 of them started more than 2 records away (worst 57). Real air
-  data has level changes of its own. A proposal must be checked by a person; the copy's report gives the numbers.
+- **On real data a proposal can still be far off.** On UCI windows with a planted 2 sd offset, 57 of 66 proposals were
+  within 25% of the planted size (median error 6.4%, largest 91%). The 43 that the sensor twin sized were all within 25%;
+  the 23 others were off by a median 18% (`docs/evaluation/correction-size.md`). Real air data has level changes of its own. A proposal must be checked by a person; the copy's report gives the numbers.
 - **A unit change that starts inside the file** is now explained and corrected from the step on (18 of 18 synthetic
   cases on held_out_2 after the change, but that set had been seen before; 14 of 14 in a challenge trial with a new
   seed). It is measured only on synthetic ×10 steps; real data with a unit change inside a file was not tried.

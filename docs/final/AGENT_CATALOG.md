@@ -72,7 +72,8 @@ Agent office page says so.
    process). A23 may add a model suggestion.
 4. A30 proposes a correction only for a supported unit change or calibration offset, and only when A20's evidence
    allows it (a strong step with flat sides, or no change inside the file). Gradual, uncertain or unproven changes go
-   to a person with the reason. So does a sensor whose twin says it still goes with the others.
+   to a person with the reason. So does a sensor whose twin says it still goes with the others. When the
+   twin singles out the sensor, the size and the start come from its gap to the other sensors (`twin_fix`).
 5. A31 applies the proposal to a copy in memory and measures the SHA-256 of the original before and after; A32 checks
    that the copy has no new findings. A33 asks the person; nothing is written back to the file.
 6. A27, the Judge, checks every claim of every role against the stored evidence; A26 keeps the evidence and digests.

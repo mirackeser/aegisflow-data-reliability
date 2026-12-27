@@ -706,6 +706,12 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'saved before the evidence was kept: no record');
  console.log('reference variation lines verified.');
 }
+{// Few references: said only next to findings, never for a clean result or a built-in example.
+ const S=require('./sensor.js'),assert=require('assert'),r=(n,state,example)=>({refNames:Array(n).fill('r.csv'),model:{state},example});
+ assert.equal(S.saFewRefs(r(1,'inconsistent'),false),true);assert.equal(S.saFewRefs(r(2,'consistent'),true),true);
+ for(const [item,review] of [[r(3,'inconsistent'),false],[r(1,'consistent'),false],[r(1,'inconsistent',true),true]])assert.equal(S.saFewRefs(item,review),false);
+ console.log('few references note verified.');
+}
 {// Sensors that went silent together (aegisflow_dr.outage): their cards become one unit, and only theirs.
  const S=require('./sensor.js'),assert=require('assert');
  const card=(column,check='empty_rate_change',also=[])=>({observation:{column,check},also}),event=(first_record,last_record,scope='some')=>({first_record,last_record,from:null,to:null,sensors:[],scope});
