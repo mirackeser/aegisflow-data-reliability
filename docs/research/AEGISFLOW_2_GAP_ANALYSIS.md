@@ -69,4 +69,6 @@ All methods, with Isolation Forest and LOF among them, were then compared on the
 ([methods.md](../evaluation/methods.md)). That run also covers the fault kinds that module G still missed: intermittent
 faults, a replaced sensor, an offset with spikes, and the same fault on two sensors.
 
-Still open from the proposal: daily, weekly or seasonal reference profiles.
+Reference profiles per hour, weekday, month and operating mode (module E) followed
+([context-profiles.md](../evaluation/context-profiles.md)). They stand beside the fixed comparison and never replace it.
+The monthly profile is only unit-tested, because no reference data over several years is available.

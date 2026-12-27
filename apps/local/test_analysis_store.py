@@ -128,6 +128,16 @@ class AnalysisStoreTests(unittest.TestCase):
             with self.assertRaises(InputRejected, msg=str(bad)):
                 store.save(analysis(summary={**summary, "twin": bad}))
 
+    def test_the_sensors_only_their_context_profile_shows_apart_are_kept_and_must_be_columns(self):
+        store = AnalysisStore(self.tmp.name)
+        summary = analysis()["summary"]
+        name = summary["columns"][0]["name"]
+        saved = store.save(analysis(summary={**summary, "context": [name]}))
+        self.assertEqual(store.get(saved["id"])["summary"]["context"], [name])
+        for bad in ([], name, None, [name, name], ["no_such_column"], [5], [[name]]):
+            with self.assertRaises(InputRejected, msg=str(bad)):
+                store.save(analysis(summary={**summary, "context": bad}))
+
     def test_oldest_drop_out_at_the_limit(self):
         store = AnalysisStore(self.tmp.name, limit=3)
         ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]

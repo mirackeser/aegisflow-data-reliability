@@ -19,6 +19,7 @@ from aegisflow_dr.hypotheses import investigate as investigate_baseline
 from aegisflow_dr.pipeline import InputRejected
 from aegisflow_dr.relations import attribute as attribute_relations, describe as describe_relations
 from aegisflow_dr.segments import describe as describe_segments, flagged as flagged_segments
+from aegisflow_dr.profiles import describe as describe_profiles
 from aegisflow_dr.twin import describe as describe_twin
 
 FILE = "baselines.json"
@@ -184,7 +185,8 @@ class BaselineStore:
         (``relations["attribution"]``), from the same investigation ``investigate`` gives for this ``as_of``. Each
         distribution shift of the comparison is checked again on the parts of the file before and from the sensor's
         change point (``aegisflow_dr.counterfactual``): ``{..., "counterfactual": record}``. ``twin`` holds what the
-        other sensors say each sensor should read (``aegisflow_dr.twin``). ``signature`` lists what the
+        other sensors say each sensor should read (``aegisflow_dr.twin``), ``profiles`` what it usually reads at that hour,
+        weekday, month or operating mode (``aegisflow_dr.profiles``). ``signature`` lists what the
         comparison flagged and the hypothesis loop supported (``aegisflow_dr.cases``), for finding earlier judged
         analyses with findings like these."""
         if type(payload) is not bytes or type(references) is not list or not all(type(r) is bytes for r in references):
@@ -203,7 +205,7 @@ class BaselineStore:
                                                        [column for column, _ in flagged_segments(inside)])
         counterfactual = explain_counterfactual(record, payload, comparison, inside)
         return {"name": key, "segments": inside, "relations": relations, "counterfactual": counterfactual,
-                "twin": describe_twin(references, payload),
+                "twin": describe_twin(references, payload), "profiles": describe_profiles(references, payload),
                 "signature": case_signature(comparison, investigation)}
 
     def remove(self, name):

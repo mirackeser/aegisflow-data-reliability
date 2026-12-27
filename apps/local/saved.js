@@ -97,7 +97,9 @@ function svPeriod(analyses,key,now=new Date()){
 const SV_REVIEWS=['confirmed','false_alarm','checking'];
 // A result in which only the sensor twin singled out a sensor (``summary.twin``) passed the checks, but it is shown and
 // counted as one change to review.
-const svTwinOnly=s=>!!s.twin&&/^consistent/.test(s.state);
+// The same holds for sensors that only their context profile showed apart (``summary.context``).
+const svExtra=s=>new Set([...(s.twin?[s.twin]:[]),...(s.context||[])]).size;
+const svTwinOnly=s=>svExtra(s)>0&&/^consistent/.test(s.state);
 const svLook=a=>svTwinOnly(a.summary)?'inconsistent':svState(a);
 const svAwaiting=a=>svLook(a)==='inconsistent'&&!a.review;
 // A saved result's title, in the analysis page's words: problems, changes to review, or both. Analyses saved before the
@@ -105,7 +107,7 @@ const svAwaiting=a=>svLook(a)==='inconsistent'&&!a.review;
 function svStateText(summary){
  const p=summary.problems,n=summary.findings;
  if(summary.mismatch)return {key:'sa.mismatch.title',params:{}};  // no data column in common with the reference
- if(svTwinOnly(summary))return {key:'sv.state.changes',params:{n:1}};
+ if(svTwinOnly(summary))return {key:'sv.state.changes',params:{n:svExtra(summary)}};
  if(summary.state!=='inconsistent'||typeof p!=='number'||p===n)return {key:'sv.state.'+summary.state,params:{n}};
  return p===0?{key:'sv.state.changes',params:{n}}:{key:'sv.state.both',params:{p,c:n-p}};
 }
