@@ -67,6 +67,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   a plant. It needs sensors that go together in the references, and at least three of them to say which one is wrong. The
   what-if answer is what the references showed at that level: it was wrong in all 80 cases where one sensor was moved by
   hand. Its interval covers the slope only and held the real level in 59 of 80 answers. Generated data only.
+- **Comparison with common methods** (`docs/evaluation/methods.md`). Generated files with faults by the same authors. When
+  the healthy process wanders, the full system flagged 11 of 30 clean files. It named exactly the faulty sensor in 75% of
+  the fault files. An analysis takes about 0.6 s for 400 records, the simple methods a few milliseconds.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
 - **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not

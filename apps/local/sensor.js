@@ -508,7 +508,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1335,6 +1335,7 @@ function saVerdict(r){
  // what the others say: a change to review
  // (yellow), never "no inconsistency".
  const odd=saTwinOnly(r,m,moved),review=(moved.length>0||lags.length>0||!!odd)&&m.state!=='inconsistent',tone=review?'warn':SA_TONE[m.state],extra=moved.length+lags.length+(odd?1:0);
+ const together=saTogether(r,m);
  const lagOnly=!moved.length&&lags.length&&m.state!=='inconsistent',twinOnly=!moved.length&&!lags.length&&odd&&m.state!=='inconsistent';
  return h('section',{class:'panel sa-verdict '+(review?'inconsistent':m.state),id:'sa-verdict',tabindex:'-1','aria-labelledby':'sa-verdict-title'},
   h('div',{class:'sa-verdict-top'},
@@ -1345,9 +1346,10 @@ function saVerdict(r){
     h('p',{class:'sa-verdict-x',text:t(review?(moved.length?'sa.verdict.segments':lags.length?'sa.verdict.lag':r.twin?'sa.verdict.twin':'sa.verdict.twin.saved'):saVerdictKey(m),{list:odd?snName(odd):''})}),
     m.inFile.length?h('p',{class:'sa-split',text:t('sa.split',{diff:N(m.differences),file:N(m.inFile.length)})}):null,
     m.usual?.length?h('div',{class:'sa-split sa-usual'},h('p',{text:t('sa.usual.rule')}),h('ul',{},m.usual.map(u=>h('li',{text:saUsualText(u)})))):null,
+    together.length?h('p',{class:'sa-split sa-together',text:t(together.length===1?'sa.together.single':'sa.together',{list:together.map(snName).join(', ')})}):null,
     saDirtyShown(m).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyShown(m).map(snName).join(', ')})}):null,
     saCodesWithoutCard(r.codes,m).length?h('p',{class:'sa-split sa-code',text:t('sa.codes.other',{list:saCodesWithoutCard(r.codes,m).map(c=>snName(c.column)+': '+saCodeItems([c])).join('; ')})}):null,
-    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+(lagOnly?t('sa.do.lag',{list:lags.map(p=>snName(p.b)).join(', ')}):twinOnly?t('sa.do.twin',{list:snName(odd)}):t(saNextAction(m,moved),{list:moved.map(snName).join(', ')}))})),
+    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+(lagOnly?t('sa.do.lag',{list:lags.map(p=>snName(p.b)).join(', ')}):twinOnly?t('sa.do.twin',{list:snName(odd)}):!odd&&!lags.length&&saAllTogether(r,m)?t('sa.do.together'):t(saNextAction(m,moved),{list:moved.map(snName).join(', ')}))})),
     h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
     r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,
     saSavedNote(r))),
@@ -1660,6 +1662,21 @@ function saSegmentOnlyColumns(r,m){
 function saTwinOnly(r,m,moved){
  const sensor=r.twin?r.twin.isolated:r.summary?.twin,shown=new Set([...m.findings,...m.inFile].map(c=>c.observation?.column||c.column).concat(moved));
  return sensor&&!shown.has(sensor)?sensor:null;
+}
+// The sensors whose only findings are level changes and whose twin agrees with the other sensors: they moved together,
+// which looks like a change of the process rather than a fault of one sensor. Measured in docs/evaluation/methods.md.
+const SA_LEVEL=['distribution_shift','level_shift'];
+function saTogether(r,m){
+ const agrees=new Set((r.twin?.sensors||[]).filter(s=>s.status==='agrees').map(s=>s.sensor)),checks=new Map();
+ const add=(column,list)=>{if(column)checks.set(column,(checks.get(column)||[]).concat(list));};
+ for(const c of [...m.findings,...m.inFile])add(c.observation?.column||c.column,[c.observation?.check||c.check,...(c.also||[])]);
+ for(const column of saSegmentOnlyColumns(r,m))add(column,['level_shift']);
+ return [...checks].filter(([column,list])=>agrees.has(column)&&list.every(x=>SA_LEVEL.includes(x))).map(([column])=>column);
+}
+// Whether that covers every finding of the file: the next step is then the process log, not the sensor's calibration.
+function saAllTogether(r,m){
+ const together=new Set(saTogether(r,m)),cards=[...m.findings,...m.inFile];
+ return together.size>0&&cards.every(c=>together.has(c.observation?.column||c.column))&&saSegmentOnlyColumns(r,m).every(c=>together.has(c));
 }
 // With no finding at all, strong change point evidence still gets its own panel, or it would not be seen.
 function saSegmentPanel(r){

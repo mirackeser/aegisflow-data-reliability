@@ -94,7 +94,7 @@ bulgu sayılmaz, sayfa kuralı gözden geçirmeyi ister. Ölçüm: `docs/evaluat
 der. **Sensör ikizi** kutusunda "Uyumsuz olan temp_c" yazar: 181–400. kayıtlarda diğer iki sensöre göre olması gerekenden
 ortalama 2,97 yüksek. Grafikte ölçülen çizgi beklenen çizginin üstüne çıkar. Şimdi yeni dosya olarak
 `sentetik_ikiz_surec.csv` seç. Bu kez üç sensör de değişmiştir ve sayfa 3 değişim listeler, ama ikiz "Sensörler uyumlu"
-der: üçü birlikte değişmiştir. Vurgulanacak nokta: aynı araç arızalı sensörü süreç değişiminden ayırır.
+der ve sonuç kutusu üç sensörün birlikte değiştiğini, bunun süreç değişimine benzediğini yazar. Vurgulanacak nokta: aynı araç arızalı sensörü süreç değişiminden ayırır.
 Kutunun altındaki **Ya bir sensör başka bir değer gösterseydi?** bölümünde temp_c seç ve seviyeyi 36,85 dolayına (%20
 aşağı) çek: current_a için 12,29 yerine yaklaşık 9,34, pressure_kpa için 297,2 yerine yaklaşık 326,3 beklenir. Bu,
 referansların o seviyede gösterdiğidir; süreci elle değiştirmenin sonucunu söylemez. Ölçüm:

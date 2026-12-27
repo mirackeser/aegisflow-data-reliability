@@ -64,6 +64,17 @@ assert.equal(S.saTwinOnly({twin:{isolated:null},summary:{twin:'t'}},model,[]),nu
 const V=require('./saved.js'),one=(summary,at)=>({id:at,file:at+'.csv',references:['r.csv'],saved_at:'2026-12-2'+at+'T08:00:00Z',summary:{state:'consistent',findings:0,problems:0,records:400,columns:[],...summary}});
 const sum=V.svSummary([one({},'1'),one({twin:'t'},'2')]);
 assert.deepEqual([sum.bad,sum.review,sum.ok,sum.reviews.open],[0,1,1,1]);
+// level changes on sensors whose twin agrees are read as one process change; any other finding, or no twin, is not
+const agreeing={twin:{isolated:null,sensors:[own('t','agrees'),own('p','agrees'),own('c','departs'),none]}};
+const card=(column,check,also=[])=>({observation:{column,check},also});
+assert.deepEqual(S.saTogether(agreeing,{findings:[card('t','distribution_shift',['level_shift']),card('p','distribution_shift')],inFile:[]}),['t','p']);
+assert.deepEqual(S.saTogether(agreeing,{findings:[card('t','distribution_shift')],inFile:[{column:'t',check:'outlier'},{column:'p',check:'level_shift'}]}),['p']);
+assert.deepEqual(S.saTogether(agreeing,{findings:[card('c','distribution_shift'),card('h','distribution_shift'),card('p','empty_rate_change'),card(null,'volume_change')],inFile:[]}),[]);
+assert.deepEqual(S.saTogether({...agreeing,segments:{columns:[{column:'t',change:{evidence:'strong'},drift:{evidence:'step'}}]}},model),['t']);
+assert.equal(S.saAllTogether(agreeing,{findings:[card('t','distribution_shift'),card('p','distribution_shift')],inFile:[]}),true);
+assert.equal(S.saAllTogether(agreeing,{findings:[card('t','distribution_shift'),card('c','distribution_shift')],inFile:[]}),false);
+assert.equal(S.saAllTogether(agreeing,model),false);
+assert.deepEqual(S.saTogether({},{findings:[card('t','distribution_shift')],inFile:[]}),[]);  // reopened: no twin
 const between={status:'between',category:'relationship',a:'t',b:'p',sensors:[],flagged:[]};
 assert.equal(W.nwAttText(between,'t'),t('nw.att.twin',{a:'t'}));
 assert.equal(W.nwAttText(between,'x'),t('nw.att.between'));
