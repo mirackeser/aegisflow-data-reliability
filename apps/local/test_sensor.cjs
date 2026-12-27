@@ -706,6 +706,22 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'saved before the evidence was kept: no record');
  console.log('reference variation lines verified.');
 }
+{// Sensors that went silent together (aegisflow_dr.outage): their cards become one unit, and only theirs.
+ const S=require('./sensor.js'),assert=require('assert');
+ const card=(column,check='empty_rate_change',also=[])=>({observation:{column,check},also}),event=(first_record,last_record,scope='some')=>({first_record,last_record,from:null,to:null,sensors:[],scope});
+ const r={outage:{events:[event(11,40),event(60,1070)],groups:[{sensors:['a','b','c'],events:[0,1]},{sensors:['x','y'],events:[1]}]}};
+ const a=card('a'),b=card('b','empty_rate_change',['empty_rate']),c=card('c','empty_rate_change',['flatline']),x=card('x'),shift=card('a','distribution_shift'),file={column:'d',check:'empty_rate',also:[]};
+ const found=S.saOutages(r,{findings:[a,shift,b,c,x],inFile:[file]});
+ assert.equal(found.length,1,'one card of the second group is not a shared outage on the page');
+ assert.deepEqual(found[0].cards,[a,b],'a card with another check, another column or a shift stays apart');
+ const units=S.saOutageUnits([x,a,file,b,c].map(item=>({item})),found);
+ assert.deepEqual(units.map(u=>u.outage?u.cards.map(k=>k.item):u.item),[x,[a,b],file,c],'in the place of its first card, nothing lost');
+ assert.equal(S.saOutageLine(found[0]),'a, b have no values in the same records: 11–40; 60–1,070.');
+ assert.ok(S.saOutageLine({events:[event(1,9,'all'),event(1,9),event(1,9),event(1,9)],cards:[a,b]}).endsWith('1–9; 1–9; 1–9 ….'));
+ for(const old of [undefined,{},{outage:null}])assert.deepEqual(S.saOutages(old,{findings:[a,b],inFile:[]}),[],'saved before the evidence was kept');
+ assert.deepEqual(S.saEvidence({outage:r.outage}),{outage:r.outage});
+ console.log('shared outage cards verified.');
+}
 {// Earlier judged analyses with findings like these (aegisflow_dr.cases): token names and the summary line.
  const S=require('./sensor.js'),assert=require('assert');
  assert.equal(S.saCaseToken('check:distribution_shift@temp_c'),'Distribution shift · temp_c');

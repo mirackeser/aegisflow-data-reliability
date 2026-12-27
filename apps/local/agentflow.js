@@ -106,6 +106,7 @@ function afClaim(claim,mechanisms={}){
   case 'a21.lag':return {key:'af.c.a21.lag',params:{a:p.a,b:p.b,lag:p.current_lag,ref:p.reference_lag}};
   case 'a21.relation':return {key:'af.c.a21.relation',params:{a:p.a,b:p.b,record:p.record}};
   case 'a21.twin':return !p.agrees&&!p.departs?{key:'af.c.a21.twin.none',params:{of:p.sensors}}:p.isolated?{key:'af.c.a21.twin.isolated',params:{column:p.isolated}}:p.departs?{key:'af.c.a21.twin.unclear',params:{n:p.departs}}:{key:'af.c.a21.twin.agrees',params:{n:p.agrees}};
+  case 'a21.outage':return {key:'af.c.a21.outage',params:{n:p.sensors,record:p.record,to:p.to}};
   case 'a21.pair':return p.broken?{key:'af.c.a21.pair',params:{a:p.a,b:p.b,before:p.reference_r,after:p.current_r}}:null;
   case 'a30.sensor_summary':return p.corrections?{key:'af.c.a30.some',params:{n:p.corrections}}:{key:'af.c.a30.none',params:{}};
   case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract')+(p.from_record>1?'_from':''),params:{column:p.column,value:p.value,from:p.from_record}};

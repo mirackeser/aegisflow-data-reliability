@@ -508,7 +508,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saEvidence,saKeep,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -567,7 +567,7 @@ async function saAnalyse(refs,file,asOf,example=null){
    request('/api/profile','POST',await file.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}),
    // Change points, drift and sensor relations inside the file: extra evidence, so the analysis goes on without it.
    request('/api/baselines/segments','POST',JSON.stringify({...body,references_b64}),JSON_HEADERS).then(v=>v,()=>null)]);
-  const segments=inside?.segments||null,relations=inside?.relations||null,counterfactual=inside?.counterfactual||null,twin=inside?.twin||null,profiles=inside?.profiles||null,variation=inside?.variation||null,cases=inside?.cases||null;
+  const segments=inside?.segments||null,relations=inside?.relations||null,counterfactual=inside?.counterfactual||null,twin=inside?.twin||null,profiles=inside?.profiles||null,variation=inside?.variation||null,outage=inside?.outage||null,cases=inside?.cases||null;
   // The references' own spikes and shifts, at the same sensitivity, so the new file's are judged against normal behaviour.
   const refRates=saRefRates(await Promise.all(refs.map(async f=>request('/api/profile','POST',await f.arrayBuffer(),{'Content-Type':'text/csv','X-Sensitivity':saSens}))));
   const record=investigation.investigation;
@@ -581,7 +581,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile)),...saRuleHits(relations)],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records,relations):null;
-  result={model,record,profile,segments,relations,twin,profiles,variation,counterfactual,cases,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
+  result={model,record,profile,segments,relations,twin,profiles,variation,outage,counterfactual,cases,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
    comparison,refHeader,curHeader,health,series,net,codes,summary:saSummary(model,health,curTable,curHeader,refTables,segments,inside?.signature||null),savedId:null,savedAt:null};
   const odd=saTwinOnly(result,model,saSegmentOnlyColumns(result,model));
   if(odd&&result.summary.columns.some(c=>c.name===odd))result.summary.twin=odd;  // the history shows it as a change to review
@@ -1041,10 +1041,10 @@ async function saDigests(files,names){
    sha256:[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')})));
  }catch{return [];}
 }
-// The evidence beside the fixed checks (change points, relations, twin, usual level, the references' own variation) and
-// the relation map. It is saved with the analysis, so a reopened result reads the same as on the day it was made; a
+// The evidence beside the fixed checks (change points, relations, twin, usual level, the references' own variation,
+// shared outages) and the relation map. It is saved with the analysis, so a reopened result reads the same as on the day it was made; a
 // result too large for the store is saved without it.
-const SA_EVIDENCE=['segments','relations','counterfactual','twin','profiles','variation','net'],SA_VIEW_BYTES=650000;
+const SA_EVIDENCE=['segments','relations','counterfactual','twin','profiles','variation','outage','net'],SA_VIEW_BYTES=650000;
 function saEvidence(r){return Object.fromEntries(SA_EVIDENCE.filter(k=>r?.[k]).map(k=>[k,r[k]]));}
 function saKeep(view,r,limit=SA_VIEW_BYTES){
  const full={...view,evidence:saEvidence(r)};
@@ -1358,13 +1358,14 @@ function saVerdict(r){
     h('p',{class:'sa-verdict-x',text:t(review?(moved.length?'sa.verdict.segments':lags.length?'sa.verdict.lag':apartOnly?'sa.verdict.context':r.twin?'sa.verdict.twin':'sa.verdict.twin.saved'):saVerdictKey(m),{list:odd?snName(odd):apart.map(snName).join(', ')})}),
     m.inFile.length?h('p',{class:'sa-split',text:t('sa.split',{diff:N(m.differences),file:N(m.inFile.length)})}):null,
     m.usual?.length?h('div',{class:'sa-split sa-usual'},h('p',{text:t('sa.usual.rule')}),h('ul',{},m.usual.map(u=>h('li',{text:saUsualText(u)})))):null,
+    ...saOutages(r,m).map(o=>h('p',{class:'sa-split sa-together',text:t(o.cards.length===m.problems?'sa.out.verdict.all':'sa.out.verdict',{n:N(o.cards.length),of:N(m.problems??m.count)})})),
     together.length?h('p',{class:'sa-split sa-together',text:t(together.length===1?'sa.together.single':'sa.together',{list:together.map(snName).join(', ')})}):null,
     same.sensors.length?h('p',{class:'sa-split sa-together',text:t('sa.context.same',{list:same.sensors.map(snName).join(', ')})}):null,
     spread.length?h('p',{class:'sa-split sa-together',text:t('sa.spread.same',{list:spread.map(snName).join(', ')})}):null,
     apart.length&&!apartOnly?h('p',{class:'sa-split',text:t('sa.context.apart',{list:apart.map(snName).join(', ')})}):null,
     saDirtyShown(m).length?h('p',{class:'sa-split sa-dirty',text:t('sa.dirty',{list:saDirtyShown(m).map(snName).join(', ')})}):null,
     saCodesWithoutCard(r.codes,m).length?h('p',{class:'sa-split sa-code',text:t('sa.codes.other',{list:saCodesWithoutCard(r.codes,m).map(c=>snName(c.column)+': '+saCodeItems([c])).join('; ')})}):null,
-    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+(lagOnly?t('sa.do.lag',{list:lags.map(p=>snName(p.b)).join(', ')}):twinOnly?t('sa.do.twin',{list:snName(odd)}):apartOnly?t('sa.do.context',{list:apart.map(snName).join(', ')}):!odd&&!apart.length&&!lags.length&&same.sensors.length&&saAllTogether(r,m,[...together,...explained])?t('sa.do.context.same'):!odd&&!apart.length&&!lags.length&&saAllTogether(r,m)?t('sa.do.together'):!odd&&!apart.length&&!lags.length&&spread.length&&saAllTogether(r,m,[...spread,...together,...explained])?t('sa.do.spread',{list:spread.map(snName).join(', ')}):t(saNextAction(m,moved),{list:moved.map(snName).join(', ')}))})),
+    h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+(saOutages(r,m).some(o=>o.cards.length===m.problems)?t('sa.out.do'):lagOnly?t('sa.do.lag',{list:lags.map(p=>snName(p.b)).join(', ')}):twinOnly?t('sa.do.twin',{list:snName(odd)}):apartOnly?t('sa.do.context',{list:apart.map(snName).join(', ')}):!odd&&!apart.length&&!lags.length&&same.sensors.length&&saAllTogether(r,m,[...together,...explained])?t('sa.do.context.same'):!odd&&!apart.length&&!lags.length&&saAllTogether(r,m)?t('sa.do.together'):!odd&&!apart.length&&!lags.length&&spread.length&&saAllTogether(r,m,[...spread,...together,...explained])?t('sa.do.spread',{list:spread.map(snName).join(', ')}):t(saNextAction(m,moved),{list:moved.map(snName).join(', ')}))})),
     h('p',{class:'sa-chosen'},h('span',{text:t('sa.chosen',{ref:r.refNames.join(', '),file:r.fileName})}),r.example?chip(t('sa.example.tag'),'info'):null),
     r.notes?.length?h('ul',{class:'sa-notes'},r.notes.map(n=>h('li',{},saIcon('info'),h('span',{text:saNoteText(n)})))):null,
     saSavedNote(r))),
@@ -1553,6 +1554,41 @@ function saSpreadLine(r,column){
 function saSpreadNote(r,column){
  const text=saSpreadLine(r,column);
  return text&&h('div',{class:'sa-cf-note'},h('p',{text}),h('p',{class:'hint',text:t('sa.spread.x')}));
+}
+// ---------- sensors that went silent together (aegisflow_dr.outage) ----------
+// The problem cards for empty values that belong to one shared outage, two or more in each: [{group, events, cards}].
+// A card that also breaks another check stays on its own.
+const saEmptyCard=c=>[c.observation?.check??c.check,...(c.also||[])].every(k=>k==='empty_rate'||k==='empty_rate_change');
+function saOutages(r,m){
+ const cards=[...m.findings,...m.inFile].filter(c=>saEmptyCard(c)&&!saIsChange(c));
+ return (r?.outage?.groups||[]).map(group=>({group,events:group.events.map(i=>r.outage.events[i]),
+  cards:cards.filter(c=>group.sensors.includes(c.observation?.column??c.column))})).filter(o=>o.cards.length>1);
+}
+// The problem list with the cards of one outage put together, in the place of the first of them.
+function saOutageUnits(problems,outages){
+ const of=new Map(outages.flatMap(o=>o.cards.map(c=>[c,o]))),seen=new Set(),out=[];
+ for(const c of problems){
+  const o=of.get(c.item);
+  if(!o)out.push(c);
+  else if(!seen.has(o)){seen.add(o);out.push({outage:o,cards:problems.filter(x=>of.get(x.item)===o)});}
+ }
+ return out;
+}
+function saOutageLine(o){
+ const spans=o.events.map(e=>N(e.first_record)+'–'+N(e.last_record)+(e.from&&e.to?` (${when(e.from)} – ${when(e.to)})`:'')).slice(0,3);
+ return t(o.events.some(e=>e.scope==='all')?'sa.out.all':'sa.out.some',{n:N(o.cards.length),list:o.cards.map(c=>snName(c.observation?.column??c.column)).join(', '),
+  records:spans.join('; ')+(o.events.length>3?' …':'')});
+}
+function saOutageCard(u,i){
+ return h('li',{class:'sa-finding sa-outage'},
+  h('div',{class:'sa-finding-head'},h('span',{class:'sa-n',text:t('sa.finding.n',{n:N(i+1)})}),
+   h('span',{class:'sa-check'},h('span',{text:t('sa.out.name')})),chip(t('sa.out.tag',{n:N(u.cards.length)}),'warn')),
+  h('h3',{class:'sa-headline',text:t('sa.out.title',{n:N(u.cards.length)})}),
+  h('p',{text:saOutageLine(u.outage)}),
+  h('p',{class:'hint',text:t('sa.out.x')}),
+  h('p',{class:'sa-do'},h('strong',{text:t('sa.do.title')}),h('span',{text:' '+t('sa.out.do')})),
+  h('details',{class:'sa-more',open:saPrinting||null},h('summary',{text:t('sa.out.more',{n:N(u.cards.length)})}),
+   h('ol',{class:'sa-finding-list'},u.cards.map((c,k)=>c.make(k)))));
 }
 // ---------- a new reference set after a false alarm (aegisflow_dr.adaptive) ----------
 // When the person marks a result a false alarm (the process really changed), the page offers a new reference set:
@@ -1898,7 +1934,8 @@ function saFindings(r){
   ...(()=>{
    // Definite problems first and open; changes to review after them, folded with their count in the summary.
    const all=[...r.model.findings.map(item=>({item,make:i=>saFinding(item,i,r,byId,obsById)})),...r.model.inFile.map(p=>({item:p,make:i=>saInFileCard(p,i,r)}))];
-   const problems=all.filter(c=>!saIsChange(c.item)),changes=all.filter(c=>saIsChange(c.item));
+   const cards=all.filter(c=>!saIsChange(c.item)),changes=all.filter(c=>saIsChange(c.item));
+   const problems=saOutageUnits(cards,saOutages(r,r.model)).map(u=>u.outage?{make:i=>saOutageCard(u,i)}:u);
    return [problems.length?h('ol',{class:'sa-finding-list'},problems.slice(0,SA_TOP).map((c,i)=>c.make(i))):h('p',{class:'sa-none',text:t('sa.findings.noproblem')}),
     problems.length>SA_TOP?h('details',{class:'sa-fold sa-more-findings',open:saPrinting||null},h('summary',{text:t('sa.findings.more',{n:N(problems.length-SA_TOP)})}),
      h('ol',{class:'sa-finding-list',start:String(SA_TOP+1)},problems.slice(SA_TOP).map((c,i)=>c.make(i+SA_TOP)))):null,

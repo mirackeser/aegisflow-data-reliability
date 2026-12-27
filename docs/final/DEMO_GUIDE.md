@@ -92,6 +92,12 @@ kayıt içinde en az 3 artmalı". Yeniden analiz et. Sonuç "tutarsız" olur ve 
 Vurgulanacak nokta: hiçbir fizik kuralı koda gömülü değildir, kuralı süreci bilen kişi yazar. Referans da kuralı bozuyorsa
 bulgu sayılmaz, sayfa kuralı gözden geçirmeyi ister. Ölçüm: `docs/evaluation/process-rules.md`.
 
+**Ortak kesinti (yaklaşık 1 dk).** Referans `docs/demo/sentetik_kesinti_referans.csv`, yeni dosya
+`docs/demo/sentetik_kesinti_cihaz.csv`. Yedi sensörün yedisi de boş değer kontrolünden kalır, ama sayfa yedi ayrı arıza
+yerine tek kart gösterir: "7 sensör aynı anda sustu", 52–118. kayıtlar. "7 bulguyu tek tek göster" ile bulguların hepsi
+açılır, hiçbiri silinmemiştir. Vurgulanacak nokta: bu özellik gerçek veri ölçümünden doğdu. UCI verisinde okunacak sorun
+sayısı 131'den 90'a indi. Ölçüm: `docs/evaluation/shared-outages.md`.
+
 **Sensör ikizi (yaklaşık 2 dk).** Referans `docs/demo/sentetik_ikiz_referans.csv`, yeni dosya
 `docs/demo/sentetik_ikiz_ariza.csv`. Sabit kontrollerin hiçbiri sorun bulmaz, ama sonuç "İncelenmesi gereken 1 değişim var"
 der. **Sensör ikizi** kutusunda "Uyumsuz olan temp_c" yazar: 181–400. kayıtlarda diğer iki sensöre göre olması gerekenden

@@ -36,6 +36,8 @@ QUOTED = (
     ("real-data-second-looks.md", "the flags fall from 121 to 118, with three from 90 to 79", "tek referansla 121'den 118'e, üç referansla 90'dan 79'a"),
     ("real-data-second-looks.md", "in 10 of 100 faults on one sensor", "100 hatanın yalnız 10'unda bozuk sensörün adını"),
     ("real-data-second-looks.md", "that was the faulty one in 10 of 11", "11 durumun 10'unda ad doğruydu"),
+    ("shared-outages.md", "| Problems to read, all windows | 131 | 90 |", "Okunacak sorun sayısı 131'den 90'a indi"),
+    ("shared-outages.md", "never put into a shared outage (0 of 165, 0–2%)", "165 tek sensör kesintisinin hiçbiri"),
     ("reference-variation.md", "| Full system | 744/750 (98–100%) | 584/750 (75–81%) | 10/60 (9–28%) |", "60 sağlam dosyanın 10'undan 5'ine"),
     ("reference-variation.md", "| With the references' own variation | 739/750 (97–99%) | 647/750 (84–89%) | 5/60 (4–18%) |", "744'ten 739'a"),
     ("reference-variation.md", "| process change | no | – | 12/100 (7–20%) |", "100 dosyanın 12'sinde yanlış öneri"),

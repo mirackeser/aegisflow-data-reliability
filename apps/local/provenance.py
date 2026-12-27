@@ -18,7 +18,7 @@ PREFIX = {"aegis": "urn:aegisflow:", "prov": "http://www.w3.org/ns/prov#",
 SECTIONS = ("entity", "activity", "agent", "used", "wasGeneratedBy", "wasAssociatedWith", "wasAttributedTo",
             "wasDerivedFrom")
 # The evidence the page kept beside the fixed checks; the export names it, the numbers stay in the analysis.
-EVIDENCE = ("segments", "relations", "counterfactual", "twin", "profiles", "variation")
+EVIDENCE = ("segments", "relations", "counterfactual", "twin", "profiles", "variation", "outage")
 REVIEW_WORDS = {"confirmed": "real problem", "false_alarm": "false alarm", "checking": "being checked"}
 
 

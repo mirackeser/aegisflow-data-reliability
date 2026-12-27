@@ -16,6 +16,9 @@ flow follows the pump 12 records late from one pump start on: a declared process
 ``sentetik_ikiz_referans.csv`` is a generated machine (``aegisflow_dr.twin_eval``) with two new files: in
 ``sentetik_ikiz_ariza.csv`` temp_c alone reads half a standard deviation high from record 183 on, in
 ``sentetik_ikiz_surec.csv`` the load of the machine rises and every sensor is right: the sensor twin tells them apart.
+
+``sentetik_kesinti_referans.csv`` has seven generated sensors (``aegisflow_dr.outage_eval``). In
+``sentetik_kesinti_cihaz.csv`` all seven are empty over the same records: seven findings, one shared outage.
 ``sentetik_baglam_referans.csv`` holds six healthy days in which temp_c follows the hour and current_a an operating mode.
 In ``sentetik_baglam_ariza.csv`` temp_c reads 1.5 higher from the third day on, hidden by its daily cycle; in
 ``sentetik_baglam_mod.csv`` the machine only runs longer. The context profile tells them apart. Run from the repository root:
@@ -159,6 +162,18 @@ def build_context():
     return [_context_file("referans", 6), _context_file("ariza", 4, offset_from=576), _context_file("mod", 4, busy=0.92)]
 
 
+OUTAGE_GROUP = 43  # not one of the measured groups
+OUTAGE_TARGETS = [ROOT / "docs" / "demo" / ("sentetik_kesinti_%s.csv" % name) for name in ("referans", "cihaz")]
+
+
+def build_outage():
+    """A healthy file of seven sensors and one in which all of them stop at once."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from aegisflow_dr import methods_eval, outage_eval
+    return [methods_eval.csv_bytes(outage_eval.healthy(OUTAGE_GROUP, 0), 0),
+            methods_eval.csv_bytes(outage_eval.current(OUTAGE_GROUP, "device")[0], 3)]
+
+
 def build_offset():
     """The mid-file offset demo file as bytes."""
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
@@ -177,6 +192,7 @@ if __name__ == "__main__":
     reference, shifted = build_related()
     for target, data in ((TARGET, build()), (OFFSET_TARGET, build_offset()), (RELATED_REFERENCE, reference),
                          (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling()),
-                             *zip(TWIN_TARGETS, build_twin()), *zip(CONTEXT_TARGETS, build_context())):
+                             *zip(TWIN_TARGETS, build_twin()), *zip(CONTEXT_TARGETS, build_context()),
+                             *zip(OUTAGE_TARGETS, build_outage())):
         target.write_bytes(data)
         print(target.name, len(data))
