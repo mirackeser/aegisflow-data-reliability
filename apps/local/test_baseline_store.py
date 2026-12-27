@@ -160,7 +160,7 @@ class StoreTests(unittest.TestCase):
         self.store.save("plant", references)
         from aegisflow_dr import relations as rl
         result = self.store.segments("plant", current, list(references))
-        self.assertEqual(set(result), {"name", "segments", "relations", "counterfactual", "signature"})
+        self.assertEqual(set(result), {"name", "segments", "relations", "counterfactual", "twin", "signature"})
         from aegisflow_dr import baseline as bl, cases, counterfactual as cf
         from aegisflow_dr.hypotheses import investigate as inv
         self.assertEqual(result["signature"], cases.signature(bl.compare(self.store.get("plant"), current),
@@ -168,6 +168,8 @@ class StoreTests(unittest.TestCase):
         self.assertIn("mechanism:calibration_offset@temp_c", result["signature"])
         self.assertEqual(result["counterfactual"], cf.explain(self.store.get("plant"), current,
                                                               bl.compare(self.store.get("plant"), current), result["segments"]))
+        from aegisflow_dr import twin
+        self.assertEqual(result["twin"], twin.describe(list(references), current))
         self.assertEqual(result["segments"], sg.describe(self.store.get("plant"), current, list(references)))
         described = rl.describe(list(references), current)
         from aegisflow_dr.hypotheses import investigate

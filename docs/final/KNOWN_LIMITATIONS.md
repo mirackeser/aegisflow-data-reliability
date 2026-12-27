@@ -63,6 +63,10 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   rule that the references keep counts as a problem. The measurement (`docs/evaluation/process-rules.md`) uses generated
   data and rules written by the authors, so it is a best case. The agents do not read the
   declared rules; only the page's fixed checks do.
+- **Sensor twin and what-if** (`docs/evaluation/sensor-twin.md`). This is a data twin of the sensors, not a digital twin of
+  a plant. It needs sensors that go together in the references, and at least three of them to say which one is wrong. The
+  what-if answer is what the references showed at that level: it was wrong in all 80 cases where one sensor was moved by
+  hand. Its interval covers the slope only and held the real level in 59 of 80 answers. Generated data only.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
 - **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not

@@ -117,6 +117,17 @@ class AnalysisStoreTests(unittest.TestCase):
             with self.assertRaises(InputRejected, msg=str(bad)):
                 store.save(analysis(summary={**analysis()["summary"], "signature": bad}))
 
+    def test_the_sensor_the_twin_singled_out_is_kept_and_must_be_a_column(self):
+        store = AnalysisStore(self.tmp.name)
+        summary = analysis()["summary"]
+        name = summary["columns"][0]["name"]
+        saved = store.save(analysis(summary={**summary, "twin": name}))
+        self.assertEqual(store.get(saved["id"])["summary"]["twin"], name)
+        self.assertNotIn("twin", store.get(store.save(analysis(file="b.csv"))["id"])["summary"])
+        for bad in ("no_such_column", None, 5, [name]):
+            with self.assertRaises(InputRejected, msg=str(bad)):
+                store.save(analysis(summary={**summary, "twin": bad}))
+
     def test_oldest_drop_out_at_the_limit(self):
         store = AnalysisStore(self.tmp.name, limit=3)
         ids = [store.save(analysis(file="f%d.csv" % i))["id"] for i in range(5)]

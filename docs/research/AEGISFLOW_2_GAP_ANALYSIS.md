@@ -58,3 +58,12 @@ changed after a measurement.
   be tested honestly. Real company data needs the owner's and the company's approval.
 - **Isolation Forest, LOF, public industrial datasets**: new dependency or download; asked for separately.
 - **More agents**: the new duties fit existing roles (A21, A09).
+
+## State on 2026-12-27
+
+The text above is the state of Phase 0. Since then all eight modules were built, each with its own measurement in
+[`docs/evaluation/README.md`](../evaluation/README.md). The optional sensor twin with its what-if question was added last,
+after the relation and rule modules were measured ([sensor-twin.md](../evaluation/sensor-twin.md)).
+
+Still open from the proposal: one comparison of all methods under identical conditions, Isolation Forest and LOF as
+comparison methods, and daily, weekly or seasonal reference profiles.
