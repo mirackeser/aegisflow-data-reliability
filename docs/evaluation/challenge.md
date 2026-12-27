@@ -68,6 +68,79 @@ went from 0 to 18 proposals, all cleared on the copy; healthy files, drifts and 
 - **Scattered empty values** at 40 of 400 records are often within the reference's normal empty rate, so 10 of the 26
   rounds are missed.
 
+## Three more fault kinds (2026-12-27)
+
+The panel now also offers an **intermittent** offset (20 records on, 20 off), a **replaced** sensor (wider swing, 1 sd
+lower) and an **offset with six spikes**. "The same fault on two sensors" plants one fault on two sensors from the same
+record on, as a shared supply or logger would. A late sensor clock is not offered: the sensors of the example file do not
+depend on each other, so a delay would leave no trace there. It has its own demo files.
+
+For the three new kinds, "right explanation" was fixed before the first run. Intermittent: a level shift, spikes, a
+distribution shift or more noise. Replaced: a change point, a level shift or a distribution shift. Offset with spikes:
+both "calibration offset" and a spike finding.
+
+**First run** (240 rounds, seed 50000000): found 224, right explanation 182. The offset with spikes was found in 25 of 25
+rounds but explained in none. The spread probe used the plain standard deviation, and six spikes of 8 sd widen it by
+about 40%, so the offset no longer looked like one. The probe now sets a few far values aside (at most 5% of a segment)
+and records how many. On the same rounds the explanation went from 0 to 17 of 25; no other row changed. The held-out
+hypothesis measurement, the multi-fault measurement and the method comparison gave the same results before and after.
+
+**New seed after the change** (240 rounds, seed 53000000, not looked at before):
+
+| Fault | Rounds | Found | Only that sensor | Right explanation | Start within 5 | Points |
+|---|---|---|---|---|---|---|
+| offset | 15 | 15/15 (100%) | 15/15 (100%) | 11/15 (73%) | 15/15 (100%) | 56/60 |
+| unit | 27 | 27/27 (100%) | 27/27 (100%) | 27/27 (100%) | 27/27 (100%) | 108/108 |
+| noise | 20 | 20/20 (100%) | 20/20 (100%) | 12/20 (60%) | not asked | 52/60 |
+| stuck | 23 | 23/23 (100%) | 23/23 (100%) | 20/23 (87%) | not asked | 66/69 |
+| gap | 17 | 15/17 (88%) | 15/17 (88%) | 14/17 (82%) | not asked | 44/51 |
+| scattered | 18 | 11/18 (61%) | 11/18 (61%) | 11/18 (61%) | not asked | 33/54 |
+| spike | 26 | 26/26 (100%) | 26/26 (100%) | 26/26 (100%) | not asked | 78/78 |
+| drift | 25 | 25/25 (100%) | 25/25 (100%) | 25/25 (100%) | not asked | 75/75 |
+| intermittent | 22 | 22/22 (100%) | 22/22 (100%) | 16/22 (73%) | not asked | 60/66 |
+| replacement | 23 | 23/23 (100%) | 23/23 (100%) | 23/23 (100%) | 19/23 (83%) | 88/92 |
+| offset_spike | 24 | 24/24 (100%) | 24/24 (100%) | 16/24 (67%) | 23/24 (96%) | 87/96 |
+| **all** | 240 | 231/240 (96%) | 231/240 (96%) | 201/240 (84%) | 84/89 (94%) | 747/809 |
+
+The explanation still fails for small offsets: with 1 sd it was right in 3 of 9 rounds, with 2 or 3 sd in 13 of 15.
+
+**Two different faults on two sensors** (60 rounds, seed 54000000). Both found: 52 of 60.
+
+| Fault kind | Faults | Found | Right explanation | Start within 5 |
+|---|---|---|---|---|
+| offset | 15 | 15/15 (100%) | 14/15 (93%) | 15/15 (100%) |
+| unit | 10 | 10/10 (100%) | 10/10 (100%) | 10/10 (100%) |
+| noise | 16 | 16/16 (100%) | 9/16 (56%) | not asked |
+| stuck | 9 | 9/9 (100%) | 8/9 (89%) | not asked |
+| gap | 7 | 4/7 (57%) | 3/7 (43%) | not asked |
+| scattered | 10 | 5/10 (50%) | 5/10 (50%) | not asked |
+| spike | 10 | 10/10 (100%) | 10/10 (100%) | not asked |
+| drift | 13 | 13/13 (100%) | 13/13 (100%) | not asked |
+| intermittent | 11 | 11/11 (100%) | 9/11 (82%) | not asked |
+| replacement | 13 | 13/13 (100%) | 13/13 (100%) | 12/13 (92%) |
+| offset_spike | 6 | 6/6 (100%) | 4/6 (67%) | 6/6 (100%) |
+| **all faults** | 120 | 112/120 (93%) | 98/120 (82%) | 43/44 (98%) |
+
+**The same fault on two sensors** (60 rounds, seed 55000000). Both found: 56 of 60.
+
+| Fault kind | Faults | Found | Right explanation | Start within 5 |
+|---|---|---|---|---|
+| offset | 12 | 12/12 (100%) | 11/12 (92%) | 12/12 (100%) |
+| unit | 12 | 12/12 (100%) | 12/12 (100%) | 12/12 (100%) |
+| noise | 8 | 8/8 (100%) | 6/8 (75%) | not asked |
+| stuck | 4 | 4/4 (100%) | 4/4 (100%) | not asked |
+| gap | 22 | 14/22 (64%) | 14/22 (64%) | not asked |
+| spike | 10 | 10/10 (100%) | 10/10 (100%) | not asked |
+| drift | 10 | 10/10 (100%) | 10/10 (100%) | not asked |
+| intermittent | 8 | 8/8 (100%) | 8/8 (100%) | not asked |
+| replacement | 16 | 16/16 (100%) | 16/16 (100%) | 15/16 (94%) |
+| offset_spike | 18 | 18/18 (100%) | 9/18 (50%) | 17/18 (94%) |
+| **all faults** | 120 | 112/120 (93%) | 100/120 (83%) | 56/58 (97%) |
+
+The analysis scores each sensor on its own and does not claim a common cause.
+
+Seeds of runs before 2026-12-27 drew from eight fault kinds, so with the present version they give other rounds.
+
 ## Limits
 
 - Synthetic data only: one healthy file, three sensors, one reference file. The labels exist because the faults were

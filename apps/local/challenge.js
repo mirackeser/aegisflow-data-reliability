@@ -6,7 +6,8 @@
 'use strict';
 
 // Fault kinds, the size choices of each and the catalog mechanism a fixed probe should support for it (null: no
-// mechanism, the fault is judged by the check that names it).
+// mechanism, the fault is judged by the check that names it). ``any``: one of these answers is the right explanation;
+// ``all``: every one of them is needed, for a fault made of two.
 const CH_FAULTS={
  offset:{sizes:[1,2,3],mechanism:'calibration_offset',start:true},
  unit:{sizes:[10],mechanism:'unit_change',start:true},
@@ -15,9 +16,12 @@ const CH_FAULTS={
  gap:{sizes:[40,80,120],mechanism:'field_outage',start:false},
  scattered:{sizes:[40,80,120],mechanism:'intermittent_loss',start:false},
  spike:{sizes:[3,6,10],mechanism:null,check:'outlier',start:false},
- drift:{sizes:[1,2,3],mechanism:null,check:'drift',start:false}};
+ drift:{sizes:[1,2,3],mechanism:null,any:['drift','distribution_shift','change'],start:false},
+ intermittent:{sizes:[2,3,4],mechanism:null,any:['level_shift','distribution_shift','outlier','mech:noise_increase'],start:false},
+ replacement:{sizes:[1.5,2],mechanism:null,any:['change','distribution_shift','level_shift'],start:true},
+ offset_spike:{sizes:[1,2,3],mechanism:null,all:['mech:calibration_offset','outlier'],start:true}};
 const CH_KINDS=Object.keys(CH_FAULTS),CH_SENSORS=['temp_c','pressure_kpa','flow_lpm'];
-const CH_START_MIN=100,CH_START_MAX=300,CH_START_TOL=5,CH_SPIKE_SD=8;
+const CH_START_MIN=100,CH_START_MAX=300,CH_START_TOL=5,CH_SPIKE_SD=8,CH_BLOCK=20,CH_SPIKES=6;
 
 // A small seeded generator (mulberry32), so a round can be replayed from its seed.
 function chRandom(seed){
@@ -40,6 +44,11 @@ function chSecond(first,seed){
  const kind=chPick(rnd,CH_KINDS),column=chPick(rnd,CH_SENSORS.filter(c=>c!==first.column));
  const size=chPick(rnd,CH_FAULTS[kind].sizes),start=CH_START_MIN+Math.floor(rnd()*(CH_START_MAX-CH_START_MIN+1));
  return {kind,column,size,start,seed:s};
+}
+// The first fault again, from the same record on, on another sensor: what a shared supply or logger does.
+function chTwin(first,seed){
+ const s=(seed^0x7f4a7c15)>>>0;
+ return {...first,column:chPick(chRandom(s),CH_SENSORS.filter(c=>c!==first.column)),seed:s};
 }
 // Plant every fault of the round in turn; ``sds`` holds the reference sd of each fault's sensor.
 function chPlant(header,rows,truths,sds){return truths.reduce((out,truth,i)=>chInject(header,out,truth,sds[i]),rows);}
@@ -74,6 +83,11 @@ function chInject(header,rows,fault,refSd){
  else if(k==='scattered'){const picks=chSample(rnd,n,s);for(const i of picks)out[i][col]='';}
  else if(k==='spike'){const picks=chSample(rnd,n,s);for(const i of picks){const x=value(i);if(x!==null)set(i,x+(rnd()<0.5?-1:1)*CH_SPIKE_SD*refSd);}}
  else if(k==='drift'){const len=n-from;for(let i=from;i<n;i++){const x=value(i);if(x!==null)set(i,x+s*refSd*(i-from+1)/len);}}
+ else if(k==='intermittent'){for(let i=from;i<n;i++){const x=value(i);if(x!==null&&Math.floor((i-from)/CH_BLOCK)%2===0)set(i,x+s*refSd);}}
+ else if(k==='replacement'){const xs=rows.map(r=>chNum(r[col])).filter(v=>v!==null),m=xs.reduce((a,b)=>a+b,0)/xs.length;
+  for(let i=from;i<n;i++){const x=value(i);if(x!==null)set(i,m-refSd+s*(x-m));}}
+ else if(k==='offset_spike'){for(let i=from;i<n;i++){const x=value(i);if(x!==null)set(i,x+s*refSd);}
+  for(const i of chSample(rnd,n,CH_SPIKES)){const x=value(i);if(x!==null)set(i,x+(rnd()<0.5?-1:1)*CH_SPIKE_SD*refSd);}}
  else throw new Error('ch.err.kind');
  return out;
 }
@@ -105,7 +119,7 @@ function chScore(truth,r,planted=[truth.column]){
  const answer=chAnswer(r),said=answer.get(truth.column)||new Set(),spec=CH_FAULTS[truth.kind];
  const others=[...answer.keys()].filter(c=>!planted.includes(c));
  const found=said.size>0;
- const explained=spec.mechanism?said.has('mech:'+spec.mechanism):spec.check==='drift'?said.has('drift')||said.has('distribution_shift')||said.has('change'):said.has(spec.check);
+ const explained=spec.mechanism?said.has('mech:'+spec.mechanism):spec.any?spec.any.some(x=>said.has(x)):spec.all?spec.all.every(x=>said.has(x)):said.has(spec.check);
  const cp=(r.segments?.columns||[]).find(c=>c.column===truth.column)?.change;
  const place=spec.start?(cp&&cp.evidence==='strong'&&Number.isInteger(cp.record)?{at:cp.record,off:Math.abs(cp.record-truth.start)}:null):undefined;
  const start=place===undefined?null:!!place&&place.off<=CH_START_TOL;
@@ -137,7 +151,7 @@ function chFields(){
   size.replaceChildren(...['secret',...sizes].map(v=>h('option',{value:String(v),text:v==='secret'?t('ch.secret'):t('ch.size.'+kind.value,{n:N(v)})})));
   size.disabled=kind.value==='secret';};
  kind.onchange=fill;fill();
- const count=h('select',{id:'ch-count'},['1','2'].map(v=>h('option',{value:v,text:t('ch.count.'+v)})));
+ const count=h('select',{id:'ch-count'},['1','2','same'].map(v=>h('option',{value:v,text:t('ch.count.'+v)})));
  chInputs={kind,column,size,count,fill};return chInputs;
 }
 function chRelabel(){
@@ -151,7 +165,7 @@ async function chStart(){
  if(saBusy||!requireSession())return;
  const f=chFields(),seed=(Date.now()^Math.floor(Math.random()*4294967296))>>>0;
  const truth=chChoose({kind:f.kind.value,column:f.column.value,size:f.size.value},seed);
- const truths=f.count.value==='2'?[truth,chSecond(truth,seed)]:[truth];
+ const truths=f.count.value==='2'?[truth,chSecond(truth,seed)]:f.count.value==='same'?[truth,chTwin(truth,seed)]:[truth];
  chError='';
  let ref,file;
  try{
@@ -162,7 +176,7 @@ async function chStart(){
   const n=chRounds.length+1,name='meydan_okuma_'+n+'.csv';
   ref=new File([refText],'reference.csv',{type:'text/csv'});
   file=new File([chCsv(base.header,chPlant(base.header,base.rows,truths,sds))],name,{type:'text/csv'});
-  chRound={truth,truths,name,revealed:false,score:null,kindChosen:f.kind.value!=='secret',columnChosen:f.column.value!=='secret'};
+  chRound={truth,truths,same:f.count.value==='same',name,revealed:false,score:null,kindChosen:f.kind.value!=='secret',columnChosen:f.column.value!=='secret'};
   chRounds.push(chRound);
  }catch{chError='ch.err.start';render();return;}
  saChanged();
@@ -208,7 +222,7 @@ function chResultPanel(r){
     h('ul',{class:'ch-score'},row('found',f.items.found),row('explained',f.items.explained,expect(x)),row('start',f.items.start,placeOf(x,f))));}),
   h('ul',{class:'ch-score'},row('sensors',s.items.sensor,s.others.length?t('ch.others',{list:s.others.map(snName).join(', ')}):null)),
   h('p',{class:'ch-points',text:t('ch.points',{points:N(s.points),of:N(s.of)})}),
-  h('p',{class:'hint',text:t('ch.honest.two')}));
+  h('p',{class:'hint',text:t(chRound.same?'ch.honest.same':'ch.honest.two')}));
  const placeNote=s.place?t('ch.place',{at:N(s.place.at),start:N(truth.start),off:N(s.place.off)}):s.items.start===false?t('ch.place.none',{start:N(truth.start)}):null;
  return h('section',{class:'panel ch-result'},head,
   h('p',{class:'ch-truth'},h('strong',{text:t('ch.truth')}),' ',h('span',{text:chTruthText(truth)})),
@@ -222,4 +236,4 @@ function chResultPanel(r){
 }
 
 if(typeof module!=='undefined')module.exports={CH_FAULTS,CH_KINDS,CH_SENSORS,CH_START_MIN,CH_START_MAX,CH_START_TOL,CH_SPIKE_SD,
- chRandom,chChoose,chSecond,chPlant,chScoreAll,chSd,chInject,chSample,chCsv,chRows,chAnswer,chScore,chTally,chDigits};
+ CH_BLOCK,CH_SPIKES,chRandom,chChoose,chSecond,chTwin,chPlant,chScoreAll,chSd,chInject,chSample,chCsv,chRows,chAnswer,chScore,chTally,chDigits};

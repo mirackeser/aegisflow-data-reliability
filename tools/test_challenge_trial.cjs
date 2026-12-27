@@ -26,5 +26,6 @@ assert.deepStrictEqual(p.all.start,{k:1,n:2});assert.strictEqual(p.all.points,7)
 const pm=T.markdown({faults:2,summary:p});
 assert.ok(pm.includes('| offset | 2 | 1/2 (50%) | 1/2 (50%) | 1/2 (50%) |'));assert.ok(pm.includes('| **all faults** | 4 | 3/4 (75%) |'));
 assert.ok(pm.includes('Both faults found: 1/2 (50%).')&&pm.includes('Points: 7/12.'));
+assert.strictEqual(T.markdown({faults:'same',summary:p}),pm,'rounds with one fault on two sensors use the same table');
 assert.strictEqual(T.SEED,20261228);assert.strictEqual(T.ROUNDS,120);
 console.log('challenge trial summary verified.');

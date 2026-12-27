@@ -144,6 +144,13 @@ kayıttan yakındı ve sağlam sensörlerde hiç not çıkmadı.
 **Arıza sayısı** seçimini "İki arıza" yaparsan ikinci bir arıza gizlice başka bir sensöre eklenir. Her arıza ayrı
 puanlanır. Bir soru daha sorulur: yerleştirilenler dışında bir sensör işaret edildi mi? 120 turluk iki ölçümde 240
 arızanın 218'i ve 225'i bulundu. Bu, tek arızalı oranla aynı düzeyde. Hiçbir turda başka bir sensör işaret edilmedi.
+"İki sensörde aynı arıza" seçimi, ortak bir besleme ya da kayıt cihazı arızası gibi, aynı arızayı aynı kayıttan itibaren
+iki sensöre ekler.
+
+Arıza türleri arasında aralıklı kayma, değiştirilmiş sensör ve "kayma ve sıçrama birlikte" de var. Yeni 240 turda arıza
+231 turda bulundu, 201 turda doğru açıklandı. Kayma ve sıçrama birlikteyken 1 standart sapmalık küçük kayma çoğu zaman
+açıklanamaz (9 turun 3'ü).
+
 Aynı sensörde kalibrasyon kayması ve gürültü birlikte olduğunda sistem yanlış bir açıklama uydurmaz, "Desteklenen aday
 yok" der. Ölçüm: `docs/evaluation/multi-fault.md`.
 

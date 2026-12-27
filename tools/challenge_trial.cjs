@@ -7,7 +7,8 @@
 //   node tools/challenge_trial.cjs [seed] [rounds] [faults] > challenge.json
 //   node tools/challenge_trial.cjs --markdown < challenge.json
 //
-// faults is 1 (default) or 2: a two-fault round plants a second secret fault on another sensor, as the page does.
+// faults is 1 (default), 2 (a second secret fault on another sensor) or same (the same fault on another sensor), as on
+// the page. Runs before 2026-12-27 drew from 8 fault kinds, so their seeds now draw other rounds.
 //
 // Needs `python3 apps/local/workbench.py` on 127.0.0.1:8765 (or AEGIS_BASE). Give the trial its own server and state
 // folder: an analysis made in a browser on the same server replaces the shared baseline. Nothing is written to the
@@ -68,12 +69,12 @@ async function main(seed,rounds,faults=1){
  // the unmodified healthy file once: what the analysis names when nothing was planted
  const clean=C.chAnswer(await analyse(base));
  for(let i=0;i<rounds;i++){
-  const truth=C.chChoose({},seed+i),truths=faults===2?[truth,C.chSecond(truth,seed+i)]:[truth];
+  const truth=C.chChoose({},seed+i),truths=faults===2?[truth,C.chSecond(truth,seed+i)]:faults==='same'?[truth,C.chTwin(truth,seed+i)]:[truth],pair=faults!==1;
   const sds=truths.map(x=>C.chSd(refT.rows.map(r=>r[refT.header.indexOf(x.column)])));
   const result=await analyse(C.chCsv(table.header,C.chPlant(table.header,table.rows,truths,sds)));
-  out.push(faults===2?{truths,score:C.chScoreAll(truths,result)}:{truth,score:C.chScore(truth,result)});
+  out.push(pair?{truths,score:C.chScoreAll(truths,result)}:{truth,score:C.chScore(truth,result)});
  }
- return {version:VERSION,seed,rounds,faults,clean:[...clean.keys()],cases:out,summary:faults===2?summarisePair(out):summarise(out)};
+ return {version:VERSION,seed,rounds,faults,clean:[...clean.keys()],cases:out,summary:faults!==1?summarisePair(out):summarise(out)};
 }
 const pct=r=>r.n?`${r.k}/${r.n} (${Math.round(100*r.k/r.n)}%)`:'not asked';
 function markdownPair(report){
@@ -84,7 +85,7 @@ function markdownPair(report){
   `Rounds: ${a.rounds}. Both faults found: ${pct(a.both)}. No sensor named outside the two planted ones: ${pct(a.sensor)}. Points: ${a.points}/${a.of}.\n`;
 }
 function markdown(report){
- if(report.faults===2)return markdownPair(report);
+ if(report.faults===2||report.faults==='same')return markdownPair(report);
  const head='| Fault | Rounds | Found | Only that sensor | Right explanation | Start within 5 | Points |\n|---|---|---|---|---|---|---|';
  const line=(name,row)=>`| ${name} | ${row.rounds} | ${pct(row.found)} | ${pct(row.sensor)} | ${pct(row.explained)} | ${pct(row.start)} | ${row.points}/${row.of} |`;
  const kinds=C.CH_KINDS.filter(k=>report.summary.by[k]);
@@ -92,6 +93,6 @@ function markdown(report){
 }
 if(require.main===module){
  if(process.argv[2]==='--markdown')process.stdout.write(markdown(JSON.parse(fs.readFileSync(0,'utf8'))));
- else main(Number(process.argv[2])||SEED,Number(process.argv[3])||ROUNDS,Number(process.argv[4])===2?2:1).then(r=>process.stdout.write(JSON.stringify(r,null,1)+'\n'),e=>{console.error(e.message);process.exit(1);});
+ else main(Number(process.argv[2])||SEED,Number(process.argv[3])||ROUNDS,process.argv[4]==='same'?'same':Number(process.argv[4])===2?2:1).then(r=>process.stdout.write(JSON.stringify(r,null,1)+'\n'),e=>{console.error(e.message);process.exit(1);});
 }
 module.exports={summarise,summarisePair,markdown,QUESTIONS,VERSION,SEED,ROUNDS};
