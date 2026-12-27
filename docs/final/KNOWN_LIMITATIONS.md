@@ -59,7 +59,10 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   page says only that neither sensor has one. A stuck sensor gives no relation finding, because a constant stretch has
   no correlation. A clock shift is not called a lag here; the lag search reports it in its own box.
 - **Declared rules** in the sensor dictionary are a person's statement. They are checked as written. When the
-  references break a rule too, the page says the rule may need review; it never changes the rule or the file.
+  references break a rule too, the page says the rule may need review; it never changes the rule or the file. A broken
+  rule that the references keep counts as a problem. The measurement (`docs/evaluation/process-rules.md`) uses generated
+  data and rules written by the authors, so it is a best case. The agents do not read the
+  declared rules; only the page's fixed checks do.
 - **CUSUM** is not used (decided by the project owner); drift is measured with a Theil-Sen slope.
 
 - **Small empty stretches.** 40 empty values in a 400-record file (10%), as one gap or scattered, are usually not

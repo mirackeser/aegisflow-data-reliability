@@ -26,7 +26,8 @@ function saProblem(refs,current){
  return null;
 }
 // Problems inside the new file that need no reference: the profile's findings (a wrong-type value, an isolated jump,
-// timestamps out of order...) and readings outside a sensor's physical limits from the sensor dictionary. They count in
+// timestamps out of order...), readings outside a sensor's physical limits and broken process rules from the sensor
+// dictionary. They count in
 // the verdict like the differences from the reference, so a clean comparison can never hide a broken file. Profile
 // checks the investigation already turned into observations (SA_OBSERVED) are not counted twice, nor an empty-value
 // finding on a column whose empty share the comparison already flagged.
@@ -106,6 +107,13 @@ function saLimitHits(table,labels){
  }
  return out;
 }
+// The declared process rules (relations.py) the new file breaks: a person stated them, so a broken one is a problem like a
+// reading outside a physical limit. A rule the references break too is not counted: then the rule itself needs a review,
+// and the relation evidence says so. ``detail`` keeps the finding, which carries the rule and its numbers.
+function saRuleHits(relations){
+ return (relations?.findings||[]).filter(f=>['physical','temporal','declared_relationship'].includes(f.category)&&!(f.references_broken>0)&&f.references_agree!==false)
+  .map(f=>({check:'process_rule',column:f.sensor,count:f.broken??f.intervals.length,records:(f.records||(f.steps||[]).map(s=>s.record)).slice(0,20),detail:f}));
+}
 // The expected sampling interval of a time column ({column: {interval}} in seconds, in the sensor dictionary). When the
 // file's typical step between readings (the median of the positive steps) is more than SA_INTERVAL_TOL away from it,
 // the file is a problem: the logger runs at another rate than the sensor card says, even when the reference ran at the
@@ -140,7 +148,7 @@ const saVerdictKey=m=>saOnlyChanges(m)?'sa.verdict.changes.x':'sa.verdict.'+m.st
 // checks). Each is a fixed key per check (sa.do.*); nothing is inferred about the cause.
 const SA_DO=['column_missing','column_added','role_change','sampling_interval_change','volume_change','freshness','empty_rate_change',
  'distribution_shift','empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
- 'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval'];
+ 'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval','process_rule'];
 function saNextAction(model,segmentOnly=[]){
  // A definite problem comes first; a change to review only when there is none.
  const cards=[...model.findings,...model.inFile],pick=cards.find(c=>!saIsChange(c))||cards[0];
@@ -451,7 +459,7 @@ function saSeries(name,curTable,refTables){
   runs,emptyCount:cur.empties.length,cs,rs,band,outside,lo,hi};
 }
 // The columns a finding draws as a line chart.
-const SA_IF_CHART=['outlier','level_shift','flatline','physical_limit'];
+const SA_IF_CHART=['outlier','level_shift','flatline','physical_limit','process_rule'];
 function saChartColumns(model){
  return [...new Set([...model.findings.filter(it=>it.observation.column&&(['distribution_shift','empty_rate_change'].includes(it.finding?.check)||(!it.finding&&it.observation.check==='flatline')))
   .map(it=>it.observation.column),...(model.inFile||[]).filter(p=>p.column&&SA_IF_CHART.includes(p.check)).map(p=>p.column)])];
@@ -500,7 +508,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -570,7 +578,7 @@ async function saAnalyse(refs,file,asOf,example=null){
   // every judgement came from the server's checks.
   const [refTables,curTable]=await Promise.all([Promise.all(refs.map(async f=>saParseCsv(await f.text()))),file.text().then(saParseCsv)]);
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
-  const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile))],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
+  const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile)),...saRuleHits(relations)],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records):null;
   result={model,record,profile,segments,relations,counterfactual,cases,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
@@ -738,23 +746,50 @@ async function snSave(form,columns){
  saLabelBusy=false;render();
  document.getElementById('sn-summary')?.focus();
 }
-// ---------- rules between sensors (checked by aegisflow_dr.relations) ----------
-// A person states how two sensors relate: one at most another (plus a margin, optionally only while a third sensor is
-// above a value), or two moving the same or opposite way. The engine checks each rule in every analysis.
+// ---------- process rules (checked by aegisflow_dr.relations) ----------
+// What a person who knows the process states: one sensor at most another (plus a margin), a sensor inside a range, a
+// sensor that changes at most so much from a record to the next, two sensors moving the same or opposite way, or one
+// that must answer a rise of another in time. The first three can hold only in an operating mode: while another sensor
+// is above or below a value, after a settling time. The engine checks each rule in every analysis.
 let snRuleMessage='';
-function snRuleKinds(){return ['at_most','positive','negative'];}
-function snRuleFrom({sensor,kind,other,tol,when,above}){
- if(!sensor||!other||sensor===other)return {error:'sn.rule.bad.same'};
- if(kind!=='at_most')return {column:sensor,rule:{kind:'moves_with',other,sign:kind}};
- const margin=snLimit(tol??'');
- if(margin!==null&&!(margin>=0))return {error:'sn.rule.bad.tol'};
- const rule={kind:'at_most',other,tolerance:margin??0};
- if(when){
-  const value=snLimit(above??'');
-  if(value===null||Number.isNaN(value)||when===sensor||when===other)return {error:'sn.rule.bad.above'};
-  rule.when={column:when,above:value};
- }else if(String(above??'').trim())return {error:'sn.rule.bad.above'};
- return {column:sensor,rule};
+const SN_RULE_FIELDS={at_most:['other','tol','mode'],range:['min','max','mode'],rate:['rate','mode'],positive:['other'],negative:['other'],
+ responds:['rise','other','dir','change','within']};
+function snRuleKinds(){return Object.keys(SN_RULE_FIELDS);}
+// {rule.when} from the mode fields, null without a mode, or an error key.
+function snRuleMode({when,side,above,settle},taken){
+ const wait=snLimit(settle??''),value=snLimit(above??'');
+ if(!when)return String(above??'').trim()||String(settle??'').trim()?{error:'sn.rule.bad.above'}:{when:null};
+ if(value===null||Number.isNaN(value)||taken.includes(when))return {error:'sn.rule.bad.above'};
+ if(wait!==null&&!(Number.isInteger(wait)&&wait>=0&&wait<=1000))return {error:'sn.rule.bad.settle'};
+ return {when:{column:when,[side==='below'?'below':'above']:value,...(wait?{settle:wait}:{})}};
+}
+function snRuleFrom(f){
+ const {sensor,kind,other}=f,needsOther=(SN_RULE_FIELDS[kind]||[]).includes('other');
+ if(!sensor||(needsOther&&(!other||sensor===other)))return {error:'sn.rule.bad.same'};
+ if(kind==='positive'||kind==='negative')return {column:sensor,rule:{kind:'moves_with',other,sign:kind}};
+ const above0=v=>v!==null&&v>0;
+ let rule;
+ if(kind==='responds'){
+  const rise=snLimit(f.rise??''),change=snLimit(f.change??''),within=snLimit(f.within??'');
+  if(!above0(rise)||!above0(change)||!Number.isInteger(within)||within<1||within>1000)return {error:'sn.rule.bad.responds'};
+  return {column:sensor,rule:{kind,other,rise,sign:f.dir==='negative'?'negative':'positive',change,within}};
+ }
+ if(kind==='range'){
+  const min=snLimit(f.min??''),max=snLimit(f.max??'');
+  if(Number.isNaN(min)||Number.isNaN(max)||(min===null&&max===null)||(min!==null&&max!==null&&min>max))return {error:'sn.rule.bad.range'};
+  rule={kind,...(min===null?{}:{min}),...(max===null?{}:{max})};
+ }else if(kind==='rate'){
+  const most=snLimit(f.rate??'');
+  if(most===null||!(most>=0))return {error:'sn.rule.bad.rate'};
+  rule={kind,max_change:most};
+ }else{
+  const margin=snLimit(f.tol??'');
+  if(margin!==null&&!(margin>=0))return {error:'sn.rule.bad.tol'};
+  rule={kind:'at_most',other,tolerance:margin??0};
+ }
+ const mode=snRuleMode(f,kind==='rate'?[]:[sensor,other]);
+ if(mode.error)return mode;
+ return {column:sensor,rule:mode.when?{...rule,when:mode.when}:rule};
 }
 // The whole dictionary entry of ``column`` with ``rules`` in place of its rules (a save replaces the entry).
 function snEntryWith(labels,column,rules){
@@ -765,10 +800,20 @@ function snEntryWith(labels,column,rules){
 function snRuleList(labels){
  return Object.keys(labels).sort().flatMap(column=>(labels[column].rules||[]).map((rule,index)=>({column,index,rule})));
 }
+// "2 ≤ flow ≤ 5", or one side of it.
+function snRangeText(name,{min,max}){return max===undefined?name+' ≥ '+N(min):(min===undefined?'':N(min)+' ≤ ')+name+' ≤ '+N(max);}
+// A rule or a finding with its operating mode in front of or behind it, as the language wants.
+function snWhenText(text,when){
+ if(!when)return text;
+ const below=when.below!==undefined,p={text,c:snName(when.column),v:N(below?when.below:when.above),n:N(when.settle??0)};
+ return t('sn.rule.when.'+(below?'below':'above')+(when.settle?'.settle':''),p);
+}
 function snRuleText({column,rule}){
- const p={a:snName(column),b:snName(rule.other)};
+ const p={a:snName(column),b:snName(rule.other??'')};
  if(rule.kind==='moves_with')return t('sn.rule.text.'+rule.sign,p);
- return t(rule.when?'sn.rule.text.at_most.when':'sn.rule.text.at_most',{...p,tol:N(rule.tolerance),c:rule.when&&snName(rule.when.column),v:rule.when&&N(rule.when.above)});
+ if(rule.kind==='responds')return t('sn.rule.text.responds.'+rule.sign,{...p,rise:N(rule.rise),ch:N(rule.change),n:N(rule.within)});
+ return snWhenText(rule.kind==='range'?snRangeText(p.a,rule):rule.kind==='rate'?t('sn.rule.text.rate',{a:p.a,max:N(rule.max_change)})
+  :t('sn.rule.text.at_most',{a:p.a,b:p.b,tol:N(rule.tolerance)}),rule.when);
 }
 async function snRuleSave(column,rules,message){
  saLabelBusy=true;snRuleMessage='';
@@ -777,16 +822,37 @@ async function snRuleSave(column,rules,message){
  saLabelBusy=false;render();
  document.getElementById('sn-rules-title')?.focus();
 }
+const SN_RULE_INPUTS=['sensor','kind','other','tol','min','max','rate','rise','dir','change','within','when','side','above','settle'];
+const snRuleDraft=form=>Object.fromEntries(SN_RULE_INPUTS.map(k=>[k,form.elements['sn-r-'+k]?.value]).filter(([,v])=>v!==undefined));
+let snRuleKept=null; // what was typed, kept when a rule is refused
 function snRuleAdd(form){
- const v=name=>form.elements[name].value;
- const made=snRuleFrom({sensor:v('sn-r-sensor'),kind:v('sn-r-kind'),other:v('sn-r-other'),tol:v('sn-r-tol'),when:v('sn-r-when'),above:v('sn-r-above')});
- if(made.error){snRuleMessage=t(made.error);render();document.getElementById('sn-rules-title')?.focus();return;}
+ const draft=snRuleDraft(form),made=snRuleFrom(draft);
+ if(made.error){snRuleKept=draft;snRuleMessage=t(made.error);render();document.getElementById('sn-rules-title')?.focus();return;}
+ snRuleKept=null;
  snRuleSave(made.column,[...(saLabels[made.column]?.rules||[]),made.rule],'sn.rule.saved');
+}
+// The form shows only the fields of the chosen kind; changing the kind keeps what the kinds share.
+function snRuleForm(numbers,draft={}){
+ const kind=draft.kind||'at_most',shown=SN_RULE_FIELDS[kind];
+ const field=(label,control)=>h('label',{class:'sn-rule-field'},h('span',{text:t(label)}),control);
+ const pick=(name,options,chosen,extra={})=>h('select',{name:'sn-r-'+name,...extra},options.map(([value,text])=>h('option',{value,text,selected:value===chosen||null})));
+ const input=(name,placeholder)=>h('input',{type:'text',inputmode:'decimal',name:'sn-r-'+name,maxlength:'24',class:'sn-unit',placeholder:placeholder||null,value:draft[name]||''});
+ const sensors=numbers.map(c=>[c,snName(c)]);
+ const parts={other:()=>[field(kind==='responds'?'sn.rule.answer':'sn.rule.other',pick('other',sensors,draft.other||numbers[1]))],
+  dir:()=>[field('sn.rule.dir',pick('dir',['positive','negative'].map(k=>[k,t('sn.rule.dir.'+k)]),draft.dir))],
+  mode:()=>[field('sn.rule.when',pick('when',[['',t('sn.rule.when.none')],...sensors],draft.when)),
+   field('sn.rule.side',pick('side',['above','below'].map(k=>[k,t('sn.rule.side.'+k)]),draft.side)),
+   field('sn.rule.above',input('above')),field('sn.rule.settle',input('settle','0'))]};
+ return h('form',{class:'sn-rule-form',onsubmit:e=>{e.preventDefault();snRuleAdd(e.target);}},
+  field('sn.rule.kind',pick('kind',snRuleKinds().map(k=>[k,t('sn.rule.kind.'+k)]),kind,{onchange:e=>{
+   const next=snRuleForm(numbers,snRuleDraft(e.target.form));e.target.form.replaceWith(next);next.elements['sn-r-kind'].focus();}})),
+  field(kind==='responds'?'sn.rule.cause':'sn.rule.sensor',pick('sensor',sensors,draft.sensor)),
+  ...shown.flatMap(name=>parts[name]?parts[name]():[field('sn.rule.'+name,input(name,name==='tol'?'0':''))]),
+  h('button',{type:'submit',class:'secondary',disabled:saLabelBusy},t('sn.rule.add')));
 }
 function snRules(numbers){
  if(numbers.length<2)return null;
- const list=snRuleList(saLabels),option=c=>h('option',{value:c,text:snName(c)});
- const field=(label,control)=>h('label',{class:'sn-rule-field'},h('span',{text:t(label)}),control);
+ const list=snRuleList(saLabels);
  return h('div',{class:'sn-rules'},
   h('h3',{id:'sn-rules-title',tabindex:'-1',text:t('sn.rules.title')}),
   h('p',{class:'hint',text:t('sn.rules.x')}),
@@ -794,14 +860,7 @@ function snRules(numbers){
    h('button',{type:'button',class:'text-button',disabled:saLabelBusy,'aria-label':t('sn.rule.remove.for',{text:snRuleText(item)}),
     onclick:()=>snRuleSave(item.column,saLabels[item.column].rules.filter((_,i)=>i!==item.index),'sn.rule.removed')},t('sn.rule.remove'))))):
    h('p',{class:'hint',text:t('sn.rules.none')}),
-  h('form',{class:'sn-rule-form',onsubmit:e=>{e.preventDefault();snRuleAdd(e.target);}},
-   field('sn.rule.sensor',h('select',{name:'sn-r-sensor'},numbers.map(option))),
-   field('sn.rule.kind',h('select',{name:'sn-r-kind'},snRuleKinds().map(k=>h('option',{value:k,text:t('sn.rule.kind.'+k)})))),
-   field('sn.rule.other',h('select',{name:'sn-r-other'},numbers.map((c,i)=>h('option',{value:c,text:snName(c),selected:i===1||null})))),
-   field('sn.rule.tol',h('input',{type:'text',inputmode:'decimal',name:'sn-r-tol',maxlength:'24',class:'sn-unit',placeholder:'0'})),
-   field('sn.rule.when',h('select',{name:'sn-r-when'},h('option',{value:'',text:t('sn.rule.when.none')}),numbers.map(option))),
-   field('sn.rule.above',h('input',{type:'text',inputmode:'decimal',name:'sn-r-above',maxlength:'24',class:'sn-unit'})),
-   h('button',{type:'submit',class:'secondary',disabled:saLabelBusy},t('sn.rule.add'))),
+  snRuleForm(numbers,snRuleKept||{}),
   snRuleMessage?h('p',{class:'hint',role:'status',text:snRuleMessage}):null);
 }
 function snPanel(r){
@@ -1789,12 +1848,13 @@ function saInFileHeadline(p){
  if(p.check==='physical_limit')Object.assign(params,{low:saNum(p.detail.low),high:saNum(p.detail.high),
   range:`${p.detail.min===null?'−∞':saNum(p.detail.min)} … ${p.detail.max===null?'+∞':saNum(p.detail.max)}`});
  if(p.check==='expected_interval')Object.assign(params,{expected:blDur(p.detail.expected),median:blDur(p.detail.median)});
- return t('sa.if.'+(SA_IF.includes(p.check)?p.check:'other'),params);
+ if(p.check==='process_rule')Object.assign(params,{rule:snRuleText({column:p.column,rule:p.detail}),of:N(p.detail.checked??0)});
+ return t('sa.if.'+(SA_IF.includes(p.check)?p.check:'other')+(p.check==='process_rule'&&p.detail.checked===undefined?'.windows':''),params);
 }
 const SA_IF=['empty_rate','type_mismatch','duplicate_rows','constant_column','outlier','level_shift','flatline','timestamp_duplicate',
- 'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval'];
+ 'timestamp_out_of_order','timestamp_gap','timestamp_mixed_timezone','physical_limit','expected_interval','process_rule'];
 // The sensor card's own checks have their own name and explanation; the engine's come from the profile strings.
-const SA_CARD_CHECK={physical_limit:'sa.if.limit',expected_interval:'sa.if.interval'};
+const SA_CARD_CHECK={physical_limit:'sa.if.limit',expected_interval:'sa.if.interval',process_rule:'sa.if.rule'};
 const saCheckName=c=>SA_CARD_CHECK[c]?t(SA_CARD_CHECK[c]+'.name'):tt('pf.check.'+c,c);
 const saNum=v=>v===null||v===undefined?'—':Number(v).toLocaleString(locale(),{maximumFractionDigits:4});
 // The other checks that saw the same records (folded into this card, not counted again).
@@ -1811,6 +1871,8 @@ function saInFileCard(p,i,r=null){
    chip(t('sa.if.tag'),'warn')),
   h('h3',{class:'sa-headline',text:saInFileHeadline(p)}),
   h('p',{class:'hint',text:SA_CARD_CHECK[p.check]?t(SA_CARD_CHECK[p.check]+'.x'):tt('pf.explain.'+p.check,'')}),
+  // The measured numbers of a broken rule stand in the card itself, so a reopened analysis shows them too.
+  p.check==='process_rule'?h('p',{class:'sa-records',text:nwRelItems({findings:[p.detail]}).map(nwRelText).join(' ')}):null,
   p.records.length?h('p',{class:'sa-records',text:t('sa.if.records',{list:p.records.slice(0,10).map(N).join(', ')})}):null,
   saCodeNote(r?.codes,p.column),
   saAlso(p.also),
@@ -1853,9 +1915,11 @@ function saAdvanced(){
   h('summary',{},h('span',{text:t('sa.fold.advanced')})),h('div',{class:'sa-adv-body'},lib,watch));
 }
 // A technical section folded away behind its title; printing opens it.
+const saFoldOpen={};
 function saFold(key,panel){
  if(!panel)return null;
- return h('details',{class:'sa-fold-panel',open:saPrinting||null},h('summary',{},h('span',{text:t(key)})),panel);
+ // Remembered, so saving inside a panel (a rule, a label) does not close it.
+ return h('details',{class:'sa-fold-panel',open:saPrinting||saFoldOpen[key]||null,ontoggle:e=>{if(e.target===e.currentTarget&&!saPrinting)saFoldOpen[key]=e.target.open;}},h('summary',{},h('span',{text:t(key)})),panel);
 }
 function saLimits(){
  return h('section',{class:'panel sa-limits','aria-labelledby':'sa-limits-title'},h('h2',{id:'sa-limits-title',text:t('sa.limits.title')}),h('p',{class:'hint',text:t('sa.limits.x')}));

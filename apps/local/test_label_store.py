@@ -53,7 +53,9 @@ class LabelStoreTests(unittest.TestCase):
     def test_declared_rules(self):
         store = LabelStore(self.tmp.name)
         rules = [{"kind": "at_most", "other": "return_c", "tolerance": 0.5, "when": {"column": "pump", "above": 0}},
-                 {"kind": "moves_with", "other": "flow", "sign": "positive"}]
+                 {"kind": "moves_with", "other": "flow", "sign": "positive"},
+                 {"kind": "range", "max": 0.8, "when": {"column": "pump", "below": 0.5, "settle": 6}}, {"kind": "rate", "max_change": 1.5},
+                 {"kind": "responds", "other": "flow", "rise": 0.5, "sign": "positive", "change": 3, "within": 5}]
         store.save({"labels": {"supply_c": {"label": "Gidiş", "rules": rules}, "x": {"rules": []}}})
         saved = store.overview()["labels"]
         self.assertEqual(saved["supply_c"]["rules"], rules)

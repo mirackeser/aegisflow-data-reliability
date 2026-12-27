@@ -74,11 +74,20 @@ not çıkar: "İki sensörün de kendi başına bir bulgusu yok: değişen, aral
 süreç olabilir." Bir sensörde arıza mekanizması desteklenseydi not o sensörü gösterirdi. Ölçüm:
 `docs/evaluation/relation-attribution.md`. 471 dosyada kanıt %95 oranında tam olarak değişen sensörü gösterdi; hiçbir
 dosyada sağlam sensör suçlanmadı.
-İstersen **Sensör kartları → Sensörler arası kurallar** bölümünden süreç bilgisiyle bir kural ekle, örneğin "temp_c en
+İstersen **Sensör kartları → Süreç kuralları** bölümünden süreç bilgisiyle bir kural ekle, örneğin "temp_c en
 fazla flow_lpm + 10". Sonra yeniden analiz et. Kural bozulursa **Fiziksel kural** olarak, kayıt aralığıyla birlikte
 listelenir. Referanslar da kurala uymuyorsa sayfa bunu söyler: "kuralı gözden geçir". Kural hiçbir dosyayı değiştirmez.
 Ölçüm: `docs/evaluation/relations-benchmark.md`. 80 sağlam dosyada yanlış alarm yok. Pencere analizi, dosyanın
 ortasında başlayan kopmaların 17–18'ini bütün dosyaya bakan kuraldan fazla bulur.
+
+**Süreç bilgisi (yaklaşık 2 dk).** Referans `docs/demo/sentetik_sogutma_referans.csv`, yeni dosya
+`docs/demo/sentetik_sogutma_yeni.csv`. İlk analizde 13 kontrolün hepsi geçer ve sorun sayısı 0'dır; yalnız pencere analizi
+pump ile flow arasındaki ilişkinin koptuğunu yazar. Şimdi **Süreç kuralları** bölümünden iki kural ekle: "flow bir
+aralıkta kalır, en çok 0,8, yalnızca pump 0,5 altındayken, oturma süresi 6" ve "pump en az 0,5 yükselince flow en geç 5
+kayıt içinde en az 3 artmalı". Yeniden analiz et. Sonuç "tutarsız" olur ve iki süreç kuralı bulgusu çıkar. Zamansal kural
+şunu yazar: 5 yükselişin 3'ünde tepki gelmedi, ilki 251. kayıtta, akış gereken değişime 13 kayıt sonra ulaştı.
+Vurgulanacak nokta: hiçbir fizik kuralı koda gömülü değildir, kuralı süreci bilen kişi yazar. Referans da kuralı bozuyorsa
+bulgu sayılmaz, sayfa kuralı gözden geçirmeyi ister. Ölçüm: `docs/evaluation/process-rules.md`.
 
 ## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
 

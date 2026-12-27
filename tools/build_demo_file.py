@@ -10,7 +10,9 @@ two related sensors (pressure follows flow); in the new file the pressure sensor
 fixed checks cannot see and the cross-sensor lag check (A21) can. Six weekly files, ``sentetik_hafta_1.csv`` to
 ``sentetik_hafta_6.csv``, are the healthy file with temp_c moved 0.1, 0.4, 0.7, 1.0, 1.25 and 1.5 reference standard
 deviations from the reference mean: analysed in order, the History page shows a slow drift across files after the
-third, and from the fifth on where it is heading; the sixth tests that projection. Run from the repository
+third, and from the fifth on where it is heading; the sixth tests that projection. ``sentetik_sogutma_referans.csv``
+and ``sentetik_sogutma_yeni.csv`` are a generated cooling loop (``aegisflow_dr.rules_eval``) where, in the new file, the
+flow follows the pump 12 records late from one pump start on: a declared process rule names it. Run from the repository
 root:
 ``python tools/build_demo_file.py``.
 """
@@ -18,6 +20,7 @@ import csv
 import io
 import math
 import random
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -100,6 +103,18 @@ def build_weeks():
     return out
 
 
+COOLING_GROUP = 3  # not one of the measured groups; the first where no per-sensor layer flags the late flow
+COOLING_TARGETS = [ROOT / "docs" / "demo" / name for name in ("sentetik_sogutma_referans.csv", "sentetik_sogutma_yeni.csv")]
+
+
+def build_cooling():
+    """The cooling loop's reference file and its new file with a valve that opens late."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from aegisflow_dr import rules_eval
+    return [rules_eval.csv_bytes(rules_eval.series(COOLING_GROUP, variant, file)[0])
+            for variant, file in (("clean", 0), ("slow_valve", 1))]
+
+
 def build_offset():
     """The mid-file offset demo file as bytes."""
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
@@ -117,6 +132,6 @@ if __name__ == "__main__":
     TARGET.parent.mkdir(exist_ok=True)
     reference, shifted = build_related()
     for target, data in ((TARGET, build()), (OFFSET_TARGET, build_offset()), (RELATED_REFERENCE, reference),
-                         (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks())):
+                         (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling())):
         target.write_bytes(data)
         print(target.name, len(data))

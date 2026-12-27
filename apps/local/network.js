@@ -128,7 +128,7 @@ function nwTimeline(net){
 // The map above compares whole files in the browser. The engine also cuts the files into rolling windows: a relation
 // is broken only where it leaves everything the references showed, and it gets the records where that happened. A
 // person's declared rules (sensor dictionary) are checked as such. Too little data is said, never counted as a finding.
-const NW_CATEGORY_TONE={physical:'bad',relationship:'warn',declared_relationship:'warn'};
+const NW_CATEGORY_TONE={physical:'bad',temporal:'bad',relationship:'warn',declared_relationship:'warn'};
 function nwRelItems(rel){
  if(!rel)return [];
  const out=[];
@@ -137,6 +137,15 @@ function nwRelItems(rel){
   if(f.category==='relationship')for(const i of f.intervals)out.push({category:f.category,key:'nw.rel.inferred',
    params:{a:f.a,b:f.b,from:i.first_record,to:i.last_record,cur:i.median_r,ref:f.reference.median_r,lo:f.reference.band[0],
     hi:f.reference.band[1],stab:Math.round(100*f.reference.stability)}});
+  else if(f.category==='temporal'){const s=f.steps[0];out.push({category:f.category,key:'nw.rel.responds.'+f.sign,
+   params:{a:f.sensor,b:f.other,n:f.broken,of:f.checked,from:s.record,rise:f.rise,ch:f.change,w:f.within,moved:s.moved},
+   notes:[s.delay===null?{key:'nw.rel.never',params:{}}:{key:'nw.rel.late',params:{n:s.delay}},
+    ...(f.references_broken>0?[{key:'nw.rel.refs.steps',params:{n:f.references_broken}}]:[])]});}
+  // The mode of an at_most rule is part of its sentence; the other rules get it around theirs.
+  else if(f.category==='physical'&&(f.kind==='range'||f.kind==='rate'||f.when?.settle||f.when?.below!==undefined))out.push({category:f.category,
+   key:'nw.rel.'+f.kind,when:f.when,range:f.kind==='range'?{min:f.min,max:f.max}:null,
+   params:{a:f.sensor,b:f.other,tol:f.tolerance,max:f.max_change,n:f.broken,of:f.checked,from:f.first_record,to:f.last_record,ex:f.largest_excess},
+   note:f.references_broken>0?{key:'nw.rel.refs.broken',params:{n:f.references_broken}}:null});
   else if(f.category==='physical')out.push({category:f.category,key:f.when?'nw.rel.at_most.when':'nw.rel.at_most',
    params:{a:f.sensor,b:f.other,tol:f.tolerance,n:f.broken,of:f.checked,from:f.first_record,to:f.last_record,ex:f.largest_excess,
     c:f.when?.column,v:f.when?.above},note:f.references_broken>0?{key:'nw.rel.refs.broken',params:{n:f.references_broken}}:null});
@@ -146,8 +155,8 @@ function nwRelItems(rel){
   // What the single-sensor checks say about the two sensors, once per finding (on its first item).
   if(out[start])out[start].attribution=rel.attribution?.[index]||null;
  });
- for(const s of rel.insufficient||[])out.push({category:'insufficient',key:'nw.rel.short.'+s.reason,
-  params:{a:s.a??s.sensor,b:s.b??s.other,stab:typeof s.stability==='number'?Math.round(100*s.stability):null}});
+ for(const s of rel.insufficient||[])out.push({category:'insufficient',key:'nw.rel.short.'+(s.b??s.other?'':'alone.')+s.reason,
+  params:{a:s.a??s.sensor,b:s.b??s.other??null,stab:typeof s.stability==='number'?Math.round(100*s.stability):null}});
  return out;
 }
 function nwRelText(item){
@@ -155,8 +164,10 @@ function nwRelText(item){
  for(const k of ['a','b','c'])if(typeof p[k]==='string')p[k]=snName(p[k]);
  for(const k of ['cur','ref','lo','hi'])if(k in p)p[k]=nwR(p[k]);
  for(const k of ['from','to','n','of','stab'])if(typeof p[k]==='number')p[k]=N(p[k]);
- for(const k of ['tol','ex','v'])if(typeof p[k]==='number')p[k]=N(p[k]);
- return t(item.key,p)+(item.note?' '+t(item.note.key,item.note.params&&{n:N(item.note.params.n??0)}):'');
+ for(const k of ['tol','ex','v','max','rise','ch','w','moved'])if(typeof p[k]==='number')p[k]=N(p[k]);
+ if(item.range)p.lim=snRangeText(p.a,item.range);
+ const text=item.when?t('nw.rel.mode',{mode:snWhenText('',item.when).trim(),text:t(item.key,p)}):t(item.key,p);
+ return [text,...[item.note,...(item.notes||[])].filter(Boolean).map(note=>t(note.key,note.params&&{n:N(note.params.n??0)}))].join(' ');
 }
 // The link of a finding to the single-sensor checks (aegisflow_dr.relations.attribute): a supported mechanism on one
 // of the two sensors, a single-sensor finding without one, or nothing on either sensor.
@@ -165,13 +176,13 @@ function nwAttText(att){
  if(att.status==='sensor')return t(att.sensors.length>1?'nw.att.sensors':'nw.att.sensor',
   {list:att.sensors.map(s=>`${snName(s.sensor)}: ${s.mechanisms.map(m=>t('hy.mech.'+m)).join(', ')}`).join('; ')});
  if(att.status==='flagged')return t('nw.att.flagged',{list:att.flagged.map(snName).join(', ')});
- return t(att.category==='relationship'?'nw.att.between':'nw.att.between.rule');
+ return t(att.category==='relationship'?'nw.att.between':att.b===null?'nw.att.alone.rule':'nw.att.between.rule');
 }
 function nwEvidence(rel){
  const items=nwRelItems(rel);
  if(!rel||!rel.edges)return null;
  const found=items.filter(i=>i.category!=='insufficient'),short=items.filter(i=>i.category==='insufficient');
- const declared=rel.edges.filter(e=>e.source==='declared').length,watched=rel.edges.filter(e=>e.source==='inferred'&&e.watched).length;
+ const declared=rel.declared??rel.edges.filter(e=>e.source==='declared').length,watched=rel.edges.filter(e=>e.source==='inferred'&&e.watched).length;
  return h('div',{class:'nw-evidence'},
   h('h3',{text:t('nw.rel.title')}),
   h('p',{class:'hint',text:t('nw.rel.x',{w:N(rel.rules.window),k:N(watched),d:N(declared)})}),
@@ -203,4 +214,4 @@ function nwPanel(r){
   nwEvidence(r.relations));
 }
 
-if(typeof module!=='undefined')module.exports={nwRelItems,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};
+if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};

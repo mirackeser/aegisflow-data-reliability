@@ -116,6 +116,9 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window
   relation check has no false alarm on 80 unmodified files, names where a break is, and finds 17–18 late breaks the
   whole-file rule misses; it adds no fault that all detectors together miss
+- [Process rules](process-rules.md): 40 generated cooling loops; the declared rules found all 160 faults and raised
+  nothing on 40 clean files; a leak that no inferred relation saw (0 of 40) was found every time. The rules were written
+  by the same authors as the process, so this is a best case
 - [Where a slow trend is heading](trend-forecast.md): no projection without a trend or after a single step (0 of 200
   each); in the drift settings 221 of 228 "reaches the limit" statements came true within 5 files; a drift that has
   just started is announced beforehand in only 30% of the moments; a random walk is taken for a trend in 6%

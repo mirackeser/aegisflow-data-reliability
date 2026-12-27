@@ -189,6 +189,110 @@ class DeclaredTests(unittest.TestCase):
             R.rules_from(many)
 
 
+
+def csv_of(**columns):
+    """CSV bytes of the given columns, one record per minute."""
+    names = list(columns)
+    rows = ["2026-01-01T%02d:%02d:00,%s" % (i // 60, i % 60, ",".join(str(columns[n][i]) for n in names))
+            for i in range(len(columns[names[0]]))]
+    return ("\n".join(["ts," + ",".join(names)] + rows) + "\n").encode()
+
+
+class ProcessRules(unittest.TestCase):
+    """Rules on one sensor, in an operating mode, and a response that must come in time."""
+    PUMP = [0] * 20 + [1] * 20 + [0] * 20 + [1] * 20
+
+    def check(self, current, rules, reference=None):
+        got = R.describe([reference or current], current, rules)
+        return [f for f in got["findings"] if f["category"] != "relationship"], got
+
+    def test_range_in_an_operating_mode_after_settling(self):
+        flow = [0] * 20 + [5] * 20 + [3, 1] + [0] * 16 + [2, 0] + [5] * 20
+        rule = {"kind": "range", "max": 0.8, "when": {"column": "pump", "below": 0.5}}
+        clean = csv_of(pump=self.PUMP, flow=[5 * p for p in self.PUMP])
+        [found], got = self.check(csv_of(pump=self.PUMP, flow=flow), {"flow": {"rules": [rule]}}, clean)
+        self.assertEqual((found["category"], found["checked"], found["broken"], found["records"], found["largest_excess"],
+                          found["references_broken"]), ("physical", 40, 3, [41, 42, 59], 2.2, 0))
+        self.assertEqual(got["declared"], 1)
+        self.assertFalse([e for e in got["edges"] if e["source"] == "declared"], "a rule on one sensor is no edge")
+        settled = {**rule, "when": {**rule["when"], "settle": 2}}
+        [found], _ = self.check(csv_of(pump=self.PUMP, flow=flow), {"flow": {"rules": [settled]}}, clean)
+        self.assertEqual((found["checked"], found["records"]), (36, [59]))
+        low = {"kind": "range", "min": 4, "when": {"column": "pump", "above": 0.5}}
+        self.assertEqual(self.check(clean, {"flow": {"rules": [low]}})[0], [])
+
+    def test_a_value_on_its_limit_is_inside(self):
+        found, _ = self.check(csv_of(a=[0.1, 0.3, 0.6, 0.9]), {"a": {"rules": [{"kind": "rate", "max_change": 0.3},
+                                                                          {"kind": "range", "min": 0.1, "max": 0.9}]}})
+        self.assertEqual(found, [])
+
+    def test_rate_does_not_count_a_gap_in_the_records(self):
+        rows = csv_of(t=[1, 1, 1, 9, 9, 1, 1, "", 9, 9]).decode().split("\n")
+        rules = {"t": {"rules": [{"kind": "rate", "max_change": 2}]}}
+        [found], _ = self.check("\n".join(rows).encode(), rules)
+        self.assertEqual((found["checked"], found["records"], found["largest_excess"], found["references_broken"]), (7, [4, 6], 6, 2))
+        del rows[4]  # the first 9: the next one follows two minutes later
+        [found], _ = self.check("\n".join(rows).encode(), rules)
+        self.assertEqual(found["records"], [5])
+        untimed = b"t,u\n1,x\n9,x\n"
+        self.assertEqual(self.check(untimed, rules)[0][0]["records"], [2], "without a time column every record follows")
+        mixed = b"ts,t\n2026-01-01T00:00:00,1\n2026-01-01T00:01:00Z,9\n"
+        self.assertEqual(self.check(mixed, rules)[0][0]["records"], [2])
+        found, got = self.check(b"t\n1\n", rules)
+        self.assertEqual((found, got["insufficient"][0]["reason"]), ([], "no_record_in_condition"))
+
+    def responds(self, flow, pump=None, reference=None, **changes):
+        rule = {"kind": "responds", "other": "flow", "rise": 0.5, "sign": "positive", "change": 3, "within": 4, **changes}
+        found, got = self.check(csv_of(pump=pump or self.PUMP, flow=flow), {"pump": {"rules": [rule]}}, reference)
+        return found, got
+
+    def test_a_response_in_time_late_or_never(self):
+        self.assertEqual(self.responds([5 * p for p in self.PUMP])[0], [])
+        late = [0] * 26 + [5] * 14 + [0] * 40
+        [found], got = self.responds(late, reference=csv_of(pump=self.PUMP, flow=[5 * p for p in self.PUMP]))
+        self.assertEqual((found["category"], found["checked"], found["broken"], found["undecided"], found["first_record"],
+                          found["last_record"], found["references_broken"]), ("temporal", 2, 2, 0, 21, 61, 0))
+        self.assertEqual(found["steps"], [{"record": 21, "moved": 0.0, "delay": 6}, {"record": 61, "moved": 0.0, "delay": None}])
+        [edge] = [e for e in got["edges"] if e["source"] == "declared"]
+        self.assertEqual((edge["a"], edge["b"], edge["directed"], edge["broken"]), ("pump", "flow", True, True))
+        self.assertEqual(self.responds([-5 * p for p in self.PUMP], sign="negative")[0], [])
+
+    def test_a_step_that_cannot_be_judged_is_not_a_finding(self):
+        end = [0] * 38 + [1, 1]                                   # the file ends before the response is due
+        found, got = self.responds([0] * 40, pump=end)
+        self.assertEqual((found, got["insufficient"][-1]["reason"]), ([], "no_step"))
+        early = [0, 1] + [1] * 38                                  # no level before the step
+        self.assertEqual(self.responds([0] * 40, pump=early)[1]["insufficient"][-1]["reason"], "no_step")
+        gaps = [0] * 20 + [""] * 10 + [0] * 50                     # the answer was not recorded
+        [found], _ = self.responds(gaps)
+        self.assertEqual((found["undecided"], found["first_record"]), (1, 61))
+        for rules in ({"pump": {"rules": [{"kind": "responds", "other": "x", "rise": 1, "sign": "positive", "change": 1, "within": 1}]}},
+                      {"x": {"rules": [{"kind": "rate", "max_change": 1}]}}):
+            self.assertEqual(self.check(csv_of(pump=end), rules)[1]["insufficient"][-1]["reason"], "missing_sensor")
+
+    def test_attribution_of_a_rule_on_one_sensor(self):
+        described = {"findings": [{"category": "physical", "kind": "rate", "sensor": "t"}]}
+        [got] = R.attribute(described, {"hypotheses": [], "observations": []})
+        self.assertEqual((got["a"], got["b"], got["status"]), ("t", None, "between"))
+        self.assertEqual(R.attribute(described, {"hypotheses": [], "observations": []}, ["t"])[0]["status"], "flagged")
+
+    def test_validation(self):
+        when = {"column": "p", "below": 1, "settle": 5}
+        self.assertEqual(R.rule("a", {"kind": "range", "min": 1, "max": None, "when": when}),
+                         {"kind": "range", "sensor": "a", "min": 1, "when": when})
+        self.assertEqual(R.rule("a", {"kind": "rate", "max_change": 0, "when": {**when, "settle": 0}})["when"], {"column": "p", "below": 1})
+        good = {"kind": "responds", "other": "b", "rise": 1, "sign": "negative", "change": 2, "within": 3}
+        self.assertEqual(R.rule("a", good), {**good, "sensor": "a"})
+        for bad in ({"kind": "range"}, {"kind": "range", "min": 2, "max": 1}, {"kind": "range", "min": "1"}, {"kind": "range", "max": True},
+                    {"kind": "range", "min": 1, "other": "b"}, {"kind": "range", "min": 1, "when": {"column": "a", "above": 1}},
+                    {"kind": "range", "min": 1, "when": {"column": "p", "above": 1, "below": 2}},
+                    {"kind": "range", "min": 1, "when": {**when, "settle": -1}}, {"kind": "range", "min": 1, "when": {**when, "settle": 1.5}},
+                    {"kind": "rate"}, {"kind": "rate", "max_change": -1}, {**good, "rise": 0}, {**good, "change": 0}, {**good, "within": 0},
+                    {**good, "within": R.MAX_WAIT + 1}, {**good, "sign": "up"}, {**good, "other": "a"}, {**good, "when": when}):
+            with self.assertRaises(InputRejected, msg=bad):
+                R.rule("a", bad)
+
+
 if __name__ == "__main__":
     unittest.main()
 
