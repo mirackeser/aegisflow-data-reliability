@@ -76,7 +76,7 @@ console.log('relation map and fault timeline verified.');
  assert.deepEqual(items[4].note,{key:'nw.rel.refs.disagree',params:{}});
  assert.deepEqual([items[5].params.a,items[5].params.b,items[5].params.stab],['t','f',42]);
  assert.deepEqual([items[6].params.a,items[6].params.b,items[6].params.stab],['s','x',null]);
- assert.deepEqual(W.NW_CATEGORY_TONE,{physical:'bad',relationship:'warn',declared_relationship:'warn'});
+ assert.deepEqual(W.NW_CATEGORY_TONE,{physical:'bad',temporal:'bad',relationship:'warn',declared_relationship:'warn'});
  assert.ok(items.every(i=>i.attribution===undefined||i.attribution===null),'no attribution without the engine\'s list');
  // The attribution is attached once per finding, to its first item.
  const att=[{status:'sensor',sensors:[{sensor:'p',mechanisms:['noise_increase']}],flagged:[]},{status:'flagged',sensors:[],flagged:['r']},
@@ -96,5 +96,23 @@ console.log('relation map and fault timeline verified.');
   'nw.rel.refs.disagree',...['unstable_in_references','no_window','missing_sensor','no_record_in_condition'].map(r=>'nw.rel.short.'+r),
   ...['relationship','physical','declared_relationship','insufficient'].map(c=>'nw.rel.cat.'+c).filter(k=>!k.endsWith('insufficient'))])
   assert.ok(STRINGS[key]&&STRINGS[key].length===2,key);
+ // Process rules on one sensor, with an operating mode, and a response that came late or never.
+ Object.assign(global,{N:v=>String(v).replace('.',','),snRangeText:(a,{min,max})=>(min===undefined?'':N(min)+' ≤ ')+a+(max===undefined?'':' ≤ '+N(max)),
+  snWhenText:(text,w)=>t('sn.rule.when.'+(w.below===undefined?'above':'below')+(w.settle?'.settle':''),{text,c:w.column,v:N(w.below??w.above),n:N(w.settle??0)})});
+ const mode={column:'pump',below:0.5,settle:6},base={checked:90,broken:4,first_record:12,last_record:40,largest_excess:1.2,references_broken:0};
+ const own=W.nwRelItems({findings:[{...base,category:'physical',kind:'range',sensor:'flow',max:0.8,when:mode,references_broken:2},
+  {...base,category:'physical',kind:'rate',sensor:'temp',max_change:1.5},
+  {category:'temporal',kind:'responds',sensor:'pump',other:'flow',sign:'positive',rise:0.5,change:3,within:5,checked:6,broken:2,first_record:101,steps:[{record:101,moved:0.2,delay:13}],references_broken:1},
+  {category:'temporal',kind:'responds',sensor:'pump',other:'flow',sign:'negative',rise:0.5,change:3,within:5,checked:6,broken:1,first_record:9,steps:[{record:9,moved:0,delay:null}],references_broken:null}],
+  insufficient:[{kind:'rate',sensor:'x',reason:'missing_sensor'},{kind:'responds',sensor:'pump',other:'flow',reason:'no_step'}],
+  attribution:[{status:'between',category:'physical',a:'flow',b:null,sensors:[],flagged:[]}]});
+ assert.deepEqual(own.map(i=>i.category),['physical','physical','temporal','temporal','insufficient','insufficient']);
+ assert.equal(W.nwRelText(own[0]),'flow, 90 kayıttan 4 tanesinde flow ≤ 0,8 aralığının dışında: 12–40. kayıtlar, en çok 1,2. (kural: pump 0,5 altındayken (6 kayıt sonra)) '+t('nw.rel.refs.broken',{n:'2'}));
+ assert.equal(W.nwRelText(own[1]),t('nw.rel.rate',{a:'temp',max:'1,5',n:'4',of:'90',from:'12',to:'40',ex:'1,2'}));
+ assert.ok(W.nwRelText(own[2]).endsWith(t('nw.rel.late',{n:'13'})+' '+t('nw.rel.refs.steps',{n:'1'})));
+ assert.ok(W.nwRelText(own[3]).endsWith(t('nw.rel.never')));
+ assert.deepEqual(own.slice(4).map(i=>i.key),['nw.rel.short.alone.missing_sensor','nw.rel.short.no_step']);
+ assert.equal(W.nwAttText(own[0].attribution),t('nw.att.alone.rule'));
+ for(const key of ['nw.rel.cat.temporal','nw.rel.responds.negative','nw.rel.short.alone.no_record_in_condition'])assert.equal(STRINGS[key].length,2,key);
  console.log('window relation evidence verified.');
 }

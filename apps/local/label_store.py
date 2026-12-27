@@ -12,9 +12,10 @@ and, for a time column, the expected sampling interval in seconds (``interval``)
 outside the limits, and a file whose typical interval differs from the expected one, as problems in the file; they never
 change the engine's checks. Together the entries form a sensor card: name, unit, limits and sampling interval.
 
-An entry may also carry declared rules between sensors (``rules``, see ``aegisflow_dr.relations``): this sensor at most
-another (``at_most``, with a tolerance and an optional operating condition) or moving with another in a stated
-direction (``moves_with``). They are a person's statement about the process, checked as such and kept apart from the
+An entry may also carry declared process rules (``rules``, see ``aegisflow_dr.relations``): this sensor at most another
+(``at_most``), inside a range (``range``) or changing at most so much per record (``rate``), each with an optional
+operating condition, moving with another in a stated direction (``moves_with``), or answered by another within a number
+of records (``responds``). They are a person's statement about the process, checked as such and kept apart from the
 relations the references show.
 """
 import math

@@ -75,6 +75,6 @@ Seed 40000000 gives the same picture:
 - **A clock shift is the lag search's job.** At 8 records it finds 79 of 80 and the windows 22 of 80. No detector finds a
   3-record shift with these wave periods. This is stated in `docs/final/KNOWN_LIMITATIONS.md`.
 
-Declared rules (a sensor at most another, two sensors moving the same or opposite way) are tested in
+Declared rules are measured separately, see [process-rules.md](process-rules.md), and tested in
 `tests/test_relations.py`. They are not part of this measurement: a declared rule is a person's statement, and whether
 it holds depends on the process, not on a generator written by the authors.

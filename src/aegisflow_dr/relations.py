@@ -8,17 +8,25 @@ Every sensor is a node. An edge is one of two kinds, kept apart:
   and the lowest to highest window correlation is the reference *band*. Only a stable edge (STABLE) is watched: an
   edge that already wanders in the references cannot be called broken in the new file.
 - ``declared``: a rule in the sensor dictionary, written by a person. ``at_most`` says a sensor stays at or below
-  another (plus a tolerance), optionally only while a third sensor is above a value (an operating condition);
-  ``moves_with`` says in which direction two sensors are expected to move together.
+  another (plus a tolerance); ``range`` keeps one sensor between two values; ``rate`` limits how much one sensor
+  changes from a record to the next; ``moves_with`` says in which direction two sensors are expected to move together;
+  ``responds`` says that when one sensor steps up, another must move by a given amount within a number of records.
+  The first three can hold only while another sensor is above or below a value (an operating mode), after a settling
+  time in records. No rule is built in: the module knows no physics that a person did not write down.
 
 What the new file gets, per edge:
 
 - ``relationship``: an inferred edge whose window correlation leaves the whole reference band *and* is at least BROKEN
   from the reference median, in PERSIST windows or more in a row. It is reported with its first and last record.
-- ``physical``: records that break an ``at_most`` rule, each with the amount above the limit.
+- ``physical``: records that break an ``at_most``, ``range`` or ``rate`` rule, each with the amount beyond the limit. A
+  step across a gap in the time column is not a rate.
+- ``temporal``: steps of a ``responds`` rule that got no answer in time, each with how far the other sensor moved, how
+  far it had to, and after how many records it did (None when it never did before the next step).
 - ``declared_relationship``: a ``moves_with`` rule whose window correlation has the opposite sign with \\|r\\| >= BROKEN
   in PERSIST windows in a row.
 - ``insufficient``: a pair or rule without enough values to say anything. This is never a finding.
+
+A statistical anomaly of one sensor is not reported here: that is the reference comparison and the in-file checks.
 
 Correlation describes how two sensors move together, not which one causes the other; a broken relation says that one
 of the two (or the time alignment between them) changed, not which. The thresholds are fixed here, before any
@@ -27,12 +35,16 @@ measurement, and are not tuned on evaluation output. The files are only read.
 import math
 
 from .pipeline import InputRejected
-from .sensor_team import BROKEN, MAX_SENSORS, MIN_PAIR_VALUES, RELATED, _number, _numeric_columns, _table
+from .sensor_team import BROKEN, MAX_SENSORS, MIN_PAIR_VALUES, RELATED, _number, _numeric_columns, _table, _times
 
-VERSION = "relations-v1"
+VERSION = "relations-v2"
 WINDOW, STEP_SHARE, MAX_WINDOWS, STABLE, PERSIST, LISTED = 60, 0.5, 200, 0.8, 2, 20
-KINDS = ("at_most", "moves_with")
-MAX_RULES, MAX_NAME = 50, 120
+KINDS = ("at_most", "range", "rate", "moves_with", "responds")
+MAX_RULES, MAX_NAME, MAX_WAIT = 50, 120, 1000
+# responds: the level before a step is the median of up to BEFORE values, at least BEFORE_MIN of them. rate: a step
+# longer than GAP times the usual interval is a gap in the records, not a change from one record to the next.
+BEFORE, BEFORE_MIN, GAP = 5, 3, 1.5
+EXACT = 1e-9  # a value on its limit is not beyond it, whatever the rounding of a subtraction
 
 
 def _series(columns, name):
@@ -138,31 +150,72 @@ def _watch_inferred(edge, cur, size):
             "windows_checked": sum(v is not None for v in values)}, None
 
 
+def _finite(value, low=-1e15):
+    return type(value) in (int, float) and math.isfinite(value) and low <= value <= 1e15
+
+
+def _count(value, low):
+    return type(value) is int and low <= value <= MAX_WAIT
+
+
+def _name(value):
+    return type(value) is str and value.strip() != "" and len(value) <= MAX_NAME
+
+
+def _condition(when):
+    side = "below" if type(when) is dict and "below" in when else "above"
+    if type(when) is not dict or set(when) - {"settle"} != {"column", side} or not _name(when["column"]) \
+            or not _finite(when[side]) or not _count(when.get("settle", 0), 0):
+        raise InputRejected("A condition is {column, above or below}, with an optional settling time in records")
+    out = {"column": when["column"], side: when[side]}
+    if when.get("settle"):
+        out["settle"] = when["settle"]
+    return out
+
+
+_KEYS = {"at_most": {"other", "tolerance", "when"}, "range": {"min", "max", "when"}, "rate": {"max_change", "when"},
+         "moves_with": {"other", "sign"}, "responds": {"other", "rise", "sign", "change", "within"}}
+
+
 def rule(column, item):
     """One declared rule of ``column``'s dictionary entry, validated."""
     if type(item) is not dict or item.get("kind") not in KINDS:
-        raise InputRejected("A rule has a kind: at_most or moves_with")
-    other = item.get("other")
-    if type(other) is not str or not other.strip() or len(other) > MAX_NAME or other == column:
-        raise InputRejected("A rule names another sensor")
-    if item["kind"] == "at_most":
-        if not set(item) <= {"kind", "other", "tolerance", "when"}:
-            raise InputRejected("An at_most rule has other, an optional tolerance and an optional condition")
-        tolerance = item.get("tolerance", 0)
-        if type(tolerance) not in (int, float) or not math.isfinite(tolerance) or not 0 <= tolerance <= 1e15:
+        raise InputRejected("A rule has a kind: " + ", ".join(KINDS))
+    kind = item["kind"]
+    if not set(item) <= {"kind"} | _KEYS[kind]:
+        raise InputRejected("A rule of kind %s has only: %s" % (kind, ", ".join(sorted(_KEYS[kind]))))
+    out = {"kind": kind, "sensor": column}
+    if "other" in _KEYS[kind]:
+        if not _name(item.get("other")) or item["other"] == column:
+            raise InputRejected("A rule names another sensor")
+        out["other"] = item["other"]
+    if "sign" in _KEYS[kind]:
+        if item.get("sign") not in ("positive", "negative"):
+            raise InputRejected("A rule of this kind has a sign: positive or negative")
+        out["sign"] = item["sign"]
+    if kind == "at_most":
+        out["tolerance"] = item.get("tolerance", 0)
+        if not _finite(out["tolerance"], 0):
             raise InputRejected("A tolerance is a finite number of at least 0")
-        out = {"kind": "at_most", "sensor": column, "other": other, "tolerance": tolerance}
-        when = item.get("when")
-        if when is not None:
-            if type(when) is not dict or set(when) != {"column", "above"} or type(when["column"]) is not str \
-                    or not when["column"].strip() or len(when["column"]) > MAX_NAME \
-                    or type(when["above"]) not in (int, float) or not math.isfinite(when["above"]):
-                raise InputRejected("A condition is {column, above}: the rule applies while that sensor is above the value")
-            out["when"] = {"column": when["column"], "above": when["above"]}
-        return out
-    if not set(item) <= {"kind", "other", "sign"} or item.get("sign") not in ("positive", "negative"):
-        raise InputRejected("A moves_with rule has other and a sign: positive or negative")
-    return {"kind": "moves_with", "sensor": column, "other": other, "sign": item["sign"]}
+    elif kind == "range":
+        out.update({side: item[side] for side in ("min", "max") if item.get(side) is not None})
+        if not ("min" in out or "max" in out) or not all(_finite(out[k]) for k in ("min", "max") if k in out) \
+                or ("min" in out and "max" in out and out["min"] > out["max"]):
+            raise InputRejected("A range has a lower or an upper limit, the lower one not above the upper one")
+    elif kind == "rate":
+        out["max_change"] = item.get("max_change")
+        if not _finite(out["max_change"], 0):
+            raise InputRejected("A rate has max_change: the largest change from one record to the next")
+    elif kind == "responds":
+        out.update({key: item.get(key) for key in ("rise", "change", "within")})
+        if not (_finite(out["rise"], 0) and out["rise"] > 0 and _finite(out["change"], 0) and out["change"] > 0
+                and _count(out["within"], 1)):
+            raise InputRejected("A response has a rise and a change above 0, and within: 1 to %d records" % MAX_WAIT)
+    if item.get("when") is not None:
+        out["when"] = _condition(item["when"])
+        if out["when"]["column"] == column and kind == "range":
+            raise InputRejected("A range cannot depend on the sensor it limits")
+    return out
 
 
 def rules_from(labels):
@@ -176,36 +229,108 @@ def rules_from(labels):
     return out
 
 
-def _at_most(rule, columns):
-    """Records (1-based) where ``sensor`` > ``other`` + tolerance, while the condition holds."""
-    names = [rule["sensor"], rule["other"]] + ([rule["when"]["column"]] if "when" in rule else [])
+def _gate(rule, columns):
+    """Per record, whether the rule's operating condition holds and has held for its settling time; None without one."""
+    when = rule.get("when")
+    if when is None:
+        return None
+    out, held = [], 0
+    for v in _series(columns, when["column"]):
+        inside = v is not None and (v > when["above"] if "above" in when else v < when["below"])
+        held = held + 1 if inside else 0
+        out.append(held > when.get("settle", 0))
+    return out
+
+
+def _joined(columns):
+    """Per record, whether it directly follows the one before: False across a gap in the time column (the first column
+    whose cells are all times). Without such a column every record follows the one before."""
+    n = len(next(iter(columns.values()), ()))
+    for values in columns.values():
+        times = _times(values)
+        if not n or any(t is None for t in times) or len({t.tzinfo is None for t in times}) > 1:
+            continue
+        steps = [(b - a).total_seconds() for a, b in zip(times, times[1:])]
+        usual = sorted(steps)[len(steps) // 2] if steps else 0
+        return [False] + [0 < step <= GAP * usual for step in steps]
+    return [False] + [True] * (n - 1)
+
+
+def _beyond(rule, columns):
+    """(records checked, [(record, amount beyond the limit)]) of a rule on single records; None when a sensor is
+    missing."""
+    names = [rule["sensor"]] + [rule[k] for k in ("other",) if k in rule] + ([rule["when"]["column"]] if "when" in rule else [])
     if any(n not in columns for n in names):
         return None
-    xs, ys = _series(columns, rule["sensor"]), _series(columns, rule["other"])
-    gate = _series(columns, rule["when"]["column"]) if "when" in rule else None
-    checked, broken = 0, []
-    for i, (x, y) in enumerate(zip(xs, ys)):
-        if x is None or y is None or (gate is not None and (gate[i] is None or gate[i] <= rule["when"]["above"])):
-            continue
-        checked += 1
-        excess = x - y - rule["tolerance"]
-        if excess > 0:
-            broken.append((i + 1, excess))
-    return checked, broken
+    xs, gate = _series(columns, rule["sensor"]), _gate(rule, columns)
+    if rule["kind"] == "at_most":
+        amounts = [None if x is None or y is None else x - y - rule["tolerance"]
+                   for x, y in zip(xs, _series(columns, rule["other"]))]
+    elif rule["kind"] == "range":
+        low, high = rule.get("min", -math.inf), rule.get("max", math.inf)
+        amounts = [None if x is None else max(low - x, x - high) for x in xs]
+    else:
+        joined = _joined(columns)
+        amounts = [None if not joined[i] or x is None or xs[i - 1] is None else abs(x - xs[i - 1]) - rule["max_change"]
+                   for i, x in enumerate(xs)]
+    checked = [(i + 1, a) for i, a in enumerate(amounts) if a is not None and (gate is None or gate[i])]
+    return len(checked), [(i, a) for i, a in checked if a > EXACT]
 
 
-def _check_at_most(rule, ref_tables, cur, size):
-    current = _at_most(rule, cur)
+def _check_beyond(rule, ref_tables, cur, size):
+    current = _beyond(rule, cur)
     if current is None or current[0] == 0:
         return None, {**rule, "reason": "missing_sensor" if current is None else "no_record_in_condition"}
     checked, broken = current
     if not broken:
         return None, None
-    in_refs = [r for r in (_at_most(rule, t) for t in ref_tables) if r is not None]
+    in_refs = [r for r in (_beyond(rule, t) for t in ref_tables) if r is not None]
     return {"category": "physical", **rule, "checked": checked, "broken": len(broken),
             "first_record": broken[0][0], "last_record": broken[-1][0],
             "largest_excess": _round(max(e for _, e in broken), 6), "records": [r for r, _ in broken[:LISTED]],
             "references_broken": sum(len(b) for _, b in in_refs) if in_refs else None}, None
+
+
+def _responses(rule, columns):
+    """(steps decided, unanswered steps, steps undecided) of a ``responds`` rule; None when a sensor is missing.
+
+    A step is a rise of at least ``rise`` from one record to the next. It is undecided when the level before it, or the
+    records after it, are not there to judge."""
+    if rule["sensor"] not in columns or rule["other"] not in columns:
+        return None
+    xs, ys = _series(columns, rule["sensor"]), _series(columns, rule["other"])
+    steps = [i for i in range(1, len(xs)) if xs[i] is not None and xs[i - 1] is not None and xs[i] - xs[i - 1] >= rule["rise"]]
+    sign, wait = 1 if rule["sign"] == "positive" else -1, rule["within"]
+    decided, missed, undecided = 0, [], 0
+    for step, after in zip(steps, steps[1:] + [len(xs)]):
+        before = sorted(v for v in ys[max(0, step - BEFORE):step] if v is not None)
+        if len(before) < BEFORE_MIN:
+            undecided += 1
+            continue
+        level = before[len(before) // 2]
+        moved = [None if y is None else sign * (y - level) for y in ys[step:after]]
+        delay = next((k for k, m in enumerate(moved) if m is not None and m >= rule["change"] - EXACT), None)
+        inside = [m for m in moved[:wait + 1] if m is not None]
+        if delay is None or delay > wait:
+            if len(moved) <= wait or 2 * len(inside) <= wait:
+                undecided += 1
+                continue
+            missed.append({"record": step + 1, "moved": _round(max(inside), 6), "delay": delay})
+        decided += 1
+    return decided, missed, undecided
+
+
+def _check_responds(rule, ref_tables, cur, size):
+    current = _responses(rule, cur)
+    if current is None or current[0] == 0:
+        return None, {**rule, "reason": "missing_sensor" if current is None else "no_step"}
+    decided, missed, undecided = current
+    if not missed:
+        return None, None
+    in_refs = [r for r in (_responses(rule, t) for t in ref_tables) if r is not None]
+    return {"category": "temporal", **rule, "checked": decided, "broken": len(missed), "undecided": undecided,
+            "first_record": missed[0]["record"], "last_record": missed[-1]["record"], "steps": missed[:LISTED],
+            "references_broken": sum(len(m) for _, m, _ in in_refs) if in_refs else None}, None
 
 
 def _check_moves_with(rule, ref_tables, cur, size):
@@ -248,10 +373,11 @@ def attribute(described, investigation, flagged=()):
     marked.update(obs["column"] for obs in investigation["observations"] if obs["column"] is not None)
     out = []
     for finding in described["findings"]:
-        pair = (finding["a"], finding["b"]) if finding["category"] == "relationship" else (finding["sensor"], finding["other"])
+        pair = [finding["a"], finding["b"]] if finding["category"] == "relationship" else \
+            [finding[key] for key in ("sensor", "other") if key in finding]
         sensors = [{"sensor": s, "mechanisms": sorted(supported[s])} for s in pair if s in supported]
         rest = [s for s in pair if s in marked and s not in supported]
-        out.append({"a": pair[0], "b": pair[1], "category": finding["category"],
+        out.append({"a": pair[0], "b": pair[1] if len(pair) > 1 else None, "category": finding["category"],
                     "status": "sensor" if sensors else "flagged" if rest else "between", "sensors": sensors,
                     "flagged": rest})
     return out
@@ -278,13 +404,14 @@ def describe(references, payload, labels=None):
             findings += [finding] if finding else []
             insufficient += [short] if short else []
     for declared in rules:
-        check = _check_at_most if declared["kind"] == "at_most" else _check_moves_with
+        check = {"moves_with": _check_moves_with, "responds": _check_responds}.get(declared["kind"], _check_beyond)
         finding, short = check(declared, ref_tables, cur, size)
-        edges.append({"a": declared["sensor"], "b": declared["other"], "source": "declared", "kind": declared["kind"],
-                      "directed": declared["kind"] == "at_most", "broken": finding is not None, "checked": short is None})
+        if "other" in declared:
+            edges.append({"a": declared["sensor"], "b": declared["other"], "source": "declared", "kind": declared["kind"],
+                          "directed": declared["kind"] != "moves_with", "broken": finding is not None, "checked": short is None})
         findings += [finding] if finding else []
         insufficient += [short] if short else []
     return {"version": VERSION, "sensors": shared, "edges": edges, "findings": findings, "insufficient": insufficient,
-            "rules": {"related": RELATED, "broken": BROKEN, "window": size, "max_windows": MAX_WINDOWS,
+            "declared": len(rules), "rules": {"related": RELATED, "broken": BROKEN, "window": size, "max_windows": MAX_WINDOWS,
                       "stable": STABLE, "persist": PERSIST, "min_values": MIN_PAIR_VALUES},
             "statement": "Correlation shows how sensors move together, not which one causes the other."}

@@ -8,6 +8,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
 import build_demo_file  # noqa: E402
+from aegisflow_dr import rules_eval
 from aegisflow_dr.baseline import build_baseline, compare  # noqa: E402
 from aegisflow_dr.hypotheses import investigate  # noqa: E402
 
@@ -74,6 +75,14 @@ class DemoFileTests(unittest.TestCase):
             self.assertEqual([r[:j] + r[j + 1:] for r in rows], [r[:j] + r[j + 1:] for r in
                              csv.reader(io.StringIO(build_demo_file.SOURCE.read_text("utf-8")))])  # only temp_c moves
         self.assertEqual(shifts, [0.1, 0.4, 0.7, 1.0, 1.25, 1.5])
+
+    def test_the_cooling_files_break_the_response_rule_and_nothing_a_single_sensor_shows(self):
+        files = build_demo_file.build_cooling()
+        self.assertEqual([t.read_bytes() for t in build_demo_file.COOLING_TARGETS], files)
+        sensors, _, declared = rules_eval.detect(*files)
+        self.assertEqual(sensors, set())
+        [late] = [f for f in declared if f["kind"] == "responds"]
+        self.assertEqual((late["category"], late["first_record"], late["steps"][0]["delay"] > 5), ("temporal", 251, True))
 
 
 if __name__ == "__main__":

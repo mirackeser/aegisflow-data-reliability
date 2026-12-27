@@ -349,6 +349,21 @@ console.log('sensor analysis core verified.');
  const {t,tt}=require('./strings.js');
  Object.assign(global,{t,tt,locale:()=>language==='tr'?'tr-TR':'en-GB',N:n=>Number(n).toLocaleString(language==='tr'?'tr-TR':'en-GB')});
  const obs=(check,extra={})=>({observation:{check,column:'flow'},supported:[],also:[],...extra});
+ // A broken declared rule is a problem; one the references break too, and an inferred relation, are not counted.
+ const late={category:'temporal',kind:'responds',sensor:'pump',other:'flow',sign:'positive',rise:0.5,change:3,within:5,checked:5,broken:2,steps:[{record:101,moved:0.2,delay:13},{record:201,moved:0.1,delay:null}],references_broken:0};
+ const opposite={category:'declared_relationship',kind:'moves_with',sensor:'flow',other:'temp',sign:'negative',intervals:[{},{}],windows_checked:9,references_agree:true};
+ const hits=S.saRuleHits({findings:[late,{...late,references_broken:3},{category:'physical',kind:'rate',sensor:'temp',max_change:1.5,broken:4,checked:90,records:[12,13,20,40],references_broken:null},
+  opposite,{...opposite,references_agree:false},{category:'relationship',a:'pump',b:'flow'}]});
+ assert.deepEqual(hits.map(x=>[x.check,x.column,x.count,x.records]),[['process_rule','pump',2,[101,201]],['process_rule','temp',4,[12,13,20,40]],['process_rule','flow',2,[]]]);
+ assert.deepEqual([S.saRuleHits(null),S.saRuleHits({findings:[]})],[[],[]]);
+ assert.ok(hits.every(x=>!S.saIsChange(x)));
+ const wasLanguage=language;global.language='tr';
+ assert.equal(S.saInFileHeadline(hits[0]),'Kural: pump en az 0,5 yükselince flow en geç 5 kayıt içinde en az 3 artar. 5 denetimin 2 tanesinde bozuldu.');
+ assert.equal(S.saInFileHeadline(hits[1]),'Kural: temp kayıt başına en fazla 1,5 değişir. 90 denetimin 4 tanesinde bozuldu.');
+ assert.equal(S.saInFileHeadline(hits[2]),t('sa.if.process_rule.windows',{rule:S.snRuleText({column:'flow',rule:opposite})}));
+ assert.equal(S.snRuleText({column:'flow',rule:{kind:'range',max:0.8,when:{column:'pump',below:0.5,settle:6}}}),'pump 0,5 altındayken (6 kayıt sonra) flow ≤ 0,8');
+ assert.deepEqual([{min:4},{max:5},{min:4,max:5}].map(r=>S.snRangeText('flow',r)),['flow ≥ 4','flow ≤ 5','4 ≤ flow ≤ 5']);
+ global.language=wasLanguage;
  assert.equal(S.saIsChange(obs('distribution_shift')),true);
  assert.equal(S.saIsChange({check:'outlier',column:'flow',also:[]}),true);
  assert.equal(S.saIsChange({check:'level_shift',column:'flow',also:['physical_limit']}),false);   // also out of limits
@@ -757,7 +772,20 @@ console.log('sensor analysis core verified.');
 
 // ---------- rules between sensors ----------
 {
- assert.deepEqual(S.snRuleKinds(),['at_most','positive','negative']);
+ assert.deepEqual(S.snRuleKinds(),['at_most','range','rate','positive','negative','responds']);
+ // The kinds with one sensor, an operating mode with a settling time, and a response in time.
+ assert.deepEqual(S.snRuleFrom({sensor:'f',kind:'range',min:'',max:'0,8',when:'p',side:'below',above:'0,5',settle:'6'}),
+  {column:'f',rule:{kind:'range',max:0.8,when:{column:'p',below:0.5,settle:6}}});
+ assert.deepEqual(S.snRuleFrom({sensor:'f',kind:'range',min:'1',max:'4'}),{column:'f',rule:{kind:'range',min:1,max:4}});
+ assert.deepEqual(S.snRuleFrom({sensor:'t',kind:'rate',rate:'1.5'}),{column:'t',rule:{kind:'rate',max_change:1.5}});
+ assert.deepEqual(S.snRuleFrom({sensor:'p',kind:'responds',other:'f',dir:'negative',rise:'0,5',change:'3',within:'5'}),
+  {column:'p',rule:{kind:'responds',other:'f',rise:0.5,sign:'negative',change:3,within:5}});
+ for(const [f,error] of [[{kind:'range',min:'',max:''},'range'],[{kind:'range',min:'5',max:'4'},'range'],[{kind:'range',min:'x',max:'4'},'range'],
+  [{kind:'range',max:'4',when:'f',above:'1'},'above'],[{kind:'range',max:'4',settle:'3'},'above'],[{kind:'range',max:'4',when:'p',above:'1',settle:'1.5'},'settle'],
+  [{kind:'range',max:'4',when:'p',above:'1',settle:'x'},'settle'],[{kind:'rate',rate:''},'rate'],[{kind:'rate',rate:'-1'},'rate'],
+  [{kind:'responds',other:'p',rise:'0',change:'3',within:'5'},'responds'],[{kind:'responds',other:'p',rise:'1',change:'x',within:'5'},'responds'],
+  [{kind:'responds',other:'p',rise:'1',change:'3',within:'2.5'},'responds'],[{kind:'responds',other:'f',rise:'1',change:'3',within:'2'},'same']])
+  assert.equal(S.snRuleFrom({sensor:'f',...f}).error,'sn.rule.bad.'+error,JSON.stringify(f));
  assert.deepEqual(S.snRuleFrom({sensor:'a',kind:'at_most',other:'b',tol:'',when:'',above:''}),{column:'a',rule:{kind:'at_most',other:'b',tolerance:0}});
  assert.deepEqual(S.snRuleFrom({sensor:'a',kind:'at_most',other:'b',tol:'0,5',when:'p',above:'1'}),
   {column:'a',rule:{kind:'at_most',other:'b',tolerance:0.5,when:{column:'p',above:1}}},'a decimal comma is a point');

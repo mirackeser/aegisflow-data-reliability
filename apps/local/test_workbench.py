@@ -466,7 +466,7 @@ class WorkflowTests(unittest.TestCase):
    seg={'name':'plant','csv_b64':b64(current),'references_b64':[b64(r) for r in references]}
    status,result=call('/api/baselines/segments',seg)
    self.assertEqual((status,result['name'],result['segments']['references']),(200,'plant',len(references)))
-   self.assertEqual(result['relations']['version'],'relations-v1')
+   self.assertEqual(result['relations']['version'],'relations-v2')
    self.assertEqual(len(result['relations']['attribution']),len(result['relations']['findings']))
    self.assertEqual(result['counterfactual']['version'],'counterfactual-v1')
    # Earlier analyses a person judged: none yet, then the judged one with the same findings is shown with its verdict.
