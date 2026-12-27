@@ -4,7 +4,8 @@
 A set is one to five reference files, kept as the engine CSV the page converted them to, in ``references.json`` in the
 state directory (atomic owner-only writes). Unlike saved analyses, the files themselves are stored here: that is the
 point of the library. They are the user's own files on their own computer and never leave it. At most
-``MAX_SETS`` sets are kept; saving under an existing name replaces that set. A file that does not parse is moved aside
+``MAX_SETS`` sets are kept; saving under an existing name replaces that set, except for a proposed update (``keep``),
+which must take a new name so the set it came from stays as it was. A file that does not parse is moved aside
 and the library starts empty, as the other stores do.
 """
 import base64
@@ -105,13 +106,18 @@ class ReferenceStore:
             return {**_public(name, item), "files": [{"name": f["name"], "csv_b64": f["csv_b64"]} for f in item["files"]]}
 
     def save(self, request):
-        if type(request) is not dict or set(request) != {"name", "files"}:
+        """Save a set. With ``"keep": true`` (a proposed update, ``aegisflow_dr.adaptive``) an existing set of that name
+        is never replaced: the request is refused instead."""
+        if type(request) is not dict or set(request) - {"keep"} != {"name", "files"} \
+                or type(request.get("keep", False)) is not bool:
             raise InputRejected("A reference set needs name and files")
         name = _name(request["name"])
         if type(request["files"]) is not list or not 1 <= len(request["files"]) <= MAX_FILES:
             raise InputRejected("A reference set holds 1 to %d files" % MAX_FILES)
         item = {"saved_at": self.clock(), "files": [_file(f) for f in request["files"]]}
         with self.lock:
+            if request.get("keep") and name in self.items:
+                raise InputRejected("A reference set with this name exists; choose another name")
             if name not in self.items and len(self.items) >= MAX_SETS:
                 raise InputRejected("The library holds at most %d reference sets; delete one first" % MAX_SETS)
             items = {**self.items, name: item}

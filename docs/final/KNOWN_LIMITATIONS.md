@@ -40,6 +40,10 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   used, and both parts need 150 values, so a change in the first or last 150 records cannot be checked this way. The
   note says what the check finds without some records, not what the sensor should have measured. It is not kept in a
   saved analysis.
+- **Updating the reference** (`docs/evaluation/reference-update.md`). A new reference set is proposed only after a
+  person marks a result a false alarm, and it is saved only by the person, under a new name. It helps after a step
+  change and not during a slow drift. It cannot tell a small offset fault from a process change: a wrongly judged
+  1.5 standard deviation offset passed the checks in 828 of 840 cases.
 - **Earlier cases like this one** (`docs/evaluation/cases.md`). The card finds earlier analyses with a person's verdict
   whose findings overlap the new ones, sensor by sensor. It needs the same column names: with renamed columns only
   findings on the whole file matched (200 of 520 queries). It does not weigh how large a shift was. With one verdict in

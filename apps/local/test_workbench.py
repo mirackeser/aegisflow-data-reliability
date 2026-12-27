@@ -480,6 +480,15 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual((again['searched'],again['found'],again['tally']['confirmed']),(1,1,1))
    self.assertEqual((again['matches'][0]['id'],again['matches'][0]['score'],again['matches'][0]['note']),(saved['id'],1.0,'pump swapped'))
    self.assertEqual(call('/api/baselines/segments',{**seg,'as_of':as_of})[0],200,'the as_of of the analysis is accepted')
+   # A proposal for a new reference set (aegisflow_dr.adaptive): computed, never saved by the server.
+   from aegisflow_dr import adaptive
+   status,proposal=call('/api/baselines/propose',{**seg,'as_of':as_of})
+   self.assertEqual((status,proposal),(200,adaptive.propose(list(references),current,as_of=as_of)))
+   self.assertEqual(call('/api/baselines/propose',{**seg,'mode':'restart'})[1]['references'],1)
+   self.assertEqual(call('/api/baselines/propose',{**seg,'mode':'replace'})[0],422)
+   self.assertEqual(call('/api/baselines/propose',{**seg,'references_b64':'x'})[0],422)
+   self.assertEqual(call('/api/baselines/propose',seg,headers={})[0],403)
+   self.assertEqual(self.w.references.overview()['sets'],[],'nothing is saved')
    self.assertEqual(call('/api/baselines/segments',{**seg,'as_of':'not a time'})[0],422)
    self.assertFalse(any(e['source']=='declared' for e in result['relations']['edges']))
    self.w.labels.save({'labels':{'temp_c':{'rules':[{'kind':'at_most','other':'pressure_kpa','tolerance':1}]}}})
@@ -519,7 +528,7 @@ class WorkflowTests(unittest.TestCase):
   import base64,json
   from workbench import BASELINE_BODY_LIMITS
   from aegisflow_dr.profiling import MAX_BYTES
-  self.assertEqual(BASELINE_BODY_LIMITS,{'save':36000000,'compare':7000000,'investigate':7000000,'segments':43000000,'remove':2048})
+  self.assertEqual(BASELINE_BODY_LIMITS,{'save':36000000,'compare':7000000,'investigate':7000000,'segments':43000000,'propose':43000000,'remove':2048})
   self.assertEqual(MAX_BYTES,5000000)
   csv=b'"' * MAX_BYTES
   compare=json.dumps({'name':'x'*80,'csv_b64':base64.b64encode(csv).decode(),'as_of':'2026-01-01T00:00:00.000+00:00'}).encode()
@@ -529,6 +538,10 @@ class WorkflowTests(unittest.TestCase):
   # Change points need the new file and the five reference files themselves (the period comes from the references).
   segments=json.dumps({'name':'x'*80,'csv_b64':base64.b64encode(csv).decode(),'references_b64':[base64.b64encode(csv).decode()]*5}).encode()
   self.assertLessEqual(len(segments),BASELINE_BODY_LIMITS['segments'])
+  # A reference update proposal carries the same files and a mode.
+  propose=json.dumps({'csv_b64':base64.b64encode(csv).decode(),'references_b64':[base64.b64encode(csv).decode()]*5,
+   'mode':'restart','as_of':'2026-01-01T00:00:00.000+00:00'}).encode()
+  self.assertLessEqual(len(propose),BASELINE_BODY_LIMITS['propose'])
 
  def test_http_schema_registry_register_contract_drift_and_refusals(self):
   import json

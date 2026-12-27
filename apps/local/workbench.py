@@ -49,6 +49,7 @@ from aegisflow_dr.quality import summary as quality_summary
 from aegisflow_dr.connectors import SourceCatalog
 from aegisflow_dr.cardinality import join_cardinality
 from aegisflow_dr.consistency import compare as compare_sources
+from aegisflow_dr.adaptive import propose as propose_reference
 from aegisflow_dr.cases import recall as recall_cases
 from aegisflow_dr.similar import similar_index
 from aegisflow_dr.execution_view import build_plan
@@ -60,7 +61,7 @@ from aegisflow_dr.storage.runs import InvestigationRuns
 from aegisflow_dr.coordination.judge import review
 
 # JSON bodies carry base64 file bytes (4/3 of the 5 MB CSV limit each, plus the JSON around them).
-BASELINE_BODY_LIMITS = {'save': 36000000, 'compare': 7000000, 'investigate': 7000000, 'segments': 43000000,
+BASELINE_BODY_LIMITS = {'save': 36000000, 'compare': 7000000, 'investigate': 7000000, 'segments': 43000000, 'propose': 43000000,
                         'remove': 2048}
 # An agent run carries at most seven 5 MB files as base64 (the file, a second file and five reference files:
 # 7 x 6,666,668 bytes), plus names and the as-of time.
@@ -604,7 +605,7 @@ def make_server(workbench, token, port=0, catalog=None):
                     self.respond(400, b'{}')
                 return
             if self.path in ('/api/baselines/save', '/api/baselines/compare', '/api/baselines/investigate',
-                             '/api/baselines/segments', '/api/baselines/remove'):
+                             '/api/baselines/segments', '/api/baselines/propose', '/api/baselines/remove'):
                 body = self.read_body('application/json', BASELINE_BODY_LIMITS[self.path.rsplit('/', 1)[1]])
                 if body is None:
                     return
@@ -633,6 +634,14 @@ def make_server(workbench, token, port=0, catalog=None):
                                                               workbench.labels.overview()['labels'], request.get('as_of'))
                         # Earlier analyses a person judged, with findings like these: shown, never applied.
                         result['cases'] = recall_cases(result['signature'], workbench.analyses.library())
+                    elif self.path.endswith('/propose'):
+                        # A proposal for a new reference set; it is saved only by the person, as a new set.
+                        encoded = request.get('references_b64')
+                        if type(encoded) is not list:
+                            raise InputRejected('references_b64 must be a list of base64 strings')
+                        result = propose_reference([from_base64(item) for item in encoded],
+                                                   from_base64(request.get('csv_b64')),
+                                                   mode=request.get('mode', 'add'), as_of=request.get('as_of'))
                     else:
                         result = workbench.baselines.remove(request.get('name'))
                     self.respond(200, json.dumps(result).encode())

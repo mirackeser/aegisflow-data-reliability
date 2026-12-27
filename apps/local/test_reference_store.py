@@ -58,6 +58,19 @@ class ReferenceStoreTests(unittest.TestCase):
             with self.assertRaises(InputRejected, msg=str(request)[:60]):
                 store.save(request)
 
+    def test_a_proposed_update_never_replaces_a_set(self):
+        store = ReferenceStore(self.tmp.name)
+        store.save({"name": "Hat 1", "files": files("ocak.csv")})
+        with self.assertRaises(InputRejected):
+            store.save({"name": "Hat 1", "files": files("yeni.csv"), "keep": True})
+        self.assertEqual(store.get("Hat 1")["files"], files("ocak.csv"))  # the old set is as it was
+        store.save({"name": "Hat 1 · yeni", "files": files("ocak.csv", "yeni.csv"), "keep": True})
+        self.assertEqual(len(store.overview()["sets"]), 2)
+        store.save({"name": "Hat 1", "files": files("mart.csv"), "keep": False})  # an ordinary save still replaces
+        for keep in (1, "yes", None):
+            with self.assertRaises(InputRejected, msg=str(keep)):
+                store.save({"name": "Hat 2", "files": files("a.csv"), "keep": keep})
+
     def test_unreadable_file_is_moved_aside(self):
         path = Path(self.tmp.name) / FILE
         for content in ("{", json.dumps({"format_version": "1", "sets": {"a": {"saved_at": "x", "files": []}}})):

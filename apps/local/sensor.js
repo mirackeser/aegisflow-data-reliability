@@ -500,7 +500,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={snRuleFrom,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1044,6 +1044,7 @@ function saReviewPaint(focus){
  if(!old||!saResult)return;
  old.replaceWith(saReviewPanel(saResult));
  document.getElementById('sa-saved')?.replaceWith(saSavedNote(saResult));
+ document.getElementById('sa-update')?.replaceWith(saUpdatePanel(saResult));
  if(focus)document.querySelector('#sa-review '+focus)?.focus();
 }
 async function saReviewSave(r,clear){
@@ -1463,6 +1464,91 @@ function saCounterNote(r,column){
  const text=saCounterLine(r,column);
  return text&&h('div',{class:'sa-cf-note'},h('p',{text}),h('p',{class:'hint',text:t('sa.cf.x')}));
 }
+// ---------- a new reference set after a false alarm (aegisflow_dr.adaptive) ----------
+// When the person marks a result a false alarm (the process really changed), the page offers a new reference set:
+// this file added to the reference files, or this file alone as a new operating point. The server first checks the
+// file itself, how far the reference would move and whether test faults are still found with the new set. Nothing is
+// saved until the person saves it, under a new name; the set it came from stays as it was.
+let saUpd=null;
+function saUpdFor(r){
+ if(saUpd?.id!==r.savedId)saUpd={id:r.savedId,mode:'add',busy:false,proposal:null,error:'',saved:null};
+ return saUpd;
+}
+function saUpdateFiles(r,mode){
+ const own={name:r.fileName,csv_b64:r.body.csv_b64};
+ return mode==='restart'?[own]:[...r.refNames.map((name,i)=>({name,csv_b64:r.refsB64[i]})),own].slice(-SA_MAX_REFS);
+}
+function saUpdateName(r,today=new Date()){
+ const day=[today.getFullYear(),today.getMonth()+1,today.getDate()].map((n,i)=>i?String(n).padStart(2,'0'):String(n)).join('-');
+ return ((r.refSet||r.refNames[0].replace(/\.[^.]+$/,''))+' · '+day).slice(0,80);
+}
+function saUpdateSummary(p){
+ return {caught:p.probes.filter(x=>x.caught).length,total:p.probes.length,
+  moves:p.moves.filter(m=>m.shift_sd!=null).map(m=>({column:m.column,shift:Math.round(m.shift_sd*10)/10||0}))};
+}
+function saUpdateShown(r){return !!(r?.review?.verdict==='false_alarm'&&r.refsB64?.length&&r.body?.csv_b64&&!r.reopened&&!saPrinting);}
+function saUpdatePanel(r){
+ if(!saUpdateShown(r))return h('div',{id:'sa-update',hidden:true});
+ const u=saUpdFor(r),p=u.proposal;
+ return h('section',{class:'panel sa-update',id:'sa-update','aria-labelledby':'sa-update-title'},
+  h('div',{class:'panel-heading'},h('h2',{id:'sa-update-title',text:t('sa.up.title')}),
+   p?chip(t('sa.up.'+p.status),p.status==='ready'?'ok':'warn'):null),
+  h('p',{class:'hint',text:t('sa.up.x')}),
+  h('div',{class:'rv-choices',role:'group','aria-label':t('sa.up.mode')},['add','restart'].map(m=>
+   h('button',{type:'button',class:'rv-choice'+(u.mode===m?' on':''),'aria-pressed':u.mode===m?'true':'false',
+    onclick:()=>{u.mode=m;u.proposal=null;u.saved=null;u.error='';saUpdatePaint('#sa-up-check');}},
+    h('span',{class:'rv-choice-t',text:t('sa.up.'+m)}),h('small',{text:t('sa.up.'+m+'.x')})))),
+  h('div',{class:'button-row'},h('button',{type:'button',class:'secondary',id:'sa-up-check',disabled:u.busy,onclick:()=>saUpdateCheck(r)},
+   t(u.busy&&!p?'sa.up.checking':'sa.up.check'))),
+  p?saUpdateResult(r,u,p):null,
+  u.error?h('p',{class:'hint',role:'alert',text:u.error}):null,
+  u.saved?h('p',{class:'sa-up-saved',role:'status',text:t(r.refSet?'sa.up.saved':'sa.up.saved.files',{name:u.saved,old:r.refSet})}):null);
+}
+function saUpdateResult(r,u,p){
+ const s=saUpdateSummary(p),checks=p.in_file.map(f=>tt('pf.check.'+f.check,f.check)+(f.column?' · '+snName(f.column):'')).join(', ');
+ return h('div',{class:'sa-up-result'},
+  h('p',{text:t('sa.up.probes',{caught:N(s.caught),n:N(s.total),sd:N(p.offset_sd)})}),
+  s.moves.length?h('p',{class:'hint',text:t('sa.up.moves',{items:s.moves.map(m=>snName(m.column)+' '+saSigned(m.shift)).join(', ')})}):null,
+  p.reasons.map(reason=>h('p',{class:'sa-up-reason',text:t('sa.up.reason.'+reason,{limit:N(p.max_move_sd),items:checks})})),
+  p.status==='ready'&&!u.saved?h('form',{class:'sa-lib-form',onsubmit:e=>{e.preventDefault();saUpdateSave(r,document.getElementById('sa-up-name').value);}},
+   h('label',{for:'sa-up-name',text:t('sa.up.name')}),
+   h('input',{id:'sa-up-name',type:'text',maxlength:'80',required:true,value:saUpdateName(r)}),
+   h('button',{type:'submit',class:'primary',disabled:u.busy},t('sa.up.save'))):null);
+}
+function saUpdatePaint(focus){
+ const old=document.getElementById('sa-update');
+ if(!old||!saResult)return;
+ old.replaceWith(saUpdatePanel(saResult));
+ if(focus)document.querySelector('#sa-update '+focus)?.focus();
+}
+async function saUpdateCheck(r){
+ const u=saUpdFor(r);
+ u.busy=true;u.proposal=null;u.error='';u.saved=null;saUpdatePaint();
+ try{
+  u.proposal=await request('/api/baselines/propose','POST',JSON.stringify({references_b64:r.refsB64,csv_b64:r.body.csv_b64,mode:u.mode,
+   ...(r.body.as_of?{as_of:r.body.as_of}:{})}),JSON_HEADERS);
+ }catch(error){u.error=error.message;}
+ u.busy=false;
+ if(saResult===r)saUpdatePaint('#sa-up-check');
+}
+async function saUpdateSave(r,name){
+ const u=saUpdFor(r);
+ name=name.trim();
+ if(!name)return;
+ u.busy=true;u.error='';saUpdatePaint();
+ try{
+  // The server refuses an existing name too; asking first gives the person the reason in their language.
+  const sets=(await request('/api/references')).sets||[];
+  if(sets.some(set=>set.name===name))u.error=t('sa.up.exists',{name});
+  else{
+   await request('/api/references/save','POST',JSON.stringify({name,files:saUpdateFiles(r,u.mode),keep:true}),JSON_HEADERS);
+   u.saved=name;
+  }
+ }catch(error){u.error=error.message;}
+ u.busy=false;
+ if(u.saved){saLib=null;saLibLoad();}
+ if(saResult===r)saUpdatePaint();
+}
 // ---------- earlier judged analyses with findings like these (aegisflow_dr.cases) ----------
 // Earlier analyses a person marked as a real problem, a false alarm or still being checked, whose findings overlap this
 // result's: shown with their verdict, note and date so the person can see what was decided before. They never set this
@@ -1816,6 +1902,7 @@ function renderSensor(){
   r&&!r.model.count&&!saNoCommon(r)?saSegmentPanel(r):null,
   r&&!r.reopened?saCasesPanel(r):null,
   r?h('div',{class:'sa-pair'},saComments(),saReviewPanel(r)):null,
+  r?saUpdatePanel(r):null,
   r&&(!r.reopened||afRun)?afPanel():null,
   r&&!r.reopened?saExtras(r):null,
   r&&!saNoCommon(r)?saFold('sa.fold.matrix',saMatrix(r)):null,

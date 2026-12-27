@@ -45,6 +45,15 @@ benzeyen geçmiş vakalar** kartı önceki analizi kararı, notu ve tarihiyle g�
 yok" der. Önceki karar yalnızca bilgi için gösterilir: yeni analizin sonucunu ya da kararını değiştirmez, ona dayanarak
 hiçbir düzeltme yapılmaz. Ölçüm: `docs/evaluation/cases.md`.
 
+**Referansı güncelleme (yaklaşık 1 dk).** "Kalibrasyon kayması" örneğini çalıştır ve **Senin kararın** kutusunda
+"Yanlış alarm"ı seçip kaydet: süreç gerçekten değişmiş, sensör sağlam. Altında **Referans bu dosyayla güncellensin mi?**
+paneli açılır. "Bu dosyayı ekle" ya da "Yeni çalışma noktası"nı seç ve **Yeni referansı kontrol et**'e bas. Ekranda:
+"Yeni referansla bulunan deneme arızaları: 6 arızadan 6" ve her sensörün referans ortalamasının ne kadar kayacağı.
+Yeni set yalnızca sen kaydedersen ve yeni bir adla kaydedilir. Var olan bir ad seçilirse sistem reddeder, eski set
+değişmez. Vurgulanacak nokta: tek seferlik bir süreç değişiminden sonra "Yeni çalışma noktası" yanlış alarmları 280'den
+41'e indirdi. Yavaş kaymada referans güncellemesi işe yaramadı. Yanlışlıkla "yanlış alarm" denmiş birim hatası ve takılı
+sensör her zaman engellendi, küçük bir kalibrasyon kayması engellenmedi. Ölçüm: `docs/evaluation/reference-update.md`.
+
 ## 2. Dosyanın ortasında başlayan kayma (yaklaşık 1 dk)
 
 Referans: `apps/local/examples/reference.csv`, yeni dosya: `docs/demo/sentetik_ara_kayma.csv`.

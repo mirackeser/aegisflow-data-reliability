@@ -1622,3 +1622,6 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .tr-actions{display:flex;align-items:center;gap:8px}.tr-spacer{flex:1}
 
 @media print{.tr-light,.tr-card{display:none}}
+.sa-up-result{margin-top:12px}.sa-up-result p{margin:4px 0}.sa-up-reason{padding:6px 10px;border-left:3px solid var(--warn);background:var(--panel2);border-radius:0 var(--radius-sm) var(--radius-sm) 0}.sa-update .rv-choices{margin:10px 0}.sa-up-saved{margin:10px 0 0;color:var(--ok)}
+.sa-update .rv-choices{grid-template-columns:repeat(2,minmax(0,1fr))}.sa-update .rv-choice{grid-template-columns:1fr}.sa-update .rv-choice small{grid-column:1}.sa-update .rv-choice.on{border-color:var(--teal);background:var(--teal-soft)}
+@media (max-width:700px){.sa-update .rv-choices{grid-template-columns:1fr}}
