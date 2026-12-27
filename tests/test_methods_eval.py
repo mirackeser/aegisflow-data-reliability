@@ -30,6 +30,15 @@ class FilesTest(unittest.TestCase):
                 if start and variant != "offset_spike":
                     self.assertTrue(all(clean[s][:start - 1] == columns[s][:start - 1] for s in sensors), variant)
 
+    def test_an_offset_is_only_an_offset(self):
+        refs = M.references("separate", 9000)
+        clean = M.current("separate", 9000, "clean", refs)[0]
+        columns, (sensor,), start = M.current("separate", 9000, "offset", refs)
+        steps = [b - a for a, b in zip(clean[sensor], columns[sensor])]
+        self.assertEqual(set(steps[:start - 1]), {0.0})
+        self.assertGreater(min(steps[start - 1:]), 0)
+        self.assertAlmostEqual(min(steps[start - 1:]), max(steps[start - 1:]))
+
     def test_empty_values_are_empty_cells(self):
         self.assertEqual(M.csv_bytes({"a": [None] + [1.0] * (M.RECORDS - 1)}, 0).decode().splitlines()[1:3],
                          ["2026-01-01T00:00:00,", "2026-01-01T00:01:00,1.0000"])
@@ -60,6 +69,15 @@ class RecordMethodsTest(unittest.TestCase):
 
 
 class RunTest(unittest.TestCase):
+    def test_a_finding_the_references_have_too_is_not_counted(self):
+        refs = M.references("separate", 9000)
+        payloads = [M.csv_bytes(r, i) for i, r in enumerate(refs)]
+        base, now = M.build_baseline(payloads), M.csv_bytes(M.current("separate", 9000, "clean", refs)[0], 3)
+        spikes = {"findings": [{"check": "outlier", "column": "temp_c", "records": [7]}]}
+        with mock.patch.object(M, "compare", return_value={"findings": []}), mock.patch.object(M, "profile_csv", return_value=spikes):
+            self.assertEqual(M.layers(payloads, base, set(), now)[0]["fixed"], {"temp_c": 7})
+            self.assertEqual(M.layers(payloads, base, {("outlier", "temp_c")}, now)[0]["fixed"], {})
+
     def test_a_broken_relation_without_a_sensor_flags_the_file_until_the_twin_names_one(self):
         refs = M.references("coupled", 9000)
         payloads = [M.csv_bytes(r, i) for i, r in enumerate(refs)]
