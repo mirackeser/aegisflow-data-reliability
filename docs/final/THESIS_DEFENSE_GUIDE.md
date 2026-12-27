@@ -29,8 +29,9 @@ bir sistem.
 Kural tabanlı çekirdek açıklanabilir ve test edilebilir; her eşiğin gerekçesi kodda yazılıdır.
 
 **Gerçek veride doğruluk nedir?** Bilinmiyor ve iddia edilmiyor. UCI Air Quality verisinde fault etiketi yok. Orada
-yalnızca sağlam pencerelerde yöntemlerin ne sıklıkta uyarı verdiği ve yerleştirilen kaymaların bulunup bulunmadığı
-ölçüldü.
+yalnızca değiştirilmemiş pencerelerde yöntemlerin ne sıklıkta uyarı verdiği ve yerleştirilen hataların bulunup bulunmadığı
+ölçüldü. 27 Aralık'ta sensör ikizi ve öteki ek sorularla tekrarlandı: 120 hatanın 94'ü bulundu (ek sorular olmadan 90),
+hiçbir hata gizlenmedi. Değiştirilmemiş pencerelerdeki işaretler ise çok az azaldı (121'den 118'e).
 
 **Range ve 3-sigma ile karşılaştırma?** Aynı dosyalar ve aynı kurallarla ölçüldü (tablo değerlendirme belgesinde).
 Son görülmemiş sette (held_out_2) range sağlam dosyaların %42'sinde, 3-sigma %49'unda yanlış alarm verdi. AegisFlow ile

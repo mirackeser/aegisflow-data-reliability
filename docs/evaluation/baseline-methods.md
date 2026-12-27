@@ -5,7 +5,8 @@ of them on the same planted faults and unmodified pairs as the [real-data trial]
 one counting rule for all methods.
 
 Measured on 2026-12-13 at normal sensitivity, and again on 2026-12-22 after the spread-probe change (the tables show
-the new numbers; the change is described in [fault-size-curve.md](fault-size-curve.md)). Tool: [`tools/baseline_methods.cjs`](../../tools/baseline_methods.cjs).
+the new numbers; the change is described in [fault-size-curve.md](fault-size-curve.md)). Repeated on 2026-12-27 with the
+same numbers; with the sensor twin and the other second looks: [real-data-second-looks.md](real-data-second-looks.md). Tool: [`tools/baseline_methods.cjs`](../../tools/baseline_methods.cjs).
 
 ## Methods
 

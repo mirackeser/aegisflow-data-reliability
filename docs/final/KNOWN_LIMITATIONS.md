@@ -7,6 +7,10 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 
 - **No plant data.** All labelled results are synthetic. The only real data is the public UCI Air Quality set, which has
   no fault labels: on it we report how often each method fires and whether planted offsets are found, never precision.
+- **The second looks bring little relief on real data.** On unmodified UCI windows the sensor twin, the usual level and
+  the references' own variation take the problem flags from 121 to 118 with one reference file and from 90 to 79 with
+  three. No window becomes clean, and the twin names the faulty sensor in only 10 of 100 planted faults
+  ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
 - **Internship-company data** is not used. It needs the company's permission and a separate approval.
 
 ## Detection

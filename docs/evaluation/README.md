@@ -113,6 +113,9 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
   before it is found
 - [AegisFlow against two simple methods](baseline-methods.md): a range check and a three-sigma check on the same planted
   faults and unmodified pairs
+- [The second looks on real data](real-data-second-looks.md): the sensor twin, the usual level and the references' own
+  variation on the same planted faults. No fault is hidden (90 to 94 of 120 found); the flags on unmodified windows fall
+  only a little
 - [Which evidence layer finds which fault](layer-benchmark.md): 240 planted and 30 unmodified synthetic files; the
   reference comparison, the in-file checks and the change point alone find 42–64%, together 93% (McNemar p < 0.001)
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window

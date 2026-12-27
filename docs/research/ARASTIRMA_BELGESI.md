@@ -213,17 +213,23 @@ Süreç değiştiğinde sağlam bir sensöre düzeltme önerilmesi ayrıca ölç
 
 ### 8.6 Gerçek veride
 
-UCI verisine eklenen 120 hatada, sütun başına aynı kuralla (22 Aralık 2026 ölçümü):
+UCI verisine eklenen 120 hatada, sütun başına aynı kuralla (27 Aralık 2026 ölçümü):
 
 | Yöntem | Bulunan hata | Değiştirilmemiş dosyada işaretlenen sütun (ortanca, 13 sütunda) |
 |---|---|---|
 | Aralık | 10/120 | 10 |
 | Üç sigma | 29/120 | 7 |
 | AegisFlow, sorunlar | 90/120 | 5 |
+| AegisFlow, ek sorularla | 94/120 | 4 |
 
 Değiştirilmemiş 26 dosya çiftinin hiçbiri tamamen temiz çıkmadı. Bu işaretlerin kaçının gerçek hata olduğu bilinmiyor, çünkü
-veride hata etiketi yok. Bu ölçüm sensör ikizinden ve bağlam profilinden öncedir ve onlarla tekrarlanmadı
-([baseline-methods.md](../evaluation/baseline-methods.md)).
+veride hata etiketi yok ([baseline-methods.md](../evaluation/baseline-methods.md)).
+
+Ek sorular şunlardır: sensörler birlikte mi değişti, sensör saatinin olağan düzeyinde mi, referanslar kendi aralarında da bu
+kadar farklı mı? Bu sorular gerçek veride hiçbir hatayı gizlemedi, ama üretilmiş verideki kadar da rahatlatmadı.
+Değiştirilmemiş dosyalardaki işaretli sütunlar tek referansla 121'den 118'e, üç referansla 90'dan 79'a indi. Sensör ikizi
+100 hatanın yalnız 10'unda bozuk sensörün adını verdi. Hata yüzünden yeni bir ad verdiği 11 durumun 10'unda ad doğruydu
+([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
 
 ### 8.7 Maliyet
 
