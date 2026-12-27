@@ -68,6 +68,10 @@ deviations (`shift`) and the record where its level moved inside the file (`chan
   most used references, coloured by state, with ↕ where the level moved inside a file;
 - a **slow drift across files**: a sensor whose distance from the reference grew by at least 0.2 sd in each of its last
   3 analyses, in one direction, ending at 0.5 sd or more. Each single file may pass the checks; the series does not.
+- **where the trend is heading**: for a sensor with a trend away from the reference over at least 5 analyses (exact
+  Mann-Kendall test; a single jump does not count), the range expected for the next analysis and in about how many
+  analyses the sensor reaches a tolerance limit the person picks. It counts analyses, not days, and is not a
+  remaining-useful-life estimate (`docs/evaluation/trend-forecast.md`);
 - the mean of one sensor over time.
 
-These describe past results; they do not forecast.
+Apart from that panel, these describe past results; they do not forecast.

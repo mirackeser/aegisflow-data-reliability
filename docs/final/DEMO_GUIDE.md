@@ -90,6 +90,15 @@ Tablonun **Durum** sütunu sabit kurallarla sensörün durumunu yazar: bir deği
 "karantina önerisi", sonra temiz bir analizde "toparlanıyor", ikinci temiz analizde yeniden "sağlam". Karantina bir
 öneridir; hiçbir değer değiştirilmez ya da doldurulmaz.
 
+**Eğilim nereye gidiyor (yaklaşık 1 dk).** `sentetik_hafta_5.csv` dosyasını da analiz et ve **Geçmiş** sayfasına dön.
+Sağlık tablosunun altındaki panelde temp_c için şu yazar: "Eğilim böyle sürerse yaklaşık 3 analiz sonra 2 referans
+standart sapmasına ulaşır (2 ile 4 analiz arası)" ve "Sonraki analiz: +1,56 bekleniyor, +1,39 ile +1,73 arası". Şimdi
+`sentetik_hafta_6.csv` dosyasını analiz et: gerçek uzaklık +1,5 çıkar ve sayfa kendi tahminini sınar: "önceki
+tahminler: 1 tahminin 1 tanesi aralığında çıktı". Vurgulanacak nokta: sistem gün ya da kalan ömür söylemez, çünkü
+sensörün fiziksel ömrünü bilmez. Eğilim yoksa ya da seviye bir kez sıçradıysa tahmin yapmaz ve nedenini yazar. Ölçüm:
+`docs/evaluation/trend-forecast.md`. Eğilim yokken ve tek sıçramada 200'er denemenin hiçbirinde tahmin yapılmadı; kayan
+serilerde "sınıra ulaşır" denen 228 durumun 221'inde gerçekten ulaştı. Yeni başlayan kaymada geç kalır (%30).
+
 ## 5. Sisteme meydan oku (yaklaşık 2 dk)
 
 Analiz sayfasındaki **Sisteme meydan oku** kutusunda arıza türünü, sensörü ve büyüklüğü hocaya seçtir ya da "gizli"

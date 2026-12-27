@@ -291,3 +291,24 @@ console.log('history and saved-analysis core verified.');
  assert.deepEqual(L(['changed','unknown','changed']).path,['degraded','degraded','quarantined'],'other statuses keep the state');
  for(const [from,next] of Object.entries(S.SV_LIFE))for(const to of Object.values(next))assert.ok(to in S.SV_LIFE,from+' -> '+to);
  console.log('sensor state machine verified.');}
+// ---------- where the distances are heading ----------
+{const S=require('./saved.js'),{t}=require('./strings.js');
+ const c=(file,shift)=>shift===undefined?null:{file,shift};
+ const health={rows:[{name:'t',cells:[c('a',0.1),c('b',0.4),c('b',0.4),c('b',0.5),null,c('c',null),c('d',0.4)]},{name:'p',cells:[c('a',null)]}]};
+ assert.deepEqual(S.svFcSeries(health),{t:[0.1,0.4,0.5,0.4]},'the same file with the same distance counts once; missing distances are left out');
+ const p=(state,extra={})=>({state,next:['past','reaches','beyond'].includes(state)?[0,1,2]:null,limit:2,steps:null,earliest:null,latest:null,...extra});
+ const split=S.svFcSplit({sensors:{z:p('none'),b:p('beyond'),r3:p('reaches',{steps:3}),r1:p('reaches',{steps:1}),x:p('past'),a:p('none'),j:p('jump')}});
+ assert.deepEqual(split.projected.map(v=>v.name),['x','r1','r3','b']);
+ assert.deepEqual(split.quiet,[{state:'jump',names:['j']},{state:'none',names:['a','z']}]);
+ assert.deepEqual(S.svFcText(p('reaches',{steps:3,earliest:2,latest:4})),{key:'sv.fc.reaches',params:{limit:2,n:3,from:2,to:4}});
+ assert.equal(S.svFcText(p('reaches',{steps:4,earliest:3})).key,'sv.fc.reaches.open');
+ assert.equal(S.svFcText(p('reaches',{steps:1,earliest:1,latest:1})).key,'sv.fc.reaches.exact');
+ for(const s of ['past','beyond'])assert.equal(S.svFcText(p(s)).key,'sv.fc.'+s);
+ // Every text the panel can ask for exists in both languages, and none of them promises a date or a remaining life.
+ for(const lang of ['en','tr']){global.language=lang;
+  for(const key of ['past','beyond','reaches','reaches.exact','reaches.open','chip.past','chip.reaches','chip.beyond','quiet.few','quiet.none','quiet.jump'])assert.notEqual(t('sv.fc.'+key),'sv.fc.'+key,lang+' '+key);}
+ global.language='en';
+ assert.equal(t('sv.fc.reaches.exact',{limit:'2',n:'1'}),'If the trend goes on like this, it reaches 2 reference standard deviations in about 1 analysis.');
+ global.language='tr';
+ assert.match(t('sv.fc.x'),/kalan ömrünü tahmin etmez/);global.language='en';
+ console.log('trend projection texts verified.');}

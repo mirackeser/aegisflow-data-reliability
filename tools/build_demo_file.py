@@ -7,9 +7,10 @@ it with ``apps/local/examples/reference.csv``. A second file, ``sentetik_ara_kay
 from the 201st record on (a calibration offset that starts inside the file), for the change point step of
 ``docs/final/DEMO_GUIDE.md``. A third pair, ``sentetik_iliskili_referans.csv`` and ``sentetik_saat_kaymasi.csv``, has
 two related sensors (pressure follows flow); in the new file the pressure sensor's clock is 4 records behind, which the
-fixed checks cannot see and the cross-sensor lag check (A21) can. Four weekly files, ``sentetik_hafta_1.csv`` to
-``sentetik_hafta_4.csv``, are the healthy file with temp_c moved 0.1, 0.4, 0.7 and 1.0 reference standard deviations
-from the reference mean: analysed in order, the History page shows a slow drift across files. Run from the repository
+fixed checks cannot see and the cross-sensor lag check (A21) can. Six weekly files, ``sentetik_hafta_1.csv`` to
+``sentetik_hafta_6.csv``, are the healthy file with temp_c moved 0.1, 0.4, 0.7, 1.0, 1.25 and 1.5 reference standard
+deviations from the reference mean: analysed in order, the History page shows a slow drift across files after the
+third, and from the fifth on where it is heading; the sixth tests that projection. Run from the repository
 root:
 ``python tools/build_demo_file.py``.
 """
@@ -70,7 +71,7 @@ def build_related():
 
 
 REFERENCE = ROOT / "apps" / "local" / "examples" / "reference.csv"
-WEEKS = (0.1, 0.4, 0.7, 1.0)  # temp_c distance from the reference mean, in reference (population) standard deviations
+WEEKS = (0.1, 0.4, 0.7, 1.0, 1.25, 1.5)  # temp_c distance from the reference mean, in reference (population) standard deviations
 WEEK_TARGETS = [ROOT / "docs" / "demo" / ("sentetik_hafta_%d.csv" % (i + 1)) for i in range(len(WEEKS))]
 
 
@@ -81,7 +82,7 @@ def _mean_sd(rows, j):
 
 
 def build_weeks():
-    """The four weekly files as bytes, oldest first."""
+    """The weekly files as bytes, oldest first."""
     ref = list(csv.reader(io.StringIO(REFERENCE.read_text(encoding="utf-8"))))
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
     j = rows[0].index(OFFSET_COLUMN)
