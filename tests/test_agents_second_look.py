@@ -42,6 +42,8 @@ class TeamRun(unittest.TestCase):
         self.assertEqual((said["a21.twin"][0]["agrees"], said["a21.twin"][0]["isolated"]), (3, None))
         self.assertEqual([m["column"] for m in said["a30.manual"] if m["reason"] == "moved_together"], together)
         self.assertNotIn("a30.correction", said)
+        pairs = said["a21.cross_sensor"][0]  # humidity goes with the others only by chance: its pairs are not counted
+        self.assertEqual((pairs["related"], pairs["unsteady"], pairs["broken"]), (3, 3, 0))
         review = next(a["result"] for a in record["agents"] if a["agent_id"] == "A28")
         self.assertEqual(review["uncertainty"], {"level": "high", "reason": "process_change_possible"})
 

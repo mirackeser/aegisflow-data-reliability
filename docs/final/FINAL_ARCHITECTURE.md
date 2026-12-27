@@ -54,7 +54,8 @@ for a person. Nothing is written back.
 ## Evidence and provenance
 
 Each run stores its evidence with SHA-256 digests (`storage/`), every claim names the evidence it rests on, and a
-saved analysis exports as W3C PROV-JSON (files and their digests, software, result, the person's verdict).
+saved analysis exports as W3C PROV-JSON (files and their digests, software, result, the evidence layers used, the
+person's verdict). The relation, twin, context and change point evidence is kept with it, never the raw files.
 
 ## What is not there
 

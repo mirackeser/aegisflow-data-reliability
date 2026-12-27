@@ -63,8 +63,8 @@ function afClaim(claim,mechanisms={}){
   case 'a20.summary':return p.shifted?{key:'af.c.a20.shift',params:{n:p.shifted,of:p.measured}}:{key:'af.c.a20.none',params:{of:p.measured}};
   case 'a20.psi':return p.shifted?{key:'af.c.a20.column',params:{column:p.column}}:null;
   case 'a20.segments':return null;
-  case 'a20.change_point':return {key:'af.c.a20.cp',params:{column:p.column,record:p.record,shape:p.shape==='step'?'step':'gradual',shift:p.mean_shift_sd}};
-  case 'a20.drift':return {key:'af.c.a20.drift',params:{column:p.column,total:p.total_sd}};
+  case 'a20.change_point':return {key:'af.c.a20.cp',params:{column:p.column,record:p.record,shape:p.shape==='step'?'step':'gradual',shift:Number(p.mean_shift_sd.toFixed(1))}};
+  case 'a20.drift':return {key:'af.c.a20.drift',params:{column:p.column,total:Number(p.total_sd.toFixed(1))}};
   case 'a20.part':return {key:'af.c.a20.part.'+(p.outcome==='from_split'||p.outcome==='until_split'?p.outcome:'throughout'),params:{column:p.column,record:p.record,to:(p.record||1)-1}};
   case 'a20.variation':return {key:'af.c.a20.variation',params:{column:p.column}};
   case 'a20.context':return {key:p.departs?'af.c.a20.context.departs':'af.c.a20.context.agrees',params:{column:p.column,record:p.record}};
@@ -146,7 +146,7 @@ function afParams(params){
  if(params.probe)out.probe=tt('hy.probe.'+params.probe,params.probe);
  if(params.check)out.check=tt('pf.check.'+params.check,tt('bl.check.'+params.check,params.check));
  for(const k of ['lag','sla'])if(params[k]!==undefined)out[k]=blDur(params[k]);
- for(const k of ['n','of','done','skipped','rows','columns','used','limit','accepted','advisory','rejected','added','removed','gaps','dup','back','lo','hi','missing','surplus','broken','sentinels','words','value','before','after'])
+ for(const k of ['n','of','done','skipped','rows','columns','used','limit','accepted','advisory','rejected','added','removed','gaps','dup','back','lo','hi','missing','surplus','broken','sentinels','words','value','shift','total','before','after'])
   if(typeof params[k]==='number')out[k]=N(params[k]);
  for(const k of ['span','step','gap'])if(typeof params[k]==='number')out[k]=blDur(params[k]);
  for(const k of ['column','a','b'])if(typeof params[k]==='string'&&typeof snName==='function')out[k]=snName(params[k]);

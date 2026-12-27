@@ -2,7 +2,7 @@
 // The guided tour: only parts on the page become steps, and the card stays on the screen.
 const assert=require('node:assert/strict');
 const T=require('./tour.js');
-assert.equal(T.TR_STEPS.length,9);
+assert.equal(T.TR_STEPS.length,11);
 assert.deepEqual(T.trSteps(sel=>sel==='#sa-verdict'||sel==='.sa-files').map(s=>s.key),['files','verdict'],'missing parts are left out, order kept');
 assert.deepEqual(T.trSteps(()=>false),[]);
 const view={width:1200,height:800},card={width:380,height:200};

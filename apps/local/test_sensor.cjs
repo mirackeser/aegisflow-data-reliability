@@ -703,7 +703,7 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saOwnSpread(moved('strong','step'),{findings:[shift('h')],inFile:[]}),[]);
  assert.deepEqual(S.saOwnSpread(moved('insufficient','strong'),{findings:[shift('h')],inFile:[]}),[]);
  assert.deepEqual(S.saOwnSpread(moved('within_reference','insufficient'),{findings:[shift('h')],inFile:[]}),['h']);
- assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'reopened: no record');
+ assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'saved before the evidence was kept: no record');
  console.log('reference variation lines verified.');
 }
 {// Earlier judged analyses with findings like these (aegisflow_dr.cases): token names and the summary line.
@@ -820,4 +820,15 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.snRuleList(labels).map(i=>[i.column,i.index,i.rule.kind]),[['a',0,'at_most'],['b',0,'moves_with']]);
  assert.deepEqual(S.snRuleList({x:{label:'X'}}),[]);
  console.log('rules between sensors verified');
+}
+
+// ---------- the evidence is saved with the analysis ----------
+{
+ const r={twin:{sensors:[{sensor:'t',status:'agrees'}],isolated:null},segments:null,relations:{findings:[]},refsB64:['secret'],model:{}};
+ assert.deepEqual(Object.keys(S.saEvidence(r)),['relations','twin'],'only evidence that exists, never the files');
+ assert.deepEqual(S.saEvidence(undefined),{},'an analysis saved before this');
+ const kept=S.saKeep({codes:[]},r);
+ assert.deepEqual(kept,{codes:[],evidence:{relations:{findings:[]},twin:r.twin}});
+ assert.deepEqual(S.saKeep({codes:[]},r,40),{codes:[]},'too large: saved without the evidence');
+ assert.deepEqual(S.saEvidence(kept.evidence),S.saEvidence(r),'reopened: the same evidence');
 }

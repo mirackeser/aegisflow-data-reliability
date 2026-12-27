@@ -508,7 +508,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saEvidence,saKeep,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1041,12 +1041,21 @@ async function saDigests(files,names){
    sha256:[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(b=>b.toString(16).padStart(2,'0')).join('')})));
  }catch{return [];}
 }
+// The evidence beside the fixed checks (change points, relations, twin, usual level, the references' own variation) and
+// the relation map. It is saved with the analysis, so a reopened result reads the same as on the day it was made; a
+// result too large for the store is saved without it.
+const SA_EVIDENCE=['segments','relations','counterfactual','twin','profiles','variation','net'],SA_VIEW_BYTES=650000;
+function saEvidence(r){return Object.fromEntries(SA_EVIDENCE.filter(k=>r?.[k]).map(k=>[k,r[k]]));}
+function saKeep(view,r,limit=SA_VIEW_BYTES){
+ const full={...view,evidence:saEvidence(r)};
+ return new TextEncoder().encode(JSON.stringify(full)).length<=limit?full:view;
+}
 // Every finished analysis is saved: the summary for the history list and trend, and the page's view for reopening.
 async function saSave(seq){
  const r=saResult;
- const view={comparison:r.comparison,record:r.record,profile:r.profile,refHeader:r.refHeader,curHeader:r.curHeader,health:r.health,
+ const view=saKeep({comparison:r.comparison,record:r.record,profile:r.profile,refHeader:r.refHeader,curHeader:r.curHeader,health:r.health,
   series:r.series,example:r.example,notes:r.notes,limits:r.model.limitHits,refRates:r.model.refRates,codes:r.codes||[],
-  refDigests:await saDigests(r.refFiles,r.refNames)};
+  refDigests:await saDigests(r.refFiles,r.refNames)},r);
  try{
   const saved=await request('/api/analyses/save','POST',JSON.stringify({file:r.fileName,references:r.refNames,as_of:r.body.as_of??null,
    summary:r.summary,run_id:null,view}),JSON_HEADERS);
@@ -1131,7 +1140,7 @@ async function saOpenSaved(id){
  try{
   const item=await request('/api/analyses/'+encodeURIComponent(id));
   const v=item.view;
-  saResult={model:saModel(v.comparison,v.record,v.profile,v.limits||[],v.refRates||null),record:v.record,profile:v.profile,body:{as_of:item.as_of},example:v.example||null,
+  saResult={...saEvidence(v.evidence),model:saModel(v.comparison,v.record,v.profile,v.limits||[],v.refRates||null),record:v.record,profile:v.profile,body:{as_of:item.as_of},example:v.example||null,
    refNames:item.references,fileName:item.file,notes:v.notes||[],comparison:v.comparison,refHeader:v.refHeader,curHeader:v.curHeader,
    health:v.health,series:v.series||{},codes:v.codes||[],summary:item.summary,savedId:item.id,savedAt:item.saved_at,review:item.review||null,reopened:true};
   saAi=item.ai||{state:'not_asked'};
@@ -2025,9 +2034,9 @@ function renderSensor(){
   saBatchPanel(),
   r?saVerdict(r):null,
   r?chResultPanel(r):null,
-  r&&!r.reopened&&typeof nwPanel==='function'?nwPanel(r):null,
-  r&&!r.reopened&&!saNoCommon(r)&&typeof twPanel==='function'?twPanel(r):null,
-  r&&!r.reopened&&!saNoCommon(r)&&typeof cxPanel==='function'?cxPanel(r):null,
+  r&&typeof nwPanel==='function'?nwPanel(r):null,
+  r&&!saNoCommon(r)&&typeof twPanel==='function'?twPanel(r):null,
+  r&&!saNoCommon(r)&&typeof cxPanel==='function'?cxPanel(r):null,
   r&&r.model.count&&!saNoCommon(r)?saFindings(r):null,
   r&&!r.model.count&&!saNoCommon(r)?saSegmentPanel(r):null,
   r&&!r.reopened?saCasesPanel(r):null,

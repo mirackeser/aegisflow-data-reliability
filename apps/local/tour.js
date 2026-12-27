@@ -10,6 +10,8 @@ const TR_STEPS=[
  {key:'findings',sel:'.sa-findings'},
  {key:'matrix',sel:'.sa-matrix'},
  {key:'network',sel:'.nw-panel'},
+ {key:'twin',sel:'.tw-panel:not(.cx-panel)'},
+ {key:'context',sel:'.cx-panel'},
  {key:'ai',sel:'#sa-ai'},
  {key:'review',sel:'#sa-review'},
  {key:'agents',sel:'#af-panel'},

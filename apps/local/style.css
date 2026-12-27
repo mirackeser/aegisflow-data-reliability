@@ -1548,7 +1548,7 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .nw-fig{margin:0;padding:12px;border:1px solid var(--line);border-radius:var(--radius);background:var(--panel2)}
 .nw-map,.nw-timeline{width:100%;height:auto;display:block}
 .nw-edge{stroke:var(--ok);stroke-linecap:round}.nw-edge.broken{stroke:var(--bad);stroke-dasharray:6 5}.nw-edge.new{stroke:var(--info);stroke-dasharray:2 4}.nw-edge.loose{stroke:var(--muted);stroke-dasharray:2 6;opacity:.6}
-.nw-edge-label{font-size:12px;fill:var(--muted)}.nw-edge-label.broken{fill:var(--bad);font-weight:600}
+.nw-edge-label{font-size:12px;fill:var(--muted);paint-order:stroke;stroke:var(--panel2);stroke-width:5px;stroke-linejoin:round}.nw-edge-label.broken{fill:var(--bad);font-weight:600}
 .nw-node circle{fill:var(--ok);stroke:#fff;stroke-width:2}.nw-node.change circle{fill:var(--warn)}.nw-node.problem circle{fill:var(--bad)}
 .nw-node text{font-size:13px;fill:var(--text);font-weight:600}
 .nw-track{stroke:var(--line2);stroke-width:2}.nw-row-label{font-size:13px;fill:var(--text)}

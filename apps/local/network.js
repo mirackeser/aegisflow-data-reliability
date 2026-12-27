@@ -99,14 +99,16 @@ function nwSvg(tag,attrs={},...kids){
  return el;
 }
 const nwR=v=>v===null?'—':Number(v).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2});
+// Where a line carries its label: the middle of an outer line; off the middle on a line across the map, where others cross.
+function nwLabelAt(i,j,n){const d=Math.abs(i-j),step=Math.min(d,n-d);return n<4||step===1?0.5:0.4;}
 function nwMap(net){
  const W=420,H=300,cx=W/2,cy=H/2,rad=Math.min(W,H)/2-48,n=net.names.length;
  const pos=Object.fromEntries(net.names.map((name,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;return [name,[cx+rad*Math.cos(a),cy+rad*Math.sin(a)]];}));
  const lines=net.edges.map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b],w=1+3*Math.abs(e.ref??e.cur);
   return nwSvg('line',{x1,y1,x2,y2,class:'nw-edge '+e.state,'stroke-width':w.toFixed(1)},
    nwSvg('title',{},t('nw.edge.title',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})));});
- const labels=net.edges.map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b];
-  return nwSvg('text',{x:((x1+x2)/2).toFixed(1),y:((y1+y2)/2-4).toFixed(1),class:'nw-edge-label '+e.state,'text-anchor':'middle'},nwR(e.ref)+' → '+nwR(e.cur));});
+ const labels=net.edges.filter(e=>e.state!=='loose').map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b],f=nwLabelAt(net.names.indexOf(e.a),net.names.indexOf(e.b),n);
+  return nwSvg('text',{x:(x1+(x2-x1)*f).toFixed(1),y:(y1+(y2-y1)*f-4).toFixed(1),class:'nw-edge-label '+e.state,'text-anchor':'middle'},nwR(e.ref)+' → '+nwR(e.cur));});
  const nodes=net.names.map(name=>{const [x,y]=pos[name];
   return nwSvg('g',{class:'nw-node '+net.states[name]},nwSvg('circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:9}),
    nwSvg('text',{x:x.toFixed(1),y:(y+(y<cy?-16:24)).toFixed(1),'text-anchor':'middle'},snName(name)),
@@ -222,4 +224,4 @@ function nwPanel(r){
   nwEvidence(r.relations,r.twin?.isolated));
 }
 
-if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwUnsteady,nwStates,nwEvents,nwOrder,nwModel};
+if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwLabelAt,nwUnsteady,nwStates,nwEvents,nwOrder,nwModel};

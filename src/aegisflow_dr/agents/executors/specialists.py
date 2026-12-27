@@ -415,7 +415,8 @@ def cross_source_consistency_investigator(run):
         found = _check(run, sensor_team.cross_sensor, run.ctx.references, run.ctx.payload)
         ref = run.put("cross_sensor", found)
         run.claim("a21.cross_sensor", {"sensors": found["sensors"], "pairs_checked": found["pairs_checked"],
-                                       "related": len(found["related_pairs"]), "broken": len(found["broken"]),
+                                       "related": len(found["related_pairs"]) - len(found["unsteady"]),
+                                       "unsteady": len(found["unsteady"]), "broken": len(found["broken"]),
                                        "timing_shifts": len(found["timing_shifts"]), "rule": found["rule"]}, ref)
         for pair in found["related_pairs"][:MAX_LIST]:
             run.claim("a21.pair", {"a": pair["a"], "b": pair["b"], "reference_r": pair["reference_r"],

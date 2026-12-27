@@ -80,6 +80,15 @@ class ProvenanceTests(unittest.TestCase):
         self.assertEqual(attributed, {("aegis:comment/an-0123456789abcdef", "aegis:model/local"),
                                       ("aegis:review/an-0123456789abcdef", "aegis:person/user")})
 
+    def test_the_kept_evidence_is_named(self):
+        full = analysis()
+        full["view"]["evidence"] = {"twin": {"sensors": []}, "relations": {"findings": []}, "net": {}, "variation": None}
+        result = "aegis:result/an-0123456789abcdef"
+        self.assertEqual(provenance.document(full)["entity"][result]["aegis:evidence"], "relations, twin")
+        self.assertNotIn("aegis:evidence", provenance.document(analysis())["entity"][result])
+        full["view"]["evidence"] = ["twin"]  # not a record
+        self.assertNotIn("aegis:evidence", provenance.document(full)["entity"][result])
+
     def test_a_view_without_hashes_still_gives_a_document(self):
         item = analysis(view={})
         doc = provenance.document(item)
