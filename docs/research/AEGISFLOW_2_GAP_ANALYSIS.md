@@ -65,5 +65,8 @@ The text above is the state of Phase 0. Since then all eight modules were built,
 [`docs/evaluation/README.md`](../evaluation/README.md). The optional sensor twin with its what-if question was added last,
 after the relation and rule modules were measured ([sensor-twin.md](../evaluation/sensor-twin.md)).
 
-Still open from the proposal: one comparison of all methods under identical conditions, Isolation Forest and LOF as
-comparison methods, and daily, weekly or seasonal reference profiles.
+All methods, with Isolation Forest and LOF among them, were then compared on the same files
+([methods.md](../evaluation/methods.md)). That run also covers the fault kinds that module G still missed: intermittent
+faults, a replaced sensor, an offset with spikes, and the same fault on two sensors.
+
+Still open from the proposal: daily, weekly or seasonal reference profiles.
