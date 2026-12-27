@@ -49,8 +49,9 @@ sayılır ve otomatik düzeltme yapılmaz; karar insana gider.
 ortasında başlayan birim hatası (×10) önce hiç düzeltilmiyordu; 24 Aralık değişikliğinden sonra aynı 18 dosyanın 18'inde
 "169. kayıttan itibaren 10'a böl" önerildi (bu set daha önce görüldüğü için görülmemiş set sonucu sayılmaz). Değer hatasının
 ortancası 0,041, en büyüğü 0,180'di (gerçek 3,0, tahmin 2,82; kalan 0,18 raporda yazılı). Başlangıç en çok 1 kayıt
-sapıyordu. Gerçek veride (UCI) durum daha kötü: 34 önerinin değer hatası ortanca %17,9, en kötüsü %91; bu yüzden öneri
-her zaman insan onayı bekler.
+sapıyordu. Gerçek veride (UCI) ilk kuralla 34 önerinin değer hatası ortanca %17,9'du. Miktar
+artık diğer sensörlere sorulduğu için 66 öneride ortanca hata %6,4. En kötüsü hâlâ %91; bu yüzden öneri her zaman insan
+onayı bekler. Ölçüm: `docs/evaluation/correction-size.md`.
 
 **CUSUM neden yok?** Proje sahibinin kararıyla çıkarıldı; doğru çalıştığından emin olunamadı. Kayma eğimi Theil–Sen ile
 ölçülür.

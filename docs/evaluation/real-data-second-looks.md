@@ -93,6 +93,9 @@ deviations). The 34 proposals and their errors are as before: median 17.9%, larg
 size. The twin held back none of them. On the unmodified windows 3 corrections are proposed; for 1 of them the sensor
 still agrees with the others, so it now goes to a person instead.
 
+Later the same day the twin was also asked for the size: 66 proposals, median error 6.4%, none on the unmodified windows
+([correction-size.md](correction-size.md)).
+
 ## Limits
 
 - One device, one city, one year. 11 or 20 faults of each kind are few, and the intervals overlap: 90 against 94 of 120

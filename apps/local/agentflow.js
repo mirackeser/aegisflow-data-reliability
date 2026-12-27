@@ -109,7 +109,7 @@ function afClaim(claim,mechanisms={}){
   case 'a21.outage':return {key:'af.c.a21.outage',params:{n:p.sensors,record:p.record,to:p.to}};
   case 'a21.pair':return p.broken?{key:'af.c.a21.pair',params:{a:p.a,b:p.b,before:p.reference_r,after:p.current_r}}:null;
   case 'a30.sensor_summary':return p.corrections?{key:'af.c.a30.some',params:{n:p.corrections}}:{key:'af.c.a30.none',params:{}};
-  case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract')+(p.from_record>1?'_from':''),params:{column:p.column,value:p.value,from:p.from_record}};
+  case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract')+(p.basis==='twin'?'_twin':p.from_record>1?'_from':''),params:{column:p.column,value:p.value,from:p.from_record}};
   case 'a30.manual':return {key:'af.c.a30.manual',params:{column:p.column,mech:p.mechanism,reason:p.reason}};
   case 'a31.sandbox':return list(p.still_flagged).length?{key:'af.c.a31.partial',params:{columns:list(p.still_flagged)}}:{key:'af.c.a31.cleared',params:{columns:list(p.cleared)}};
   case 'a32.regression':return {key:p.passed?'af.c.a32.ok':'af.c.a32.new',params:{n:p.new_findings,rows:p.backfill_records}};

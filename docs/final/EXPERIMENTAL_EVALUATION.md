@@ -67,7 +67,8 @@ sides and quarter agreement.
 - **Proposed corrections: 34.** Their value is off the planted size by a median 17.9% (largest 91%); 20 of the 34 start
   within 2 records, the worst 57 records off. 132 are sent to a person as gradual, 30 as uncertain (2026-12-27;
   133 and 29 before the probe change of 2026-12-24).
-  **On real data the A30 proposal is not reliable enough to apply without looking.** It is only a proposal: a person must
+  **This is the rule without the twin.** With the twin asked for the size (2026-12-27, `docs/evaluation/correction-size.md`):
+  66 proposals, 57 within 25%, median error 6.4%, largest still 91%. It stays a proposal: a person must
   approve it, and the report of the copy shows the before/after numbers to judge it. The rule was not retuned on this
   data (that would leak the evaluation into the method).
 

@@ -174,6 +174,19 @@ def build_outage():
             methods_eval.csv_bytes(outage_eval.current(OUTAGE_GROUP, "device")[0], 3)]
 
 
+FIX_GROUP = 49  # not one of the measured groups
+FIX_TARGETS = [ROOT / "docs" / "demo" / ("sentetik_duzeltme_%s.csv" % n) for n in ("referans_1", "referans_2", "referans_3", "yeni")]
+
+
+def build_fix():
+    """Three healthy files of a machine whose load moves, and one in which temp_c reads 6.46 too high from record 106 on."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from aegisflow_dr import methods_eval
+    references = methods_eval.references("coupled", FIX_GROUP)
+    new = methods_eval.current("coupled", FIX_GROUP, "offset", references)[0]
+    return [methods_eval.csv_bytes(columns, i) for i, columns in enumerate([*references, new])]
+
+
 def build_offset():
     """The mid-file offset demo file as bytes."""
     rows = list(csv.reader(io.StringIO(SOURCE.read_text(encoding="utf-8"))))
@@ -193,6 +206,6 @@ if __name__ == "__main__":
     for target, data in ((TARGET, build()), (OFFSET_TARGET, build_offset()), (RELATED_REFERENCE, reference),
                          (RELATED_SHIFTED, shifted), *zip(WEEK_TARGETS, build_weeks()), *zip(COOLING_TARGETS, build_cooling()),
                              *zip(TWIN_TARGETS, build_twin()), *zip(CONTEXT_TARGETS, build_context()),
-                             *zip(OUTAGE_TARGETS, build_outage())):
+                             *zip(OUTAGE_TARGETS, build_outage()), *zip(FIX_TARGETS, build_fix())):
         target.write_bytes(data)
         print(target.name, len(data))

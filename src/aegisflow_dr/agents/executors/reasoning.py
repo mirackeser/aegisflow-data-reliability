@@ -35,7 +35,7 @@ CLAIM_WORDS = VOCABULARY | frozenset(DATASETS) | frozenset({
     "sensor_values", "baseline_and_time_column", "reference_files_given", "observations_exist", "baseline_given",
     "first_specialist", "baseline_and_observations", "step", "gradual", "gaussian_mean_variance_split",
     "theil_sen_slope", "not_correctable", "no_change_point_evidence", "change_point_uncertain", "gradual_change",
-    "no_power_of_ten", "not_whole_file", "moved_together", "from_split", "until_split", "throughout",
+    "no_power_of_ten", "not_whole_file", "moved_together", "estimates_differ", "level", "twin", "from_split", "until_split", "throughout",
     "process_change_possible"})
 _AGENT_IDS = frozenset(spec.agent_id for spec in ROLES)
 CITATION_KINDS = ("retrieval", "similar_runs")

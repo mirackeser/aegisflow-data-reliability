@@ -130,6 +130,9 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [Three second looks before a sensor is blamed](reference-variation.md): comparing the references with each other halves
   the flagged clean files (10 to 5 of 60) at the price of 5 of 744 found faults; asking the twin stops wrong correction
   proposals after a process change (12 to 0 of 100); chance relations no longer count as broken (3 to 0 of 100 clean files)
+- [How much to correct](correction-size.md): the other sensors give the size of an offset. Right corrections of an offset
+  rose from 1 to 52 of 100 generated files; on real data the median error fell from 17.9% to 6.4%
+- [How many references are enough](reference-count.md): with one reference 64 of 100 healthy files are flagged, with five 22
 - [Sensors that go silent together](shared-outages.md): one outage is shown as one event. On 26 unmodified real windows
   the problems to read fall from 131 to 90; none of 165 planted single failures was put into a shared outage
 - [Context profiles](context-profiles.md): 800 generated files. With a daily cycle the fixed layers found 8 of 40 offsets

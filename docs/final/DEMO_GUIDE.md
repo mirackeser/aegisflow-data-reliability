@@ -110,6 +110,13 @@ referansların o seviyede gösterdiğidir; süreci elle değiştirmenin sonucunu
 `docs/evaluation/sensor-twin.md`. İkizi olan arızalı sensör 240 dosyanın hepsinde bulundu, 80 süreç değişiminin hiçbiri
 arıza sanılmadı. Veri üretilmiş veridir, en iyi durumu gösterir.
 
+**Süreç hareket ederken düzeltme (yaklaşık 2 dk).** Referans olarak `docs/demo/sentetik_duzeltme_referans_1.csv`, `_2.csv` ve
+`_3.csv` dosyalarının üçünü birden, yeni dosya olarak `docs/demo/sentetik_duzeltme_yeni.csv` seç. temp_c 106. kayıttan
+itibaren 6,46 yüksek okur, ama makinenin yükü de sürekli değiştiği için seviyeye bakan kural miktarı bulamaz. Ajanlar
+bitince **Önerilen düzeltme** kutusu "106. kayıttan itibaren 6,468 çıkar" der ve miktarın diğer sensörlerden geldiğini
+yazar. Vurgulanacak nokta: sistem "bu sensör, diğerlerine göre ne okumalıydı?" sorusunu sorar. Ölçüm:
+`docs/evaluation/correction-size.md`.
+
 **Bağlam profili (yaklaşık 2 dk).** Referans `docs/demo/sentetik_baglam_referans.csv`, yeni dosya
 `docs/demo/sentetik_baglam_ariza.csv`. temp_c gün içinde kendiliğinden inip çıkar, bu yüzden sabit kontroller 1,5
 derecelik kaymayı görmez. **Bağlam profili** kutusu "Olağan dışı: temp_c" der ve grafikte noktalar günün hemen her
