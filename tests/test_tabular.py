@@ -112,6 +112,67 @@ class TextTableTests(unittest.TestCase):
         result = tb.normalize(b"a;b;;\n1;2;;\n;;;\n\n3;4;;\n")
         self.assertEqual(lines(result), ["a,b", "1,2", "3,4"])
 
+    def read(self, text):
+        result = tb.normalize(text.encode())
+        return lines(result)[1:], result["read_as"], result["unread"]
+
+    def test_numbers_as_python_writes_them(self):
+        rows, how, unread = self.read("a,b,c\n1.2e-05,0.12345678901234568,.5\n-3E2,1.5,7.\n0.0,-1e-17,2\n")
+        self.assertEqual(rows, ["0.000012,0.123456789012346,0.5", "-300,1.5,7", "0.0,0,2"])
+        self.assertEqual((how["numbers"], unread), (["a", "b", "c"], []))
+        self.assertEqual([c["role"] for c in profile_csv(tb.normalize(b"a\n1e-3\n2e-3\n")["csv"])["columns"]], ["numeric"])
+
+    def test_numbers_that_would_lose_digits_are_left_and_named(self):
+        rows, how, unread = self.read("tiny,huge,wide\n1.5e-9,1e20,%s.1\n2.5e-9,2e20,2\n" % ("9" * 40))
+        self.assertEqual((rows[1], how["numbers"], unread), ("2.5e-9,2e20,2", [], ["tiny", "huge", "wide"]))
+
+    def test_one_bad_cell_does_not_turn_the_column_into_text(self):
+        cells = ["1,5"] * 19 + ["hata"]
+        rows, _, _ = self.read("a;b\n" + "".join("%s;%de-1\n" % (c, i) for i, c in enumerate(cells, 1)))
+        self.assertEqual((rows[0], rows[-1]), ("1.5,0.1", "hata,2"))
+
+    def test_missing_words_in_number_columns(self):
+        rows, how, unread = self.read("a;b;c;d;e\n1,5;x;NaN;-;1\nnull;-;nan;?;2\nN/A;y;NaN;-;3\n")
+        self.assertEqual(rows, ["1.5,x,,-,1", ",-,,?,2", ",y,,-,3"])
+        self.assertEqual((how["missing"], unread), ({"a": 2, "c": 3}, []))
+
+    def test_written_dates(self):
+        cases = {("27.12.2026 14:05", "28.12.2026 14:05:30.25"): ("2026-12-27T14:05:00", "2026-12-28T14:05:30.250000", "day_first"),
+                 ("12/27/2026 2:05 PM", "12/28/2026 12:00 AM"): ("2026-12-27T14:05:00", "2026-12-28T00:00:00", "month_first"),
+                 ("2026/12/27 14:05", "2026/12/28 14:05"): ("2026-12-27T14:05:00", "2026-12-28T14:05:00", "year_first"),
+                 ("03/04/2026", "03/04/2026"): ("2026-04-03", "2026-04-03", "day_first"),  # nothing tells: day first
+                 # both orders are dates; one day apart is taken, not one month
+                 ("03/04/2026", "03/05/2026"): ("2026-03-04", "2026-03-05", "month_first"),
+                 ("03/04/2026", "04/04/2026"): ("2026-04-03", "2026-04-04", "day_first")}
+        for (first, second), (a, b, order) in cases.items():
+            rows, how, _ = self.read("ts;v\n%s;1\n%s;2\n" % (first, second))
+            self.assertEqual((rows, how["dates"]), ([a + ",1", b + ",2"], {"ts": order}), first)
+
+    def test_what_is_no_date_stays(self):
+        for text in ("31.02.2026", "13:05", "27.12.2026 25:00", "12/27/2026 13:05 PM", "v1.2.2026", "2026/13/01"):
+            rows, how, _ = self.read("ts;v\n%s;1\n" % text)
+            self.assertEqual((rows, how["dates"]), ([text + ",1"], {}), text)
+        rows, how, _ = self.read("ts;v\n" + "27.12.2026 14:05;1\n" * 19 + "bozuk;1\n")
+        self.assertEqual((rows[0], rows[-1], how["dates"]), ("2026-12-27T14:05:00,1", "bozuk,1", {"ts": "day_first"}))
+
+    def test_unix_time(self):
+        rows, how, _ = self.read("time,id,zaman_ms\n1767225600,1767225600,1767225600500\n1767225660,1767225661,1767225660500\n")
+        self.assertEqual(rows[1], "2026-01-01T00:01:00,1767225661,2026-01-01T00:01:00.500000")
+        self.assertEqual(how["dates"], {"time": "unix", "zaman_ms": "unix"})
+        for text in ("12345", "5000000000", "1767225600.5"):  # not ten digits, after 2096, not whole
+            self.assertEqual(self.read("time,v\n%s,1\n" % text)[1]["dates"], {}, text)
+
+    def test_date_and_time_columns_are_joined(self):
+        rows, how, _ = self.read("Date;Time;CO\n10/03/2004;18.00.00;2,6\n13/03/2004;19.00.00;2\n")
+        self.assertEqual((rows, how["joined"]), (["2004-03-10T18:00:00,2.6", "2004-03-13T19:00:00,2"], [["Date", "Time"]]))
+        rows, how, _ = self.read("d,t,v\n" + "2026-01-01,9:05,1\n" * 19 + "2026-01-01,,1\n")
+        self.assertEqual((rows[0], rows[-1]), ("2026-01-01T09:05:00,1", "2026-01-01,1"))
+        for text in ("2026-01-01,18.05,1", "2026-01-01,25:00,1", "2026-01-01T10:00:00,9:05,1"):  # a number, no time, complete
+            self.assertEqual(self.read("d,t,v\n%s\n" % text)[1]["joined"], [], text)
+
+    def test_numbers_with_a_unit_are_named(self):
+        self.assertEqual(self.read("ts,a,b,c\n13:05,23.4 C,5%,A1\n13:06,23.5 C,6%,A2\n")[2], ["a", "b"])
+
     def test_text_refusals(self):
         cases = {b"": "empty", b"x" * (tb.MAX_INPUT_BYTES + 1): "limit", b"\xd0\xcf\x11\xe0rest": ".xls",
                  b"a,b\n\x81\x8d,1\n": "encoding", b"a,b\n1,\x00\n": "NUL", b'a,b\n"1"x,2\n': "could not be read",

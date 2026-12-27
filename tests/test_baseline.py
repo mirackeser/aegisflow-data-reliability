@@ -449,10 +449,18 @@ class CompareTests(unittest.TestCase):
 
     def test_empty_rate_change(self):
         r = base_record()
-        self.assertEqual([k for k in keys(bl.compare(r, series(seed=5, blank_tag=40))) if k[0] == "empty_rate_change"], [])
+        # Never empty in the references: nine empty records are too few to say, ten (2.5%) are a finding.
+        self.assertEqual([k for k in keys(bl.compare(r, series(seed=5, blank_tag=9))) if k[0] == "empty_rate_change"], [])
+        self.assertEqual(keys(bl.compare(r, series(seed=5, blank_tag=10))), [("empty_rate_change", "tag")])
         out = bl.compare(r, series(seed=5, blank_tag=44))
         self.assertEqual(keys(out), [("empty_rate_change", "tag")])
         self.assertEqual(out["findings"][0]["detail"], {"baseline": 0.0, "current": 0.11})
+
+    def test_a_small_rise_counts_only_against_references_that_hardly_lose_the_value(self):
+        for base, empty, records, rose in ((0, 9, 400, False), (0, 10, 400, True), (0, 10, 500, False), (0, 11, 500, True),
+                                           (0.03, 36, 400, False), (0.03, 37, 400, True), (0.2, 120, 400, False),
+                                           (0.2, 121, 400, True), (0.05, 5, 5, True), (0, 0, 400, False)):
+            self.assertIs(bl.empty_rose(base, empty, records), rose, (base, empty, records))
 
     def test_schema_changes(self):
         r = base_record()

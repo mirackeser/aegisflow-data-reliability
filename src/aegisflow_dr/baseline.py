@@ -26,6 +26,10 @@ MAX_REFERENCES, MIN_DELTAS = 5, 10
 MIN_VALUES = 150
 FRESHNESS_INTERVALS, SAMPLING_RATIO, VOLUME_RATIO = 3, 1.5, 1.5
 EMPTY_RATE_DELTA, PSI_SHIFT, PSI_SMOOTH = 0.10, 0.25, 0.5
+# A smaller rise counts too when the references hardly ever lose this value: at least EMPTY_LEAST empty records, more than
+# EMPTY_STEP above the references' share and more than EMPTY_TIMES that share. Written down before it was measured
+# (docs/evaluation/small-gaps.md).
+EMPTY_LEAST, EMPTY_STEP, EMPTY_TIMES = 10, 0.02, 3
 CHECKS = ("column_missing", "column_added", "role_change", "sampling_interval_change", "volume_change", "freshness",
           "empty_rate_change", "distribution_shift")
 ROLES = ("numeric", "timestamp", "text", "empty")
@@ -34,6 +38,13 @@ MAX_MAGNITUDE = 10 ** 15
 _KEYS = {"format_version", "engine", "columns", "time_column", "references", "volume", "sampling", "freshness_sla_seconds",
          "empty_share", "numeric", "digest"}
 _HEX = frozenset("0123456789abcdef")
+
+
+def empty_rose(base_share, empty, records):
+    """Whether ``empty`` empty cells in ``records`` records are clearly more than the references' share ``base_share``."""
+    share = empty / records
+    return (share - base_share > EMPTY_RATE_DELTA
+            or empty >= EMPTY_LEAST and share - base_share > EMPTY_STEP and share > EMPTY_TIMES * base_share)
 
 
 def canonical_digest(record):
@@ -345,7 +356,7 @@ def compare(baseline, payload, *, as_of=None):
     for name in shared:
         profile, kinds = profiles[name]
         current_share = profile["empty"] / records
-        if current_share - base["empty_share"][name] > EMPTY_RATE_DELTA:
+        if empty_rose(base["empty_share"][name], profile["empty"], records):
             found("empty_rate_change", name, baseline=round(base["empty_share"][name], 4), current=round(current_share, 4))
         if profile["role"] == "numeric" and base_roles[name] == "numeric":
             values = [float(row[header.index(name)]) for row, kind in zip(rows, kinds) if kind in ("integer", "decimal")]

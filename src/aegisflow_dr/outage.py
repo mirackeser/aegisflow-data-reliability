@@ -13,7 +13,7 @@ cable or a gateway stops, every sensor behind it gets its own finding. This modu
 Nothing is removed from the findings. The event says that the sensors share the time of the loss, which points to
 something they share. It does not say what that is, and it does not say that the values are not needed.
 """
-from .baseline import EMPTY_RATE_DELTA
+from .baseline import empty_rose
 from .pipeline import InputRejected
 from .profiling import EMPTY_RATE, kind_of, parse_timestamp, read_table
 
@@ -57,7 +57,7 @@ def _events(silences):
 def _flagged(empty, base_share):
     """The empty-value rules that this column breaks: those of ``baseline`` and ``profiling``."""
     share = sum(empty) / len(empty)
-    return [check for check, broken in (("empty_rate_change", share - base_share > EMPTY_RATE_DELTA),
+    return [check for check, broken in (("empty_rate_change", empty_rose(base_share, sum(empty), len(empty))),
                                         ("empty_rate", share > EMPTY_RATE)) if broken]
 
 

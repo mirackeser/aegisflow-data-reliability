@@ -211,7 +211,7 @@ def _scaler(files):
 def _points(columns, scale):
     """One standardised point per record; an empty value becomes the reference mean."""
     return [tuple(0.0 if columns[n][i] is None else (columns[n][i] - m) / sd for n, (m, sd) in scale.items())
-            for i in range(RECORDS)]
+            for i in range(len(columns[next(iter(scale))]))]
 
 
 def _band(files, method):

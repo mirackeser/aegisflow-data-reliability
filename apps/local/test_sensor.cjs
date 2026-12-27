@@ -844,6 +844,24 @@ console.log('sensor analysis core verified.');
  console.log('rules between sensors verified');
 }
 
+// ---------- what the file reader understood ----------
+{
+ const plain={name:'a.csv',format:'text',delimiter:',',encoding:'utf-8',decimal:[]};
+ assert.deepEqual(S.saReadParts(plain),[],'a view saved before the reader said this');
+ assert.deepEqual(S.saReadParts({...plain,readAs:{numbers:[],missing:{},dates:{},joined:[]},unread:[]}),[]);
+ const all={...plain,readAs:{numbers:['x'],missing:{y:20},dates:{ts:'day_first',t2:'unix'},joined:[['Date','Time']]},unread:['z']};
+ assert.equal(S.saReadParts(all).length,6);
+ const text=S.saNoteText(all);
+ for(const part of ['a.csv','x','y (20)','ts','Date','z'])assert.ok(text.includes(part),part);
+ // An irregular clock is judged against the references' own, and never called a spike of the reference.
+ const uneven=count=>({records:400,columns:[],findings:[{check:'timestamp_irregular',column:'ts',count,detail:{peak:30}}]});
+ const rates=S.saRefRates([uneven(40)]),find=(count,peak)=>({check:'timestamp_irregular',column:'ts',count,detail:{peak}});
+ assert.equal(S.saUsual(find(60,30),400,rates),true);assert.equal(S.saUsual(find(200,30),400,rates),false);
+ assert.equal(S.saUsual(find(40,90),400,rates),false);assert.equal(S.saUsual(find(6,30),400,S.saRefRates([])),false);
+ assert.deepEqual(S.saDirtyRef(rates),[]);
+ console.log('file reader notes and irregular clocks verified');
+}
+
 // ---------- the evidence is saved with the analysis ----------
 {
  const r={twin:{sensors:[{sensor:'t',status:'agrees'}],isolated:null},segments:null,relations:{findings:[]},refsB64:['secret'],model:{}};

@@ -7,16 +7,30 @@ Accepted input, recognised by content rather than by file name:
   code page (cp1254) that spreadsheet programs use when they save "CSV" on a Turkish system;
 * Excel workbooks (``.xlsx``): the first worksheet, read with the standard library only.
 
-Decimal commas (``12,5`` or ``1.234,5``) become dots column by column, and only when every filled cell of that column is
-such a number, so a text column is never touched. Excel dates and times become ISO 8601 text. Nothing else is changed:
-the result is still checked by the engine's strict CSV reader, which gives the final word on the table.
+Decimal commas (``12,5`` or ``1.234,5``) become dots column by column, and only when the filled cells of that column are
+such numbers (at least 90%, the share at which the engine calls a column numeric), so a text column is never touched.
+Excel dates and times become ISO 8601 text.
+
+The engine reads plain decimals, empty cells and ISO 8601 time stamps only. A column written another way would silently
+become text, and a text column is not compared as a sensor. So these are rewritten too, and ``read_as`` lists each:
+
+* ``numbers``: ``1.2e-05`` and more than 15 decimals, as Python and pandas write them;
+* ``missing``: ``NaN``, ``null``, ``NA``, ``-`` and the like in a column of numbers, as empty cells;
+* ``dates``: ``27.12.2026 14:05``, ``12/27/2026 2:05 PM``, ``2026/12/27`` and Unix seconds or milliseconds in a column
+  with a time name. When day and month could be either, the order that keeps the records closest together in time is
+  taken, and day first when both are equal; ``read_as`` says which;
+* ``joined``: a date column followed by a time column, as one time stamp under the date column's name.
+
+``unread`` names the columns whose cells start with a number but are still text (``23.4 C``), so the page can say that
+they were not compared as sensors. The result is still checked by the engine's strict CSV reader, which gives the final
+word on the table.
 
 The reader is bounded: the workbook, every part it reads and the table it builds have fixed limits, and XML with a
 document type declaration is refused before it is parsed, so entity expansion is never attempted.
 """
 import csv
 from datetime import datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import io
 import lzma
 import posixpath
@@ -26,7 +40,7 @@ import zlib
 from xml.etree import ElementTree
 
 from .pipeline import InputRejected
-from .profiling import MAX_BYTES, MAX_COLUMNS, MAX_ROWS
+from .profiling import MAX_BYTES, MAX_COLUMNS, MAX_ROWS, ROLE_SHARE, kind_of
 
 MAX_INPUT_BYTES = 5_000_000
 MAX_XML_BYTES = 30_000_000
@@ -46,11 +60,25 @@ BUILTIN_DATE = {14: "date", 15: "date", 16: "date", 17: "date", 18: "time", 19: 
                 22: "datetime", 45: "time", 46: "time", 47: "time"}
 COMMA_NUMBER = re.compile(r"[+-]?(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d+)?")
 PLAIN_NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?")
+# Any way a program writes a finite number.
+ANY_NUMBER = re.compile(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d{1,3})?")
+MISSING = frozenset(("nan", "null", "none", "na", "n/a", "#n/a", "nat", "-", "--", "?"))
+DECIMALS = 15  # the engine's longest fraction
+SMALLEST_SCALE = Decimal("1e-6")  # below this largest value, 15 decimals would lose digits that matter
+TIME_NAMES = frozenset(("ts", "time", "timestamp", "datetime", "date", "epoch", "unix", "zaman", "tarih", "saat"))
+EPOCHS = ((10 ** 9, 4 * 10 ** 9, 1), (10 ** 12, 4 * 10 ** 12, 1000))  # 2001 to 2096 in seconds or milliseconds
+CLOCK = r"(\d{1,2}):(\d{2})(?::(\d{2})(?:\.(\d{1,6}))?)?(?: ?([AaPp])[Mm])?"
+DAY_MONTH = re.compile(r"(\d{1,2})([./-])(\d{1,2})\2(\d{4})(?:[T ]+%s)?" % CLOCK)
+YEAR_FIRST = re.compile(r"(\d{4})([./])(\d{1,2})\2(\d{1,2})(?:[T ]+%s)?" % CLOCK)
+ISO_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+TIME_ONLY = re.compile(r"(\d{1,2})([:.])(\d{2})(?:\2(\d{2}))?")
+STARTS_AS_NUMBER = re.compile(r"[+-]?\d+(?:[.,]\d+)?\s*[^\d\s:/.,-]{1,8}")
 CELL_REF = re.compile(r"([A-Z]{1,3})(\d+)")
 
 
 def normalize(payload):
-    """Return ``{"csv": bytes, "format", "delimiter", "encoding", "sheet", "decimal_comma", "rows", "columns"}``."""
+    """Return ``{"csv": bytes, "format", "delimiter", "encoding", "sheet", "decimal_comma", "read_as", "unread", "rows",
+    "columns"}``."""
     if type(payload) is not bytes or not payload:
         raise InputRejected("The file is empty")
     if len(payload) > MAX_INPUT_BYTES:
@@ -72,13 +100,16 @@ def normalize(payload):
         raise InputRejected("The table exceeds %d data records" % MAX_ROWS)
     if len(rows[0]) > MAX_COLUMNS:
         raise InputRejected("The table exceeds %d columns" % MAX_COLUMNS)
+    missing = _missing_words(rows)
     converted = _decimal_commas(rows)
+    read_as = {"missing": missing, "numbers": _long_numbers(rows), "dates": _dates(rows), "joined": _join_clock(rows)}
     out = io.StringIO()
     csv.writer(out, lineterminator="\n").writerows(rows)
     body = out.getvalue().encode("utf-8")
     if len(body) > MAX_BYTES:
         raise InputRejected("The converted table exceeds the %d-byte limit" % MAX_BYTES)
-    return {"csv": body, **meta, "decimal_comma": converted, "rows": len(rows) - 1, "columns": len(rows[0])}
+    return {"csv": body, **meta, "decimal_comma": converted, "read_as": read_as, "unread": _unread(rows),
+            "rows": len(rows) - 1, "columns": len(rows[0])}
 
 
 # ---------- text tables ----------
@@ -122,18 +153,188 @@ def _trim(rows):
     return [(row + [""] * width)[:width] for row in rows]
 
 
-def _decimal_commas(rows):
-    """Turn ``12,5`` and ``1.234,5`` into ``12.5`` and ``1234.5`` in columns made only of such numbers; return their names."""
-    header, body, converted = rows[0], rows[1:], []
-    for index, name in enumerate(header):
-        filled = [row[index].strip() for row in body if row[index].strip()]
-        if not filled or not any("," in v for v in filled) or not all(COMMA_NUMBER.fullmatch(v) for v in filled):
+def _columns(rows):
+    """(index, trimmed name, trimmed filled cells) of every column that has a filled cell."""
+    for index, name in enumerate(rows[0]):
+        filled = [cell for cell in (row[index].strip() for row in rows[1:]) if cell]
+        if filled:
+            yield index, name.strip(), filled
+
+
+def _mostly(filled, test):
+    """At least the engine's ROLE_SHARE of the cells pass; the others stay as they are and the engine reports them."""
+    return sum(1 for cell in filled if test(cell)) >= ROLE_SHARE * len(filled)
+
+
+def _missing_words(rows):
+    """Empty the cells that say "no value" in a column whose other cells are numbers; return {name: how many}."""
+    found = {}
+    for index, name, filled in _columns(rows):
+        values = [cell for cell in filled if cell.casefold() not in MISSING]
+        if not values and not any(cell.casefold().strip("#")[0] == "n" for cell in filled):
+            continue  # a column of nothing but dashes or question marks says nothing about numbers
+        if len(values) == len(filled) or not _mostly(values, lambda v: ANY_NUMBER.fullmatch(v) or COMMA_NUMBER.fullmatch(v)):
             continue
-        for row in body:
+        for row in rows[1:]:
+            if row[index].strip().casefold() in MISSING:
+                row[index] = ""
+        found[name] = len(filled) - len(values)
+    return found
+
+
+def _decimal_commas(rows):
+    """Turn ``12,5`` and ``1.234,5`` into ``12.5`` and ``1234.5`` in columns of such numbers; return their names."""
+    converted = []
+    for index, name, filled in _columns(rows):
+        if not any("," in v for v in filled) or not _mostly(filled, COMMA_NUMBER.fullmatch):
+            continue
+        for row in rows[1:]:
             value = row[index].strip()
-            row[index] = value.replace(".", "").replace(",", ".") if value else row[index]
-        converted.append(name.strip())
+            row[index] = value.replace(".", "").replace(",", ".") if COMMA_NUMBER.fullmatch(value) else row[index]
+        converted.append(name)
     return converted
+
+
+def _plain(text):
+    """The number as plain decimal text with at most DECIMALS decimals."""
+    out = format(round(Decimal(text), DECIMALS), "f")
+    out = out.rstrip("0").rstrip(".") if "." in out else out
+    return "0" if out == "-0" else out
+
+
+def _long_numbers(rows):
+    """Write ``1.2e-05`` and over-long fractions as decimals the engine reads; return the names of the columns.
+
+    A column whose values are all so small that 15 decimals would lose digits that matter, or so large that the engine
+    cannot read them, is left alone and ends up in ``unread``."""
+    converted = []
+    for index, name, filled in _columns(rows):
+        odd = {v for v in filled if ANY_NUMBER.fullmatch(v) and kind_of(v) not in ("integer", "decimal")}
+        if not odd or not _mostly(filled, ANY_NUMBER.fullmatch):
+            continue
+        try:
+            plain = {v: _plain(v) for v in odd}
+        except InvalidOperation:  # more digits than the decimal context holds
+            continue
+        largest = max(abs(Decimal(v)) for v in filled if ANY_NUMBER.fullmatch(v))
+        if 0 < largest < SMALLEST_SCALE or any(kind_of(v) not in ("integer", "decimal") for v in plain.values()):
+            continue
+        for row in rows[1:]:
+            row[index] = plain.get(row[index].strip(), row[index])
+        converted.append(name)
+    return converted
+
+
+def _moment(year, month, day, clock):
+    """ISO 8601 text of the parts, or None when they are no date. ``clock`` is CLOCK's five groups."""
+    hour, minute, second, fraction, half = clock
+    try:
+        if hour is None:
+            return datetime(int(year), int(month), int(day)).date().isoformat()
+        hours = int(hour)
+        if half is not None:
+            if not 1 <= hours <= 12:
+                return None
+            hours = hours % 12 + (12 if half in "Pp" else 0)
+        return datetime(int(year), int(month), int(day), hours, int(minute), int(second or 0),
+                        int((fraction or "0").ljust(6, "0"))).isoformat()
+    except ValueError:
+        return None
+
+
+def _travel(moments):
+    """Seconds walked from record to record: small when day and month are read the right way round."""
+    stamps = [datetime.fromisoformat(m) for m in moments]
+    return sum(abs((b - a).total_seconds()) for a, b in zip(stamps, stamps[1:]))
+
+
+def _written_dates(filled):
+    """({cell: ISO text}, how it was read) for a column of written dates, else None."""
+    cells = set(filled)
+    readings = []
+    for order in ("day_first", "month_first"):
+        out = {}
+        for cell in cells:
+            m = DAY_MONTH.fullmatch(cell)
+            if m:
+                first, second = m.group(1), m.group(3)
+                day, month = (first, second) if order == "day_first" else (second, first)
+                out[cell] = _moment(m.group(4), month, day, m.groups()[4:])
+        readings.append((order, {c: v for c, v in out.items() if v is not None}))
+    year = {}
+    for cell in cells:
+        m = YEAR_FIRST.fullmatch(cell)
+        moment = m and _moment(m.group(1), m.group(3), m.group(4), m.groups()[4:])
+        if moment:
+            year[cell] = moment
+    readings.append(("year_first", year))
+    usable = [(order, out) for order, out in readings if _mostly(filled, out.__contains__)]
+    if not usable:
+        return None
+    order, out = min(usable, key=lambda r: (-sum(c in r[1] for c in filled), _travel([r[1][c] for c in filled if c in r[1]])))
+    return out, order
+
+
+def _unix(name, filled):
+    """({cell: ISO text in UTC}, "unix") for whole Unix seconds or milliseconds under a time name, else None."""
+    if not TIME_NAMES & set(re.split(r"[^a-z]+", name.casefold())):
+        return None
+    if not all(re.fullmatch(r"\d{10}|\d{13}", v) for v in filled):
+        return None
+    numbers = [int(v) for v in filled]
+    for low, high, per_second in EPOCHS:
+        if all(low <= n < high for n in numbers):
+            return {v: (datetime(1970, 1, 1) + timedelta(milliseconds=int(v) * 1000 // per_second)).isoformat()
+                    for v in set(filled)}, "unix"
+    return None
+
+
+def _dates(rows):
+    """Write other date styles as ISO 8601; return {name: "day_first", "month_first", "year_first" or "unix"}."""
+    found = {}
+    for index, name, filled in _columns(rows):
+        read = _written_dates(filled) or _unix(name, filled)
+        if read is None:
+            continue
+        for row in rows[1:]:
+            row[index] = read[0].get(row[index].strip(), row[index])
+        found[name] = read[1]
+    return found
+
+
+def _join_clock(rows):
+    """Join a date column and the time column right after it into one time stamp; return [[date name, time name]]."""
+    columns = {index: (name, filled) for index, name, filled in _columns(rows)}
+    joined = []
+    for index in sorted(columns, reverse=True):
+        after = columns.get(index + 1)
+        if after is None or not _mostly(columns[index][1], ISO_DAY.fullmatch) or not _mostly(after[1], _is_time):
+            continue
+        for row in rows[1:]:
+            day, clock = row[index].strip(), row[index + 1].strip()
+            m = TIME_ONLY.fullmatch(clock)
+            if ISO_DAY.fullmatch(day) and m and _is_time(clock):
+                row[index] = "%sT%02d:%s:%s" % (day, int(m.group(1)), m.group(3), m.group(4) or "00")
+            else:  # half a time stamp is none; the engine reports the odd cell
+                row[index] = (day + " " + clock).strip()
+        for row in rows:
+            del row[index + 1]
+        joined.append([columns[index][0], after[0]])
+    return joined[::-1]
+
+
+def _is_time(text):
+    """``14:05``, ``14:05:30`` or ``14.05.30``; ``14.05`` alone is a number."""
+    m = TIME_ONLY.fullmatch(text)
+    return bool(m and (m.group(2) == ":" or m.group(4)) and int(m.group(1)) < 24 and int(m.group(3)) < 60
+                and int(m.group(4) or 0) < 60)
+
+
+def _unread(rows):
+    """Names of the text columns whose cells are a number with something after it, such as ``23.4 C``."""
+    return [name for _, name, filled in _columns(rows)
+            if _mostly(filled, lambda v: STARTS_AS_NUMBER.fullmatch(v) or ANY_NUMBER.fullmatch(v))
+            and not _mostly(filled, lambda v: kind_of(v) in ("integer", "decimal"))]
 
 
 # ---------- Excel workbooks ----------

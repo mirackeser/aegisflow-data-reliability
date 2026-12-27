@@ -21,6 +21,7 @@ function pfDetail(f){
  if(f.check==='level_shift')return t('pf.d.shift',{v:d.shifts.map(pfNum).join(', ')});
  if(f.check==='flatline')return d.runs.map(r=>t('pf.d.run',{a:r.first,b:r.last,v:pfNum(r.value)})).join('; ');
  if(f.check==='timestamp_gap')return t('pf.d.gap',{s:pfNum(d.typical_seconds),n:d.missing_intervals.join(', ')});
+ if(f.check==='timestamp_irregular')return t('pf.d.irregular',{s:pfNum(d.typical_seconds),p:pfNum(d.peak)});
  return '';
 }
 function profilePanel(r=profileResult){
