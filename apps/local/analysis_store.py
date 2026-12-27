@@ -3,7 +3,8 @@
 
 Each analysis the page finishes is saved with a short summary (file names, the verdict, one line per sensor column:
 its mean and whether it changed) and the page's own view of the result (the engine's comparison, the candidate
-explanations, the health matrix and downsampled series for the charts), so a past result can be reopened without the
+explanations, the health matrix, downsampled series for the charts and, when they fit, the change point, relation, twin
+and context evidence), so a past result can be reopened without the
 original files. The raw files are never stored. The store keeps the newest ``MAX_ANALYSES``; older ones drop out.
 
 A person can add their own verdict to a saved analysis afterwards (``review``): a real problem, a false alarm or still

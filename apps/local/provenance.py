@@ -17,6 +17,8 @@ PREFIX = {"aegis": "urn:aegisflow:", "prov": "http://www.w3.org/ns/prov#",
           "xsd": "http://www.w3.org/2001/XMLSchema#"}
 SECTIONS = ("entity", "activity", "agent", "used", "wasGeneratedBy", "wasAssociatedWith", "wasAttributedTo",
             "wasDerivedFrom")
+# The evidence the page kept beside the fixed checks; the export names it, the numbers stay in the analysis.
+EVIDENCE = ("segments", "relations", "counterfactual", "twin", "profiles", "variation")
 REVIEW_WORDS = {"confirmed": "real problem", "false_alarm": "false alarm", "checking": "being checked"}
 
 
@@ -80,6 +82,10 @@ def document(analysis):
                "aegis:findings": summary["findings"], "aegis:records": summary["records"]}
     if "problems" in summary:
         outcome["aegis:problems"] = summary["problems"]
+    evidence = view.get("evidence") if type(view.get("evidence")) is dict else {}
+    layers = [name for name in EVIDENCE if type(evidence.get(name)) is dict]
+    if layers:
+        outcome["aegis:evidence"] = ", ".join(layers)
     if record.get("trace_sha256"):
         outcome["aegis:investigation_trace_sha256"] = record["trace_sha256"]
     doc["entity"][result] = outcome

@@ -37,6 +37,9 @@ assert.deepEqual(W.nwCorrelations(['a','x'],[ref],{a}),[],'a sensor with no valu
  const isChange=()=>false,m=W.nwModel({names:['a','b'],refColumns:[ref],curColumns:{a,b:flipped},model:{findings:[],inFile:[]},profile:null,segments:null,records:100,isChange,relations});
  assert.equal(m.edges[0].state,'loose');}
 
+// Two lines that cross in the middle of the map do not write over each other.
+assert.deepEqual([[0,1,4],[0,3,4],[0,2,4],[1,3,4],[0,2,3]].map(a=>W.nwLabelAt(...a)),[0.5,0.5,0.4,0.4,0.5]);
+
 // ---------- states, events and order ----------
 const isChange=card=>card.change===true;
 const model={findings:[{observation:{column:'a',check:'distribution_shift'},change:true},{observation:{column:'b',check:'empty_rate_change'}}],

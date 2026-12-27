@@ -21,6 +21,9 @@ tabanlı roller yine çalışır, model rolleri "kanıt gerekli" der.
   "geçmiş", "zincir"); Türkçe karakter gerekmez. `?` kısayolları gösterir, Analiz sayfasında Ctrl+Enter analizi başlatır.
 - **Analiz öncesi kontrol**: dosyalar seçilince, analizden önce kayıt sayısı, zaman sütunu, ortak sensörler ve eksik
   ya da fazla sütunlar gösterilir. Yalnızca dosyaları okur; analizin sonucunu değiştirmez.
+- **Geçmişten açma**: kayıtlı bir analiz, yapıldığı günkü gibi açılır; ilişki haritası, sensör ikizi, bağlam profili ve
+  değişim noktaları da kayıtla birlikte saklanır. Ham dosyalar saklanmaz. Bu özellikten önce kaydedilenlerde bu paneller
+  yoktur.
 - **Geçmişte arama**: dosya, referans, sensör adı, insan notu ya da "sorun", "temiz" gibi durum kelimeleriyle.
 - **Silmeyi geri al**: silinen analiz 8 saniye boyunca **Geri al** ile geri gelir; süre dolunca silinir ve mühürlü
   defterde "silindi" olarak kayda geçer.

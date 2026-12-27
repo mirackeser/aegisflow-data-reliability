@@ -106,4 +106,6 @@ for(const r of ['always','first_specialist','baseline_given','time_column_presen
  assert.ok(STRINGS['af.why.'+r],`why ${r}`);
 for(const r of ['no_history','not_order_extract','no_log_source','no_cdc_source','no_type_signal','no_second_order_extract','no_failed_agent','no_patch_proposal'])
  assert.ok(STRINGS['af.skip.'+r],`skip ${r}`);
+assert.equal(A.afClaim({text_key:'a20.change_point',params:{column:'t',record:9,shape:'step',mean_shift_sd:2.122839}}).params.shift,2.1,'no false precision');
+assert.equal(A.afClaim({text_key:'a20.drift',params:{column:'t',total_sd:1.518}}).params.total,1.5);
 console.log(`agent workflow verified (${keys.size} sentence kinds).`);
