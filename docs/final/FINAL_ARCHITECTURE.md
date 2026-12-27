@@ -1,6 +1,6 @@
 # Final architecture
 
-State on 2026-12-23. What runs, where, and what each part decides. Detailed layer ownership is in
+State on 2026-12-27. What runs, where, and what each part decides. Detailed layer ownership is in
 [../layers.md](../layers.md); the roles are in [AGENT_CATALOG.md](AGENT_CATALOG.md).
 
 ## One local program
@@ -15,6 +15,7 @@ flowchart LR
   Page -->|/api/baselines/save, compare| Baseline[baseline.py<br/>new file vs reference]
   Page -->|/api/baselines/investigate| Hyp[hypotheses.py<br/>fixed probes]
   Page -->|/api/baselines/segments| Seg[segments.py<br/>change points and drift]
+  Seg --- Rel[relations.py, twin.py, profiles.py<br/>relations and rules, sensor twin, context profiles]
   Page -->|/api/agents/run| Agents[agents/<br/>36 roles, Judge]
   Agents --> Profile & Baseline & Hyp & Seg
   Agents -->|optional, loopback| LLM[Ollama qwen3:4b<br/>advisory only]
@@ -36,7 +37,11 @@ flowchart LR
 4. **Change point evidence** (`segments.py`, A20): where a level changes inside the file, whether as a step or
    gradually, and whether it is larger than the healthy references themselves show. It is shown as a note under the
    card and a marker on the chart, and drives the correction rule; it never creates or removes a Problem.
-5. **The local model** (optional): suggestions only. The Judge (A27) rejects any claim whose evidence is missing,
+5. **Relations, process rules, sensor twin and context profiles** (`relations.py`, `twin.py`, `profiles.py`): what the
+   other sensors, the rules a person wrote, and the usual level at this hour or in this operating mode say about a
+   sensor. They are shown beside the cards as evidence and do not change the fixed comparison. When every changed sensor
+   moved together, the page reads it as a process change.
+6. **The local model** (optional): suggestions only. The Judge (A27) rejects any claim whose evidence is missing,
    altered or outside the run. With the model off, findings and corrections are identical.
 
 ## Corrections never touch the file

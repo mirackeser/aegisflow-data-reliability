@@ -61,6 +61,9 @@ changed after a measurement.
 
 ## State on 2026-12-27
 
+The research question, the experiments and the results are written up in Turkish in
+[ARASTIRMA_BELGESI.md](ARASTIRMA_BELGESI.md).
+
 The text above is the state of Phase 0. Since then all eight modules were built, each with its own measurement in
 [`docs/evaluation/README.md`](../evaluation/README.md). The optional sensor twin with its what-if question was added last,
 after the relation and rule modules were measured ([sensor-twin.md](../evaluation/sensor-twin.md)).
