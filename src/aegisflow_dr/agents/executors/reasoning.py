@@ -35,7 +35,8 @@ CLAIM_WORDS = VOCABULARY | frozenset(DATASETS) | frozenset({
     "sensor_values", "baseline_and_time_column", "reference_files_given", "observations_exist", "baseline_given",
     "first_specialist", "baseline_and_observations", "step", "gradual", "gaussian_mean_variance_split",
     "theil_sen_slope", "not_correctable", "no_change_point_evidence", "change_point_uncertain", "gradual_change",
-    "no_power_of_ten", "not_whole_file"})
+    "no_power_of_ten", "not_whole_file", "moved_together", "from_split", "until_split", "throughout",
+    "process_change_possible"})
 _AGENT_IDS = frozenset(spec.agent_id for spec in ROLES)
 CITATION_KINDS = ("retrieval", "similar_runs")
 
@@ -256,3 +257,21 @@ def ranking_uncertainty_reviewer(run):
     # A single consistent candidate is still not a determined cause, so uncertainty is never "low" here.
     run.uncertainty = ("medium", "single_candidate_consistent") if record["verdict"] == "single_supported" else (
         "high", record["verdict"])
+    _second_look(run, ref, record)
+
+
+def _second_look(run, ref, record):
+    """The supported explanations beside the sensor twin of A21, which does not use the reference comparison: does it
+    single out the same sensor, or does it say that every named sensor still goes with the others?"""
+    twin_ref, twins = run.prior_evidence("A21", "sensor_twin")
+    named = sorted({h["column"] for h in record["hypotheses"] if h["status"] == "supported" and h["column"]})
+    if not twins or not named:
+        return
+    status = {s["sensor"]: s["status"] for s in twins["sensors"]}
+    if twins["isolated"] in named:
+        run.claim("a28.twin_same", {"column": twins["isolated"]}, ref, twin_ref)
+    elif twins["isolated"]:
+        run.claim("a28.twin_other", {"column": twins["isolated"], "columns": bounded(named)}, ref, twin_ref)
+    elif all(status.get(column) == "agrees" for column in named):
+        run.claim("a28.twin_together", {"columns": bounded(named)}, ref, twin_ref)
+        run.uncertainty = ("high", "process_change_possible")

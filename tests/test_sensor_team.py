@@ -215,6 +215,17 @@ class Duties(unittest.TestCase):
         self.assertEqual(S.cross_sensor(references, pair(30, 1))["timing_shifts"], [])  # one record: below LAG_MIN
         self.assertEqual(found["lag_rule"], {"max_lag": 12, "values": 4000, "min_lag_change": 2, "min_r_gain": 0.1})
 
+    def test_a_chance_relation_is_neither_broken_nor_shifted(self):
+        from aegisflow_dr import methods_eval as M
+        refs = M.references("coupled", 1500)
+        columns = M.current("coupled", 1500, "clean", refs)[0]
+        found = S.cross_sensor([M.csv_bytes(r, i) for i, r in enumerate(refs)], M.csv_bytes(columns, M.REFERENCES))
+        chance = [p for p in found["related_pairs"] if p["b"] == "humidity"]
+        self.assertEqual([p["steady"] for p in chance], [False] * 3)
+        self.assertTrue(all(abs(p["current_r"] - p["reference_r"]) >= S.BROKEN for p in chance))
+        self.assertEqual((found["broken"], found["timing_shifts"], len(found["unsteady"])), ([], [], 3))
+        self.assertTrue(all(p["steady"] for p in found["related_pairs"] if p["b"] != "humidity"))
+
     def test_a_whole_file_correction_needs_every_quarter_to_agree(self):
         column = {"column": "temp_c", "change": None, "quarter_means": [23.0, 23.1, 22.9, 23.0]}
         evidence = {"columns": [column]}

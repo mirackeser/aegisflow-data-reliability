@@ -18,8 +18,14 @@ function nwPearson(xs,ys){
  for(let i=0;i<xs.length;i++)if(xs[i]!==null&&ys[i]!==null){const a=xs[i]-mx,b=ys[i]-my;sxy+=a*b;sxx+=a*a;syy+=b*b;}
  return sxx>0&&syy>0?sxy/Math.sqrt(sxx*syy):null;
 }
+// Two sensors that wander on their own can look related by chance; such a relation cannot break.
+const nwPair=(a,b)=>JSON.stringify([a,b].sort());
+function nwUnsteady(relations){
+ return new Set((relations?.insufficient||[]).filter(i=>i.reason==='unstable_in_references').map(i=>nwPair(i.a,i.b)));
+}
 // ``columns``: {name: [number|null, ...]} of one table. The reference correlation pools the reference files' records.
-function nwCorrelations(names,refColumns,curColumns){
+// ``unsteady``: pairs the engine found related overall but not in most windows of the references (nwUnsteady).
+function nwCorrelations(names,refColumns,curColumns,unsteady=new Set()){
  const edges=[];
  for(let i=0;i<names.length;i++)for(let j=i+1;j<names.length;j++){
   const a=names[i],b=names[j];
@@ -29,7 +35,7 @@ function nwCorrelations(names,refColumns,curColumns){
   if(Math.max(Math.abs(ref??0),Math.abs(cur??0))<NW_LINK)continue;
   const broken=ref!==null&&Math.abs(ref)>=NW_LINK&&(cur===null||Math.abs(cur-ref)>=NW_BREAK);
   const fresh=(ref===null||Math.abs(ref)<NW_LINK)&&cur!==null&&Math.abs(cur)>=NW_LINK;
-  edges.push({a,b,ref:ref===null?null:Number(ref.toFixed(3)),cur:cur===null?null:Number(cur.toFixed(3)),state:broken?'broken':fresh?'new':'kept'});
+  edges.push({a,b,ref:ref===null?null:Number(ref.toFixed(3)),cur:cur===null?null:Number(cur.toFixed(3)),state:broken?(unsteady.has(nwPair(a,b))?'loose':'broken'):fresh?'new':'kept'});
  }
  return edges;
 }
@@ -77,11 +83,11 @@ function nwOrder(events){
  const list=[...first.values()];
  return list.map((e,i)=>({column:e.column,record:e.record,kind:e.kind,after:i?e.record-list[0].record:0}));
 }
-function nwModel({names,refColumns,curColumns,model,profile,segments,records,isChange}){
+function nwModel({names,refColumns,curColumns,model,profile,segments,records,isChange,relations}){
  const shown=names.slice(0,NW_MAX);
  const events=nwEvents(shown,profile,segments,curColumns);
  return {names:shown,cut:names.length-shown.length,records,states:nwStates(shown,model,isChange),
-  edges:nwCorrelations(shown,refColumns,curColumns),events,order:nwOrder(events)};
+  edges:nwCorrelations(shown,refColumns,curColumns,nwUnsteady(relations)),events,order:nwOrder(events)};
 }
 
 // ---------- drawing ----------
@@ -208,7 +214,7 @@ function nwPanel(r){
   h('p',{class:'hint',text:t('nw.x')}),
   h('div',{class:'nw-grid'},
    h('figure',{class:'nw-fig'},nwMap(net),h('figcaption',{class:'hint',text:net.edges.length?t('nw.map.cap'):t('nw.map.none')}),
-    h('ul',{class:'nw-key'},['kept','broken','new'].map(s=>h('li',{},h('span',{class:'nw-key-line '+s,'aria-hidden':'true'}),h('span',{text:t('nw.key.'+s)}))))),
+    h('ul',{class:'nw-key'},['kept','broken','new',...(net.edges.some(e=>e.state==='loose')?['loose']:[])].map(s=>h('li',{},h('span',{class:'nw-key-line '+s,'aria-hidden':'true'}),h('span',{text:t('nw.key.'+s)}))))),
    h('figure',{class:'nw-fig'},nwTimeline(net),h('figcaption',{},h('strong',{text:orderText})),
     h('p',{class:'hint',text:t('nw.tl.cap')}))),
   broken.length?h('ul',{class:'nw-broken'},broken.map(e=>h('li',{text:t('nw.broken',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})}))):null,
@@ -216,4 +222,4 @@ function nwPanel(r){
   nwEvidence(r.relations,r.twin?.isolated));
 }
 
-if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwStates,nwEvents,nwOrder,nwModel};
+if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwUnsteady,nwStates,nwEvents,nwOrder,nwModel};

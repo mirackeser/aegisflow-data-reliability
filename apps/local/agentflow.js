@@ -65,6 +65,9 @@ function afClaim(claim,mechanisms={}){
   case 'a20.segments':return null;
   case 'a20.change_point':return {key:'af.c.a20.cp',params:{column:p.column,record:p.record,shape:p.shape==='step'?'step':'gradual',shift:p.mean_shift_sd}};
   case 'a20.drift':return {key:'af.c.a20.drift',params:{column:p.column,total:p.total_sd}};
+  case 'a20.part':return {key:'af.c.a20.part.'+(p.outcome==='from_split'||p.outcome==='until_split'?p.outcome:'throughout'),params:{column:p.column,record:p.record,to:(p.record||1)-1}};
+  case 'a20.variation':return {key:'af.c.a20.variation',params:{column:p.column}};
+  case 'a20.context':return {key:p.departs?'af.c.a20.context.departs':'af.c.a20.context.agrees',params:{column:p.column,record:p.record}};
   case 'a22.retrieved':return {key:p.citations?'af.c.a22.found':'af.c.a22.none',params:{n:p.citations}};
   case 'a23.suggested':return {key:'af.c.a23.suggested',params:{mechs:list(p.mechanisms)}};
   case 'a23.compared':return list(p.model_only).length?{key:list(p.agreed).length?'af.c.a23.mixed':'af.c.a23.only',params:{agreed:list(p.agreed),only:list(p.model_only)}}
@@ -85,6 +88,9 @@ function afClaim(claim,mechanisms={}){
   // A sensor analysis: the duties of the order, log and CDC roles on a sensor file (aegisflow_dr.sensor_team).
   case 'a06.clear':return {key:'af.c.a06.clear',params:{n:p.agents,gaps:p.needs_evidence}};
   case 'a07.sensor_run':return {key:'af.c.a07.run',params:{n:p.records,span:p.span_seconds,step:p.median_interval_seconds,gap:p.longest_interval_seconds}};
+  case 'a28.twin_same':return {key:'af.c.a28.twin.same',params:{column:p.column}};
+  case 'a28.twin_other':return {key:'af.c.a28.twin.other',params:{column:p.column,columns:list(p.columns)}};
+  case 'a28.twin_together':return {key:'af.c.a28.twin.together',params:{columns:list(p.columns)}};
   case 'a09.sensor_contract':return p.breaches?{key:'af.c.a09.breach',params:{n:p.breaches,of:p.sensors}}:{key:'af.c.a09.ok',params:{of:p.sensors}};
   case 'a09.out_of_range':return {key:'af.c.a09.column',params:{column:p.column,n:p.outside,of:p.checked,lo:p.low,hi:p.high}};
   case 'a12.error_markers':return p.markers?{key:'af.c.a12.found',params:{n:p.markers,columns:list(p.columns)}}:{key:'af.c.a12.none',params:{}};
@@ -98,6 +104,8 @@ function afClaim(claim,mechanisms={}){
   case 'a19.completeness':return p.missing||p.surplus?{key:'af.c.a19.gap',params:{n:p.present,of:p.expected,missing:p.missing,surplus:p.surplus}}:{key:'af.c.a19.ok',params:{n:p.present}};
   case 'a21.cross_sensor':return p.related?{key:p.broken?'af.c.a21.broken':'af.c.a21.ok',params:{n:p.related,broken:p.broken}}:{key:'af.c.a21.none',params:{of:p.sensors}};
   case 'a21.lag':return {key:'af.c.a21.lag',params:{a:p.a,b:p.b,lag:p.current_lag,ref:p.reference_lag}};
+  case 'a21.relation':return {key:'af.c.a21.relation',params:{a:p.a,b:p.b,record:p.record}};
+  case 'a21.twin':return !p.agrees&&!p.departs?{key:'af.c.a21.twin.none',params:{of:p.sensors}}:p.isolated?{key:'af.c.a21.twin.isolated',params:{column:p.isolated}}:p.departs?{key:'af.c.a21.twin.unclear',params:{n:p.departs}}:{key:'af.c.a21.twin.agrees',params:{n:p.agrees}};
   case 'a21.pair':return p.broken?{key:'af.c.a21.pair',params:{a:p.a,b:p.b,before:p.reference_r,after:p.current_r}}:null;
   case 'a30.sensor_summary':return p.corrections?{key:'af.c.a30.some',params:{n:p.corrections}}:{key:'af.c.a30.none',params:{}};
   case 'a30.correction':return {key:'af.c.a30.'+(p.operation==='divide'?'divide':'subtract')+(p.from_record>1?'_from':''),params:{column:p.column,value:p.value,from:p.from_record}};

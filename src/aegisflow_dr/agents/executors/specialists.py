@@ -18,7 +18,7 @@ from ...pipeline import InputRejected, diagnose_csv
 from ...profiling import profile_csv
 from ...schema_registry import diff_columns
 from ...similar import signature, similar_runs
-from ... import segments, sensor_team
+from ... import counterfactual, profiles, relations, segments, sensor_team, twin, variation
 from ..prompts import free_text_ok, relevance_schema
 from ._base import MAX_LIST, ModelFailure, NeedsEvidence, bounded, executor
 from .orchestration import triage
@@ -27,7 +27,7 @@ _STATUS = re.compile(r"[A-Z][A-Z_]{0,31}")
 # Baseline column roles mapped onto schema-registry types; numeric maps to decimal (integer and decimal are not
 # distinguished in a baseline) and timestamp to text, so a timestamp/text role change is left to A17.
 _REGISTRY_TYPE = {"numeric": "decimal", "timestamp": "text", "text": "text", "empty": "empty"}
-RETRIEVE_LIMIT, MAX_PASSAGE = 5, 400
+RETRIEVE_LIMIT, MAX_PASSAGE, MAX_RELATION_CLAIMS = 5, 400, 6
 _CITATION_BOUNDS = {"source": 128, "revision": 64, "citation": 256, "passage": 4000}
 WATERMARK_CHECKS = ("timestamp_gap", "timestamp_duplicate", "timestamp_out_of_order", "timestamp_mixed_timezone")
 
@@ -346,14 +346,15 @@ def statistical_drift_investigator(run):
     run.claim("a20.summary", {"measured": len(psi), "shifted": len(shifted), "not_evaluated": len(skipped),
                               "threshold": 0.25}, ref)
     if _sensor(run) and run.ctx.references:
-        _segment_claims(run)
+        _shift_claims(run, comparison, _segment_claims(run))
+        _context_claims(run, shifted)
     for column in sorted(psi)[:MAX_LIST]:
         run.claim("a20.psi", {"column": column, "psi": psi[column], "shifted": column in shifted}, ref)
     for item in skipped[:12]:
         run.claim("a20.not_evaluated", {"column": item["column"], "reason": item["reason"]}, ref)
 
 
-MAX_SEGMENT_CLAIMS = 8
+MAX_SEGMENT_CLAIMS, MAX_SHIFT_CLAIMS = 8, 4
 
 
 def _segment_claims(run):
@@ -377,6 +378,33 @@ def _segment_claims(run):
         else:
             run.claim("a20.drift", {"column": column, "total_sd": item["drift"]["total_sd"],
                                     "reference_ceiling_sd": item["drift"]["reference_ceiling_sd"]}, ref)
+    return found
+
+
+def _shift_claims(run, comparison, described):
+    """For each distribution shift: which part of the file it comes from (``aegisflow_dr.counterfactual``), and whether
+    the reference files differ from each other as much (``aegisflow_dr.variation``)."""
+    parts = _check(run, counterfactual.explain, run.ctx.baseline, run.ctx.payload, comparison, described)
+    ref = run.put("counterfactual", parts)
+    for item in [i for i in parts["items"] if i["outcome"] in ("from_split", "until_split", "throughout")][:MAX_SHIFT_CLAIMS]:
+        run.claim("a20.part", {"column": item["column"], "outcome": item["outcome"], "record": item["split_record"],
+                               "before": item["before"]["psi"], "after": item["after"]["psi"]}, ref)
+    found = _check(run, variation.describe, run.ctx.references, comparison)
+    ref = run.put("reference_variation", found)
+    for item in [i for i in found["items"] if i["status"] == "within_references"][:MAX_SHIFT_CLAIMS]:
+        run.claim("a20.variation", {"column": item["column"], "psi": item["psi"], "ceiling": item["ceiling"]}, ref)
+
+
+def _context_claims(run, shifted):
+    """Sensors that leave the usual level of their hour, weekday or operating mode, and sensors whose distribution
+    shift disappears once the same context is compared (``aegisflow_dr.profiles``)."""
+    found = _check(run, profiles.describe, run.ctx.references, run.ctx.payload)
+    ref = run.put("context_profiles", found)
+    told = [s for s in found["sensors"] if s["status"] == "departs" or (s["status"] == "agrees" and s["sensor"] in shifted)]
+    for sensor in told[:MAX_SHIFT_CLAIMS]:
+        departs = sensor["status"] == "departs"
+        run.claim("a20.context", {"column": sensor["sensor"], "departs": departs,
+                                  "record": sensor["departures"][0]["first_record"] if departs else None}, ref)
 
 
 @executor("A21")
@@ -396,6 +424,7 @@ def cross_source_consistency_investigator(run):
                 run.claim("a21.lag", {"a": pair["a"], "b": pair["b"], "reference_lag": pair["reference_lag"],
                                       "current_lag": pair["current_lag"], "current_r_at_lag": pair["current_r_at_lag"],
                                       "current_r_at_reference_lag": pair["current_r_at_reference_lag"]}, ref)
+        _relation_claims(run)
         return
     _need_two_orders(run)
     result = run.ctx.tool("consistency_compare", consistency_compare, run.ctx.payload, run.ctx.second_payload)
@@ -437,6 +466,21 @@ def similar_history(payload, history):
     """similar.similar_runs for the current case against retained runs; unreadable runs are left out."""
     target = {"run_id": "current-case", "result": {"cases": [{"analysis": analyze_csv(payload)}]}}
     return similar_runs(target, [entry for entry in history if _readable(entry)])
+
+
+def _relation_claims(run):
+    """Where in the file a relation breaks (``aegisflow_dr.relations``; the sensor dictionary's declared rules are not
+    part of a run) and what the other sensors say each sensor should read (``aegisflow_dr.twin``)."""
+    graph = _check(run, relations.describe, run.ctx.references, run.ctx.payload)
+    ref = run.put("relation_windows", graph)
+    for finding in graph["findings"][:MAX_RELATION_CLAIMS]:
+        run.claim("a21.relation", {"a": finding["a"], "b": finding["b"],
+                                   "record": finding["intervals"][0]["first_record"]}, ref)
+    twins = _check(run, twin.describe, run.ctx.references, run.ctx.payload)
+    ref = run.put("sensor_twin", twins)
+    states = Counter(s["status"] for s in twins["sensors"])
+    run.claim("a21.twin", {"sensors": len(twins["sensors"]), "agrees": states["agrees"], "departs": states["departs"],
+                           "isolated": twins["isolated"]}, ref)
 
 
 @executor("A22")

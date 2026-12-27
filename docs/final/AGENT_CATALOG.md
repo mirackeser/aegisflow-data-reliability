@@ -39,15 +39,15 @@ Agent office page says so.
 | A17 | Data Type & Casting Investigator | specialists | rule | `profile_csv`, `baseline_compare`, `sensor_checks` | type mismatch in the profile or a schema role change; sensor: baseline given |
 | A18 | Join & Cardinality Investigator | specialists | rule | `join_cardinality`, `sensor_checks` | second extract given and both are order extracts; sensor: time column |
 | A19 | Reconciliation Investigator | specialists | rule | `run_batch`, `sensor_checks` | order extract; sensor: baseline and time column |
-| A20 | Statistical Drift Investigator | specialists | rule | `baseline_compare`, `sensor_checks` | baseline given; sensor: change points and drift against the reference files |
-| A21 | Cross-Source Consistency Investigator | specialists | rule | `consistency_compare`, `sensor_checks` | second extract given and both are order extracts; sensor: reference files given |
+| A20 | Statistical Drift Investigator | specialists | rule | `baseline_compare`, `sensor_checks` | baseline given; sensor: change points, drift, context and the references' own variation |
+| A21 | Cross-Source Consistency Investigator | specialists | rule | `consistency_compare`, `sensor_checks` | second extract given and both are order extracts; sensor: reference files given (pairs, relations, twin) |
 | A22 | Incident Similarity & Knowledge Agent | specialists | hybrid | `knowledge_retrieve`, `local_llm` | retriever or run history given |
 | A23 | Root Cause Hypothesis Generator | reasoning | llm | `local_llm` | observations exist |
 | A24 | Counter-Hypothesis Agent | reasoning | rule | `investigate_hypotheses` | baseline given and observations exist |
 | A25 | Active Probe Planner | reasoning | rule | `investigate_hypotheses` | baseline given and observations exist |
 | A26 | Evidence Collector | reasoning | control | - | always: stores results and input digests |
 | A27 | Evidence Verification Agent | reasoning | control | - | always: the Judge checks every claim's evidence |
-| A28 | Root Cause Ranking & Uncertainty Reviewer | reasoning | rule | `investigate_hypotheses` | A24 ran |
+| A28 | Root Cause Ranking & Uncertainty Reviewer | reasoning | rule | `investigate_hypotheses` | A24 ran; sensor: compares the explanations with A21's sensor twin |
 | A29 | Remediation Strategy Planner | remediation | llm | `local_llm` | accepted findings exist |
 | A30 | Patch Proposal Agent | remediation | llm | `local_llm`, `sensor_checks` | A29 produced options and the case is an order extract; sensor: accepted findings exist |
 | A31 | Sandbox Validation Orchestrator | remediation | rule | `profile_csv`, `diagnose_csv`, `sensor_checks` | A30 produced a proposal |
@@ -63,11 +63,16 @@ Agent office page says so.
    run their sensor checks (time order, error codes, gaps, cross-sensor relations).
 2. A20 also measures change points and slow drift inside the new file (`aegisflow_dr.segments`): where the level
    changes, whether as a step or gradually, and whether the change is larger than the healthy references themselves
-   show. This is evidence beside the fixed rules, not a fault verdict.
-3. A24 and A25 test the candidate explanations with fixed probes; A28 ranks them. A23 may add a model suggestion.
+   show. For each distribution shift it says which part of the file it comes from (`counterfactual`), whether the
+   reference files differ from each other as much (`variation`) and whether the sensor keeps the usual level of its hour,
+   weekday or operating mode (`profiles`). This is evidence beside the fixed rules, not a fault verdict. A21 adds where
+   a relation between two sensors breaks (`relations`) and what the other sensors say each one should read (`twin`).
+3. A24 and A25 test the candidate explanations with fixed probes; A28 ranks them and compares them with
+   A21's twin: the same sensor, another one, or sensors that moved together (then the uncertainty is high: it may be the
+   process). A23 may add a model suggestion.
 4. A30 proposes a correction only for a supported unit change or calibration offset, and only when A20's evidence
    allows it (a strong step with flat sides, or no change inside the file). Gradual, uncertain or unproven changes go
-   to a person with the reason.
+   to a person with the reason. So does a sensor whose twin says it still goes with the others.
 5. A31 applies the proposal to a copy in memory and measures the SHA-256 of the original before and after; A32 checks
    that the copy has no new findings. A33 asks the person; nothing is written back to the file.
 6. A27, the Judge, checks every claim of every role against the stored evidence; A26 keeps the evidence and digests.

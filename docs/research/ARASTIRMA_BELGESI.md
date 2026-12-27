@@ -170,6 +170,10 @@ dosyayı değerlendirdiği için zamanda gecikme ölçülmez; onun yerine başla
 
 Kaynak: [methods.md](../evaluation/methods.md).
 
+Sonradan referans dosyalarının birbirinden ne kadar farklı olduğu da hesaba katıldı. Yeni dosyalarda yanlış alarm 60 sağlam
+dosyanın 10'undan 5'ine indi, bulunan hata 744'ten 739'a düştü. Sayfada bulgu silinmez, yanına bu bilgi yazılır
+([reference-variation.md](../evaluation/reference-variation.md)).
+
 ### 8.2 İlişkilerin katkısı
 
 - **Sensörler bağımsızken** sabit katman ve değişim noktası 360 hatanın tamamını buldu, yanlış alarm vermedi. İkiz hiçbir şey eklemedi.
@@ -195,6 +199,10 @@ Kaynak: [methods.md](../evaluation/methods.md).
 
 120 kayma ve birim hatasının 58'inde doğru, 1'inde yanlış büyüklükte öneri yapıldı. 61'inde sistem öneri vermedi ve kararı
 insana bıraktı. Sistem emin olmadığında susmayı seçer; bedeli, düzeltilebilecek hataların yarısını elle bırakmasıdır.
+
+Süreç değiştiğinde sağlam bir sensöre düzeltme önerilmesi ayrıca ölçüldü. Düzeltme ajanı sensör ikizine sormadan 100 dosyanın
+12'sinde yanlış öneri yaptı, sorunca hiçbirinde yapmadı; doğru önerilerden hiçbiri kaybolmadı
+([reference-variation.md](../evaluation/reference-variation.md)).
 
 ### 8.5 Ajanlar ve dil modeli
 

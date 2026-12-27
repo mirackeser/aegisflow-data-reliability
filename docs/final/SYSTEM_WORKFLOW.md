@@ -29,11 +29,16 @@ is correct": it means none of the checks that ran found a difference.
 The same files go to `/api/agents/run`. The coordinator (A01-A06) plans the run and routes up to 16 specialists in a
 sensor analysis. Specialists call only the tools the registry allows (`docs/final/AGENT_CATALOG.md`). Notable ones:
 
-- **A20** reports the change points and drifts of `segments.describe`.
+- **A20** reports the change points and drifts of `segments.describe`, which part of the file a distribution shift comes
+  from, whether the references differ from each other as much, and whether the sensor keeps the usual level of its hour,
+  weekday or operating mode.
 - **A21** compares sensor pairs that move together in the references: a correlation that broke, and since increment 105
   the lag at which they move together. If the best lag moved by at least 2 records and the correlation at the new lag is
   at least 0.1 higher than at the references' lag, it reports a timing shift (`a21.lag`): one sensor's clock or sampling
-  may have shifted. No fixed check sees this.
+  may have shifted. No fixed check sees this. A pair that was related only by chance is not judged. A21 also says from
+  which record a relation breaks and which sensor does not read what the others say it should (the sensor twin).
+- **A28** compares the supported explanations with that twin: the same sensor, another one, or sensors that still go
+  together, which points to the process.
 - **A24** ranks the fault mechanisms.
 - **A27 (Judge)** accepts a claim only if it cites stored evidence and its free-text words are in the allowed list.
 - **A30** proposes a correction only for a strong, verified step: a strong change point that is a step with flat sides,

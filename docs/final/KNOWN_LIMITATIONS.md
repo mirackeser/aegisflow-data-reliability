@@ -20,7 +20,7 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   evidence is marked "uncertain" and nothing is corrected automatically. A segment must span at least 3 periods for the
   period to be checked at all.
 - **Lag between sensors (A21).** Searched within ±12 records on the first 4,000 records of each file, only for pairs with
-  |r| ≥ 0.5 in the references. A lag of one record is not reported. A lag says the sensors are out of step; it does not
+  |r| ≥ 0.5 in the references and only when the reference files agree on the lag. A lag of one record is not reported. A lag says the sensors are out of step; it does not
   say which one is wrong or that one causes the other.
 - **Relations in windows (`aegisflow_dr.relations`).** A relation is watched only when it is stable in the references
   (|r| ≥ 0.5 in at least 80% of the 60-record windows). Its break is named to the window: in the benchmark a late break
@@ -70,6 +70,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 - **Comparison with common methods** (`docs/evaluation/methods.md`). Generated files with faults by the same authors. When
   the healthy process wanders, the full system flagged 11 of 30 clean files. It named exactly the faulty sensor in 75% of
   the fault files. An analysis takes about 0.6 s for 400 records, the simple methods a few milliseconds.
+- **Usual variation, corrections and chance relations** (`docs/evaluation/reference-variation.md`). The sentence "this may be
+  usual variation" needs three reference files and stood on a faulty sensor in 7 of 750 files. It never removes a finding.
+  If two of three related sensors fail alike, the twin reads it as a process change. Generated data only.
 - **Context profiles** (`docs/evaluation/context-profiles.md`). Measured on generated files only. A yearly pattern needs
   references from several years and was not measured. An operating mode needs its own column. The profile does not
   change the verdict of the fixed checks; it only stands beside it.

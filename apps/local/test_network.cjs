@@ -26,6 +26,17 @@ assert.deepEqual(W.nwCorrelations(['a','x'],[ref],{a}),[],'a sensor with no valu
 {const half=(xs,k)=>xs.slice(0,k);
  const [edge]=W.nwCorrelations(['a','b'],[{a:half(a,50),b:half(b,50)},{a:a.slice(50),b:b.slice(50)}],{a,b});assert.equal(edge.state,'kept','reference files are pooled');}
 
+{// A relation that is not steady in the references cannot break (two wandering sensors look related by chance).
+ const relations={insufficient:[{a:'b',b:'a',reason:'unstable_in_references',stability:0.6},{a:'a',b:'c',reason:'no_window'},{kind:'at_most',sensor:'a',other:'x',reason:'missing_sensor'}]};
+ const unsteady=W.nwUnsteady(relations),flipped=b.map(v=>-v);
+ assert.equal(unsteady.size,1);
+ assert.equal(W.nwCorrelations(['a','b'],[ref],{a,b:flipped})[0].state,'broken');
+ assert.equal(W.nwCorrelations(['a','b'],[ref],{a,b:flipped},unsteady)[0].state,'loose');
+ assert.equal(W.nwCorrelations(['a','b'],[ref],{a,b},unsteady)[0].state,'kept');
+ assert.equal(W.nwUnsteady(null).size,0,'an older server without the record');
+ const isChange=()=>false,m=W.nwModel({names:['a','b'],refColumns:[ref],curColumns:{a,b:flipped},model:{findings:[],inFile:[]},profile:null,segments:null,records:100,isChange,relations});
+ assert.equal(m.edges[0].state,'loose');}
+
 // ---------- states, events and order ----------
 const isChange=card=>card.change===true;
 const model={findings:[{observation:{column:'a',check:'distribution_shift'},change:true},{observation:{column:'b',check:'empty_rate_change'}}],

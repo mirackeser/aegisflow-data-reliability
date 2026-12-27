@@ -74,7 +74,12 @@ const samples=[
  ['a20.change_point',{column:'t',record:169,shape:'step',mean_shift_sd:1.3}],['a20.change_point',{column:'t',record:9,shape:'gradual',mean_shift_sd:-2}],
  ['a20.drift',{column:'t',total_sd:1.5}],['a30.correction',{column:'t',operation:'subtract',value:3,from_record:1}],
  ['a30.correction',{column:'t',operation:'subtract',value:3,from_record:151}],['a30.correction',{column:'t',operation:'divide',value:10,from_record:151}],
- ['a30.manual',{column:'t',mechanism:'calibration_offset',reason:'gradual_change'}],['a21.lag',{a:'x',b:'y',current_lag:5,reference_lag:0}]];
+ ['a30.manual',{column:'t',mechanism:'calibration_offset',reason:'gradual_change'}],['a21.lag',{a:'x',b:'y',current_lag:5,reference_lag:0}],
+ ['a20.part',{column:'t',outcome:'from_split',record:201}],['a20.part',{column:'t',outcome:'until_split',record:201}],['a20.part',{column:'t',outcome:'throughout',record:201}],
+ ['a20.variation',{column:'t',psi:0.3,ceiling:0.3}],['a20.context',{column:'t',departs:true,record:9}],['a20.context',{column:'t',departs:false,record:null}],
+ ['a21.relation',{a:'x',b:'y',record:91}],['a21.twin',{sensors:4,agrees:0,departs:0,isolated:null}],['a21.twin',{sensors:4,agrees:2,departs:1,isolated:'x'}],
+ ['a21.twin',{sensors:4,agrees:1,departs:2,isolated:null}],['a21.twin',{sensors:4,agrees:3,departs:0,isolated:null}],
+ ['a28.twin_same',{column:'t'}],['a28.twin_other',{column:'t',columns:['p']}],['a28.twin_together',{columns:['t','p']}]];
 const keys=new Set();
 for(const [k,p] of samples){
  const out=A.afClaim({text_key:k,params:p});
@@ -86,8 +91,10 @@ for(const [k,p] of samples){
 assert.equal(A.afClaim({text_key:'a24.hypothesis',params:{status:'strange'}}).key,'af.c.a24.open');
 assert.equal(A.afClaim({text_key:'a28.ranking',params:{ranking:['hyp-9'],verdict:'single_supported',supported:1}}).key,'af.c.a28.none');
 for(const k of ['a03.reason','a04.wave','a35.agent','a20.segments'])assert.equal(A.afClaim({text_key:k}),null);
+assert.deepEqual(A.afClaim({text_key:'a20.part',params:{column:'t',outcome:'until_split',record:201}}),{key:'af.c.a20.part.until_split',params:{column:'t',record:201,to:200}});
+assert.deepEqual([[0,0,null],[2,1,'x'],[1,2,null],[3,0,null]].map(([agrees,departs,isolated])=>A.afClaim({text_key:'a21.twin',params:{sensors:4,agrees,departs,isolated}}).key.slice(14)),['none','isolated','unclear','agrees']);
 assert.equal(A.afClaim({text_key:'a30.correction',params:{operation:'subtract',from_record:151}}).key,'af.c.a30.subtract_from');
-for(const r of ['not_correctable','no_change_point_evidence','change_point_uncertain','gradual_change','not_whole_file','no_power_of_ten'])assert.ok(STRINGS['af.r.'+r],r+' is worded');
+for(const r of ['not_correctable','no_change_point_evidence','change_point_uncertain','gradual_change','not_whole_file','no_power_of_ten','moved_together'])assert.ok(STRINGS['af.r.'+r],r+' is worded');
 assert.deepEqual(A.afClaim({text_key:'a02.plan'}).params,{n:undefined,checks:[]});
 // Names, stages, states, reasons and descriptions shown on the page are translated.
 for(const [stage,ids] of A.AF_STAGES){
