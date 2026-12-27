@@ -40,6 +40,10 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   used, and both parts need 150 values, so a change in the first or last 150 records cannot be checked this way. The
   note says what the check finds without some records, not what the sensor should have measured. It is not kept in a
   saved analysis.
+- **Where a trend is heading** (`docs/evaluation/trend-forecast.md`). A straight line through the last analyses, counted
+  in analyses, not days. It is not a failure date or a remaining-useful-life estimate. It is late for a drift that has
+  just started (30% of the moments announced beforehand), a random walk is taken for a trend in 6% of the moments, and files analysed out
+  of order give a wrong trend. Measured on generated series only.
 - **Updating the reference** (`docs/evaluation/reference-update.md`). A new reference set is proposed only after a
   person marks a result a false alarm, and it is saved only by the person, under a new name. It helps after a step
   change and not during a slow drift. It cannot tell a small offset fault from a process change: a wrongly judged

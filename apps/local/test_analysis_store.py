@@ -10,6 +10,7 @@ from threading import Thread
 import unittest
 import zipfile
 
+from aegisflow_dr.forecast import project_all
 from aegisflow_dr.pipeline import InputRejected
 from analysis_store import FILE, MAX_RECORD_BYTES, REJECTED, AnalysisStore
 from workbench import Workbench, make_server, start_link
@@ -220,6 +221,15 @@ class AnalysisHttpTests(unittest.TestCase):
         self.assertEqual(self.call("/api/analyses/review", {"id": saved["id"], "verdict": "x", "note": ""})[0], 422)
         self.assertEqual(self.call("/api/analyses/review", {"id": "an-0000000000000000", "verdict": None, "note": ""})[0], 404)
         self.assertEqual(self.call("/api/analyses/save", analysis(summary=None))[0], 422)
+        # The projection of the page's distances: computed by the engine, nothing stored.
+        series = {"temp_c": [0.1, 0.4, 0.7, 1.0, 1.25], "flow_lpm": [0.0, 0.1]}
+        status, projection = self.call("/api/analyses/forecast", {"series": series})
+        self.assertEqual((status, projection), (200, json.loads(json.dumps(project_all(series)))))
+        self.assertEqual(self.call("/api/analyses/forecast", {"series": series, "limit": 3})[1]["limit"], 3)
+        self.assertEqual(self.call("/api/analyses/forecast", {"series": {"t": ["x"]}})[0], 422)
+        self.assertEqual(self.call("/api/analyses/forecast", {})[0], 422)
+        self.assertEqual(self.call("/api/analyses/forecast", [1])[0], 400)
+        self.assertEqual(len(self.call("/api/analyses")[1]["analyses"]), 1)
         self.assertEqual(self.call("/api/analyses/save", [1])[0], 400)
         self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[1], {"removed": saved["id"]})
         self.assertEqual(self.call("/api/analyses/remove", {"id": saved["id"]})[0], 404)

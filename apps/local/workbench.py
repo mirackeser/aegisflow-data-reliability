@@ -47,6 +47,7 @@ from aegisflow_dr.platform_map import platform_map
 from aegisflow_dr.check_evaluation import evaluate as evaluate_checks
 from aegisflow_dr.quality import summary as quality_summary
 from aegisflow_dr.connectors import SourceCatalog
+from aegisflow_dr.forecast import DEFAULT_LIMIT, project_all
 from aegisflow_dr.cardinality import join_cardinality
 from aegisflow_dr.consistency import compare as compare_sources
 from aegisflow_dr.adaptive import propose as propose_reference
@@ -71,6 +72,8 @@ PROFILE_BODY_LIMIT = PROFILE_MAX_BYTES
 # A table file to convert (up to 5 MB as base64, plus its key); saved analyses carry the page's view of the result.
 CONVERT_BODY_LIMIT = TABLE_INPUT_BYTES * 4 // 3 + 1024
 ANALYSIS_BODY_LIMITS = {'save': 760000, 'annotate': 24000, 'review': 4096, 'remove': 256}
+# At most 40 sensors with 100 distances each.
+FORECAST_BODY_LIMIT = 120_000
 REFERENCE_BODY_LIMITS = {'save': 34000000, 'get': 512, 'remove': 512}
 # Folder watching: a folder path and a set name to start, one file name to take.
 WATCH_BODY_LIMITS = {'start': 2048, 'stop': 64, 'take': 1024}
@@ -722,6 +725,21 @@ def make_server(workbench, token, port=0, catalog=None):
                 except InputRejected as error:
                     self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
                 except (ValueError, TypeError):
+                    self.respond(400, b'{}')
+                return
+            if self.path == '/api/analyses/forecast':
+                # The distances come from the page's own list of saved analyses; nothing is stored.
+                body = self.read_body('application/json', FORECAST_BODY_LIMIT)
+                if body is None:
+                    return
+                try:
+                    request = json.loads(body)
+                    if type(request) is not dict:
+                        raise ValueError('Object required')
+                    self.respond(200, json.dumps(project_all(request.get('series'), request.get('limit', DEFAULT_LIMIT))).encode())
+                except InputRejected as error:
+                    self.respond(422, json.dumps({'error': 'INPUT_REJECTED', 'message': str(error)}).encode())
+                except (ValueError, TypeError, RecursionError):
                     self.respond(400, b'{}')
                 return
             if self.path in ('/api/analyses/save', '/api/analyses/annotate', '/api/analyses/review', '/api/analyses/remove'):

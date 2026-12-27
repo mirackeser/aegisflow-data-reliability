@@ -1518,6 +1518,15 @@ details.qua-section>summary h2::before,details.not-shown>summary h2::before{colo
 .sv-hsum{color:var(--muted);padding-left:8px;min-width:200px;font-size:.84rem}
 .sv-health-table tr.creep th{color:var(--warn)}
 .sv-creep{margin:.25rem 0 .75rem;padding-left:1.1rem;border-left:3px solid var(--warn)}
+/* History: where the trend is heading */
+.sv-fc-item{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.sv-fc-item .sa-figure{margin-top:12px}
+.sv-fc-item h3{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 6px;font-size:1rem}
+.sv-fc-band{fill:rgba(176,125,53,.18);stroke:none}.sv-fc-line{stroke:#B07D35;stroke-width:2;stroke-dasharray:6 5}
+.sv-fc-limit{stroke:var(--bad);stroke-width:1.5;stroke-dasharray:3 4}.sv-point.sv-fc-point{fill:#5B7083}
+.sa-key.sv-fc-point{width:10px;height:10px;border-radius:50%;background:#5B7083}.sa-key.sv-fc-band{background:rgba(176,125,53,.3)}
+.sa-key.sv-fc-limit{height:0;border-top:2px dashed var(--bad);border-radius:0}
+.sv-fc-quiet{margin:12px 0 0;padding-left:1.1rem;color:var(--muted);font-size:.88rem}
 /* challenge mode */
 .ch-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ch-fields{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end;margin-top:8px}

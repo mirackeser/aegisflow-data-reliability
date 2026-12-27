@@ -73,7 +73,7 @@ class DemoFileTests(unittest.TestCase):
             shifts.append(round((build_demo_file._mean_sd(rows[1:], j)[0] - mean) / sd, 2))
             self.assertEqual([r[:j] + r[j + 1:] for r in rows], [r[:j] + r[j + 1:] for r in
                              csv.reader(io.StringIO(build_demo_file.SOURCE.read_text("utf-8")))])  # only temp_c moves
-        self.assertEqual(shifts, [0.1, 0.4, 0.7, 1.0])
+        self.assertEqual(shifts, [0.1, 0.4, 0.7, 1.0, 1.25, 1.5])
 
 
 if __name__ == "__main__":

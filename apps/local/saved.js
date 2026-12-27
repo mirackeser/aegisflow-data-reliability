@@ -2,7 +2,8 @@
 // History (/saved): every analysis saved on this computer, newest first, and one sensor's state over time. A saved
 // analysis reopens on the analysis page from its saved view; the original files are not needed. The trend shows the
 // mean of the checked file in each analysis and whether the checks marked that sensor changed: it describes past
-// results, it does not forecast. The pure core is tested in Node (test_saved.cjs).
+// results. Where a sensor's distance from the reference is heading is a panel of its own (aegisflow_dr.forecast).
+// The pure core is tested in Node (test_saved.cjs).
 
 // ---------- pure core ----------
 // A saved analysis's state. A file whose structure did not match the reference could not be compared (buyer review, A4):
@@ -168,6 +169,32 @@ function svHealth(analyses){
  return {ref,others,columns:same.map(a=>({id:a.id,at:a.saved_at,file:a.file})),rows};
 }
 
+// ---------- where the distances are heading ----------
+// What the projection (aegisflow_dr.forecast, on the server) is given: each sensor's distances from the reference over
+// the health table's analyses, oldest first. The same file analysed again (same name, same distance) is one point.
+const SV_FC_LIMITS=[1,2,3],SV_FC_CHARTS=3;
+function svFcSeries(health){
+ const out={};
+ for(const r of health.rows){
+  const cells=r.cells.filter(c=>c&&c.shift!==null&&c.shift!==undefined);
+  const shifts=cells.filter((c,i)=>!i||c.file!==cells[i-1].file||c.shift!==cells[i-1].shift).map(c=>c.shift);
+  if(shifts.length)out[r.name]=shifts;
+ }
+ return out;
+}
+// The sensors with a projection first, the soonest at the limit on top, and the names without one by reason.
+function svFcSplit(result){
+ const all=Object.entries(result.sensors).map(([name,p])=>({name,...p})),rank={past:0,reaches:1,beyond:2};
+ return {projected:all.filter(p=>p.next).sort((a,b)=>rank[a.state]-rank[b.state]||(a.steps||0)-(b.steps||0)||a.name.localeCompare(b.name)),
+  quiet:['jump','none','few'].map(state=>({state,names:all.filter(p=>p.state===state).map(p=>p.name).sort()})).filter(g=>g.names.length)};
+}
+// One projection in words: a key and raw parameters.
+function svFcText(p){
+ if(p.state!=='reaches')return {key:'sv.fc.'+p.state,params:{limit:p.limit}};
+ return {key:p.latest===null?'sv.fc.reaches.open':p.earliest===p.latest?'sv.fc.reaches.exact':'sv.fc.reaches',
+  params:{limit:p.limit,n:p.steps,from:p.earliest,to:p.latest}};
+}
+
 // Search over the saved analyses: every word must occur in the file or reference names, a sensor name, the person's
 // note, or the words of the state ("problem", "clean", "not compared"), without case or Turkish accents.
 const svFold=s=>String(s??'').replace(/İ/g,'i').replace(/I/g,'ı').toLowerCase().replace(/ı/g,'i').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
@@ -179,10 +206,10 @@ function svMatches(a,query){
  const hay=svFold([a.file,...(a.references||[]),...(a.summary?.columns||[]).map(c=>c.name),a.review?.note,a.review?.verdict,SV_STATE_WORDS[svState(a)]].join(' '));
  return words.every(w=>hay.includes(w));
 }
-if(typeof module!=='undefined')module.exports={svLifecycle,SV_LIFE,svMatches,svFold,svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
+if(typeof module!=='undefined')module.exports={svFcSeries,svFcSplit,svFcText,SV_FC_LIMITS,svLifecycle,SV_LIFE,svMatches,svFold,svHealth,svCreep,svState,svTrendRef,svSensors,svTrend,svTrendText,svCsv,svCompare,svPeriod,svSummary,svAwaiting,svStateText,svOnlyChanges,SV_PERIODS,SV_REVIEWS};
 
 // ---------- browser ----------
-let svQuery='',svPending=null,svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false;
+let svQuery='',svPending=null,svList=null,svLoading=false,svFailed=false,svSensor=null,svRemoving=null,svPicked=[],svDetails={},svPeriodKey='all',svPrinted=null,svPrinting=false,svAwaitingOnly=false,svFcLimit=2,svFc=null,svFcKey='';
 async function svLoad(){
  if(svLoading||!connected)return;
  svLoading=true;svFailed=false;
@@ -398,6 +425,69 @@ function svHealthPanel(list){
   h('ul',{class:'sa-keys'},[['ok','sv.status.ok'],['changed','sv.status.changed'],['moved','sv.health.key.moved']].map(([cls,key])=>
    h('li',{},h('span',{class:'sa-key sv-hkey '+cls,'aria-hidden':'true'}),h('span',{text:t(key)})))));
 }
+// The projection is asked once per set of distances and limit; an answer that arrives after a newer question is dropped.
+async function svFcLoad(series,key){
+ svFcKey=key;svFc=null;
+ let got;
+ try{got=await request('/api/analyses/forecast','POST',JSON.stringify({series,limit:svFcLimit}),JSON_HEADERS);}catch{got={failed:true};}
+ if(svFcKey!==key)return;
+ svFc=got;
+ if(document.body.dataset.screen==='saved'){const id=document.activeElement?.id;render();if(id==='sv-fc-limit')document.getElementById(id)?.focus();}
+}
+// The distances as points, then the projected line with its interval, and the limit on the side it is heading to.
+function svFcChart(p,shifts,i){
+ const narrow=saNarrow(),W=narrow?380:720,H=narrow?210:220,l=narrow?44:56,r=narrow?14:20,top=16,bottom=H-36;
+ const side=p.slope>0?1:-1,limit=side*p.limit,n=shifts.length,total=n+p.path.length,flat=[0,limit,...shifts,...p.path.flat()];
+ let lo=Math.min(...flat),hi=Math.max(...flat);
+ const pad=(hi-lo)*0.08;lo-=pad;hi+=pad;
+ const x=k=>l+k/(total-1)*(W-l-r),y=v=>top+(hi-v)/(hi-lo)*(bottom-top),pt=(k,v)=>x(k).toFixed(1)+' '+y(v).toFixed(1);
+ const num=v=>(v>0?'+':'')+Number(v).toLocaleString(locale(),{maximumFractionDigits:2});
+ const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart sv-chart'+(narrow?' narrow':''),role:'img','aria-labelledby':`sv-fc-t${i} sv-fc-d${i}`});
+ const title=svgEl('title',{id:'sv-fc-t'+i}),desc=svgEl('desc',{id:'sv-fc-d'+i});
+ title.textContent=t('sv.fc.chart',{name:snName(p.name)});
+ desc.textContent=t('sv.fc.chart.x',{past:shifts.map(num).join(', '),next:p.path.map(v=>num(v[1])).join(', '),limit:num(limit)});
+ svg.append(title,desc);
+ for(const v of saTicks(lo,hi))svg.append(svgEl('line',{x1:l,x2:W-r,y1:y(v),y2:y(v),class:'sa-grid'}),svgText(num(v),{x:l-8,y:y(v)+4,class:'sa-axis','text-anchor':'end'}));
+ const last=n-1,path=p.path;
+ svg.append(svgEl('path',{d:'M'+pt(last,shifts[last])+path.map((v,k)=>'L'+pt(n+k,v[2])).join('')+[...path].reverse().map((v,k)=>'L'+pt(n+path.length-1-k,v[0])).join('')+'Z',class:'sv-fc-band'}));
+ svg.append(svgEl('line',{x1:l,x2:W-r,y1:y(limit),y2:y(limit),class:'sv-fc-limit'}));
+ svg.append(svgEl('path',{d:shifts.map((v,k)=>(k?'L':'M')+pt(k,v)).join(''),class:'sa-line sv-line'}));
+ svg.append(svgEl('path',{d:'M'+pt(last,shifts[last])+path.map((v,k)=>'L'+pt(n+k,v[1])).join(''),class:'sa-line sv-fc-line'}));
+ shifts.forEach((v,k)=>svg.append(svgEl('circle',{cx:x(k),cy:y(v),r:4.5,class:'sv-point sv-fc-point'})));
+ svg.append(svgText(t('sv.fc.axis.past'),{x:l,y:H-10,class:'sa-axis','text-anchor':'start'}),svgText(t('sv.fc.axis.next',{n:N(path.length)}),{x:W-r,y:H-10,class:'sa-axis','text-anchor':'end'}));
+ const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
+ return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('sv-fc-point',t('sv.fc.key.past')),key('sv-fc-band',t('sv.fc.key.band')),key('sv-fc-limit',t('sv.fc.key.limit',{limit:num(limit)}))));
+}
+const SV_FC_TONE={past:'bad',reaches:'warn',beyond:'info'};
+function svFcPanel(list){
+ const hl=svHealth(list);
+ if(hl.columns.length<2)return null;
+ const series=svFcSeries(hl),names=Object.keys(series);
+ if(!names.length)return null;
+ const key=JSON.stringify([svFcLimit,series]);
+ if(svFcKey!==key)svFcLoad(series,key);
+ const num=v=>(v>0?'+':'')+Number(v).toLocaleString(locale(),{maximumFractionDigits:2}),show=params=>Object.fromEntries(Object.entries(params).map(([k,v])=>[k,v===null?'':N(v)]));
+ const select=h('select',{id:'sv-fc-limit',onchange:e=>{svFcLimit=Number(e.target.value);render();document.getElementById('sv-fc-limit')?.focus();}},
+  SV_FC_LIMITS.map(v=>h('option',{value:String(v),selected:v===svFcLimit?true:null,text:t('sv.fc.limit.n',{n:N(v)})})));
+ const head=[h('div',{class:'panel-heading'},h('h2',{id:'sv-fc-title',text:t('sv.fc.title')}),
+   h('div',{class:'sv-pick'},h('label',{for:'sv-fc-limit',text:t('sv.fc.limit')}),select)),
+  h('p',{class:'hint',text:t('sv.fc.x')})];
+ const panel=(...body)=>h('section',{class:'panel sv-fc','aria-labelledby':'sv-fc-title'},...head,...body);
+ if(!svFc)return panel(h('p',{class:'hint',role:'status',text:t('sv.fc.loading')}));
+ if(svFc.failed)return panel(h('p',{class:'hint',role:'status',text:t('sv.fc.failed')}));
+ const {projected,quiet}=svFcSplit(svFc);
+ return panel(
+  projected.length?null:h('p',{class:'sv-sentence',text:t('sv.fc.nothing')}),
+  ...projected.map((p,i)=>{const words=svFcText(p);
+   return h('article',{class:'sv-fc-item'},
+    h('h3',{},h('span',{text:snName(p.name)}),chip(t('sv.fc.chip.'+p.state),SV_FC_TONE[p.state])),
+    h('p',{class:'sv-sentence',text:t(words.key,show(words.params))}),
+    h('p',{class:'hint',text:t('sv.fc.next',{point:num(p.next[1]),low:num(p.next[0]),high:num(p.next[2])})
+     +' '+(p.checked.made?t('sv.fc.checked',{k:N(p.checked.inside),n:N(p.checked.made)}):t('sv.fc.unchecked'))}),
+    i<SV_FC_CHARTS?svFcChart(p,series[p.name],i):null);}),
+  quiet.length?h('ul',{class:'sv-fc-quiet'},quiet.map(g=>h('li',{},h('strong',{text:g.names.map(snName).join(', ')+': '}),
+   h('span',{text:t('sv.fc.quiet.'+g.state,{n:N(svFc.min_points)})})))):null);
+}
 function svTrendPanel(list){
  const sensors=svSensors(list);
  if(!sensors.length)return null;
@@ -483,6 +573,7 @@ function renderSaved(){
   typeof lgPanel==='function'?lgPanel():null,
   svComparePanel(),
   list.length?svHealthPanel(list):null,
+  list.length?svFcPanel(list):null,
   list.length?svTrendPanel(oldestFirst):null,
   list.length?h('section',{class:'panel sv-list-panel','aria-labelledby':'sv-list-title'},
    h('div',{class:'panel-heading'},h('h2',{id:'sv-list-title',text:t('sv.list.title')}),h('small',{text:t('sv.list.keep')})),
