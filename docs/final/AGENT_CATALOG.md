@@ -40,7 +40,7 @@ Agent office page says so.
 | A18 | Join & Cardinality Investigator | specialists | rule | `join_cardinality`, `sensor_checks` | second extract given and both are order extracts; sensor: time column |
 | A19 | Reconciliation Investigator | specialists | rule | `run_batch`, `sensor_checks` | order extract; sensor: baseline and time column |
 | A20 | Statistical Drift Investigator | specialists | rule | `baseline_compare`, `sensor_checks` | baseline given; sensor: change points, drift, context and the references' own variation |
-| A21 | Cross-Source Consistency Investigator | specialists | rule | `consistency_compare`, `sensor_checks` | second extract given and both are order extracts; sensor: reference files given (pairs, relations, twin) |
+| A21 | Cross-Source Consistency Investigator | specialists | rule | `consistency_compare`, `sensor_checks` | second extract given and both are order extracts; sensor: reference files given (pairs, relations, twin, shared outages) |
 | A22 | Incident Similarity & Knowledge Agent | specialists | hybrid | `knowledge_retrieve`, `local_llm` | retriever or run history given |
 | A23 | Root Cause Hypothesis Generator | reasoning | llm | `local_llm` | observations exist |
 | A24 | Counter-Hypothesis Agent | reasoning | rule | `investigate_hypotheses` | baseline given and observations exist |

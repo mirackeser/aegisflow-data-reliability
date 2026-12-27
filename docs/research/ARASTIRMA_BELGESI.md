@@ -93,6 +93,7 @@ Ayrıntı: [FINAL_ARCHITECTURE.md](../final/FINAL_ARCHITECTURE.md), [AGENT_CATAL
 | Sensör ikizi | `twin.py` | En çok 4 ilişkili sensörden en küçük kareler tahmini | Hata, görülmemiş referanstaki en büyük hatanın 1,5 katını art arda iki pencerede aşmalı |
 | Hatalı sensörü ayırma | `twin.py` | Ayrılan sensörler sırayla dışarıda bırakılır | Yalnız bir sensör çıkınca diğerleri uyuşuyorsa o sensör |
 | Bağlam profili | `profiles.py` | Saat, gün, ay ve çalışma moduna göre ortancalar | Görülmemiş referansta hatayı en az %10 azaltıyorsa kullanılır |
+| Ortak kesinti | `outage.py` | Boş kayıt dizilerinin başlangıç ve bitişini karşılaştırma | En az 5 kayıt, en çok 1 kayıt fark; bu kayıtlar çıkınca sensör boş değer kontrolünü geçmeli |
 | Açıklama | `hypotheses.py` | 12 aday mekanizma, 8 sabit yoklama | Desteklenen, açık ve çürütülen adaylar sıralanır |
 | Eğilim | `forecast.py` | Mann-Kendall [12] ve %90 tahmin aralığı | Eğilim anlamlıysa ve tek bir sıçramadan gelmiyorsa |
 | Benzer vaka | `cases.py` | Bulgu kümelerinin Jaccard benzerliği | Yalnız insan kararı taşıyan analizler aranır |
@@ -230,6 +231,11 @@ kadar farklı mı? Bu sorular gerçek veride hiçbir hatayı gizlemedi, ama üre
 Değiştirilmemiş dosyalardaki işaretli sütunlar tek referansla 121'den 118'e, üç referansla 90'dan 79'a indi. Sensör ikizi
 100 hatanın yalnız 10'unda bozuk sensörün adını verdi. Hata yüzünden yeni bir ad verdiği 11 durumun 10'unda ad doğruydu
 ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
+
+Bu ölçüm yeni bir katman doğurdu. Değiştirilmemiş dosyalardaki 131 sorunun 81'i boş değerdi ve çoğunda cihazın bütün
+sensörleri aynı anda susmuştu. Birlikte susan sensörler artık tek olay olarak gösteriliyor. Okunacak sorun sayısı 131'den
+90'a indi. Eklenen 165 tek sensör kesintisinin hiçbiri ortak kesintiye karışmadı. Fikir bu veriden çıktığı için sonuç
+görülmemiş veri sonucu sayılmaz ([shared-outages.md](../evaluation/shared-outages.md)).
 
 ### 8.7 Maliyet
 

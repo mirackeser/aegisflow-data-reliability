@@ -11,6 +11,8 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   the references' own variation take the problem flags from 121 to 118 with one reference file and from 90 to 79 with
   three. No window becomes clean, and the twin names the faulty sensor in only 10 of 100 planted faults
   ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
+- **Shared outages** (`docs/evaluation/shared-outages.md`) are recognised from 5 empty records on, when the sensors stop
+  and return together. Sensors that stop one after another stay separate problems. The card does not say what stopped.
 - **Internship-company data** is not used. It needs the company's permission and a separate approval.
 
 ## Detection

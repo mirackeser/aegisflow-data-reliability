@@ -18,7 +18,7 @@ from ...pipeline import InputRejected, diagnose_csv
 from ...profiling import profile_csv
 from ...schema_registry import diff_columns
 from ...similar import signature, similar_runs
-from ... import counterfactual, profiles, relations, segments, sensor_team, twin, variation
+from ... import counterfactual, outage, profiles, relations, segments, sensor_team, twin, variation
 from ..prompts import free_text_ok, relevance_schema
 from ._base import MAX_LIST, ModelFailure, NeedsEvidence, bounded, executor
 from .orchestration import triage
@@ -471,7 +471,8 @@ def similar_history(payload, history):
 
 def _relation_claims(run):
     """Where in the file a relation breaks (``aegisflow_dr.relations``; the sensor dictionary's declared rules are not
-    part of a run) and what the other sensors say each sensor should read (``aegisflow_dr.twin``)."""
+    part of a run), what the other sensors say each sensor should read (``aegisflow_dr.twin``) and which sensors went
+    silent together (``aegisflow_dr.outage``)."""
     graph = _check(run, relations.describe, run.ctx.references, run.ctx.payload)
     ref = run.put("relation_windows", graph)
     for finding in graph["findings"][:MAX_RELATION_CLAIMS]:
@@ -482,6 +483,14 @@ def _relation_claims(run):
     states = Counter(s["status"] for s in twins["sensors"])
     run.claim("a21.twin", {"sensors": len(twins["sensors"]), "agrees": states["agrees"], "departs": states["departs"],
                            "isolated": twins["isolated"]}, ref)
+    if run.ctx.baseline is None:
+        return
+    silent = _check(run, outage.describe, run.ctx.baseline, run.ctx.payload)
+    ref = run.put("shared_outages", silent)
+    for group in silent["groups"][:MAX_RELATION_CLAIMS]:
+        event = max((silent["events"][i] for i in group["events"]), key=lambda e: e["last_record"] - e["first_record"])
+        run.claim("a21.outage", {"columns": group["sensors"][:MAX_LIST], "sensors": len(group["sensors"]),
+                                 "record": event["first_record"], "to": event["last_record"]}, ref)
 
 
 @executor("A22")

@@ -64,7 +64,7 @@ _TABLE = {
     "A20": ("rule", ("baseline_compare", "sensor_checks"), "statistical_drift_investigator",
             "baseline given; sensor: change points, drift, context and the references' own variation"),
     "A21": ("rule", ("consistency_compare", "sensor_checks"), "cross_source_consistency_investigator",
-            "second extract given and both are order extracts; sensor: reference files given (pairs, relations, twin)"),
+            "second extract given and both are order extracts; sensor: reference files given (pairs, relations, twin, shared outages)"),
     "A22": ("hybrid", ("knowledge_retrieve", "local_llm"), "incident_similarity_knowledge",
             "retriever or run history given"),
     "A23": ("llm", ("local_llm",), "hypothesis_generator", "observations exist"),

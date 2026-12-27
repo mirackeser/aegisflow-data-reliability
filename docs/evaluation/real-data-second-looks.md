@@ -77,7 +77,8 @@ The two set-ups have different windows and faults, so their rows are not compare
   set-ups. The 4 and 7 extra faults are on columns that the second looks freed from a flag or that the twin named.
 - **The relief on healthy data is small.** With one reference the flags fall from 121 to 118, with three from 90 to 79.
   Not one unmodified window becomes clean. The gain measured on generated files (10 to 5 of 60 clean files flagged) does
-  not carry over: outages and empty values make many of these cards, and no sentence speaks for them.
+  not carry over: outages and empty values make many of these cards, and no sentence speaks for them. The next step came
+  from this: sensors that go silent together are now shown as one event ([shared-outages.md](shared-outages.md)).
 - **The twin names few sensors on real data, and mostly the right one.** It names the faulty sensor in 10 of 100 faults
   on one sensor (6–17%) and in 14 of 55 (16–38%). When the fault made it name a new sensor, that was the faulty one in
   10 of 11 and 13 of 13 cases. On unmodified windows it names a sensor in 3 of 26 and 4 of 24. Without labels it is

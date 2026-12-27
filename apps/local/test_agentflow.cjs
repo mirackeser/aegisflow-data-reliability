@@ -79,7 +79,7 @@ const samples=[
  ['a20.variation',{column:'t',psi:0.3,ceiling:0.3}],['a20.context',{column:'t',departs:true,record:9}],['a20.context',{column:'t',departs:false,record:null}],
  ['a21.relation',{a:'x',b:'y',record:91}],['a21.twin',{sensors:4,agrees:0,departs:0,isolated:null}],['a21.twin',{sensors:4,agrees:2,departs:1,isolated:'x'}],
  ['a21.twin',{sensors:4,agrees:1,departs:2,isolated:null}],['a21.twin',{sensors:4,agrees:3,departs:0,isolated:null}],
- ['a28.twin_same',{column:'t'}],['a28.twin_other',{column:'t',columns:['p']}],['a28.twin_together',{columns:['t','p']}]];
+ ['a21.outage',{columns:['x','y'],sensors:2,record:5,to:60}],['a28.twin_same',{column:'t'}],['a28.twin_other',{column:'t',columns:['p']}],['a28.twin_together',{columns:['t','p']}]];
 const keys=new Set();
 for(const [k,p] of samples){
  const out=A.afClaim({text_key:k,params:p});

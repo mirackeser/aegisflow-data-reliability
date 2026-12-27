@@ -16,6 +16,7 @@ from aegisflow_dr.baseline import build_baseline, compare as compare_baseline, l
 from aegisflow_dr.cases import signature as case_signature
 from aegisflow_dr.counterfactual import explain as explain_counterfactual
 from aegisflow_dr.hypotheses import investigate as investigate_baseline
+from aegisflow_dr.outage import describe as describe_outages
 from aegisflow_dr.pipeline import InputRejected
 from aegisflow_dr.relations import attribute as attribute_relations, describe as describe_relations
 from aegisflow_dr.segments import describe as describe_segments, flagged as flagged_segments
@@ -188,7 +189,8 @@ class BaselineStore:
         change point (``aegisflow_dr.counterfactual``): ``{..., "counterfactual": record}``. ``twin`` holds what the
         other sensors say each sensor should read (``aegisflow_dr.twin``), ``profiles`` what it usually reads at that hour,
         weekday, month or operating mode (``aegisflow_dr.profiles``), ``variation`` how far the references are from each
-        other where a distribution shift was found (``aegisflow_dr.variation``). ``signature`` lists what the
+        other where a distribution shift was found (``aegisflow_dr.variation``), ``outage`` which
+        sensors went silent together (``aegisflow_dr.outage``). ``signature`` lists what the
         comparison flagged and the hypothesis loop supported (``aegisflow_dr.cases``), for finding earlier judged
         analyses with findings like these."""
         if type(payload) is not bytes or type(references) is not list or not all(type(r) is bytes for r in references):
@@ -208,7 +210,7 @@ class BaselineStore:
         counterfactual = explain_counterfactual(record, payload, comparison, inside)
         return {"name": key, "segments": inside, "relations": relations, "counterfactual": counterfactual,
                 "twin": describe_twin(references, payload), "profiles": describe_profiles(references, payload),
-                "variation": describe_variation(references, comparison),
+                "variation": describe_variation(references, comparison), "outage": describe_outages(record, payload),
                 "signature": case_signature(comparison, investigation)}
 
     def remove(self, name):
