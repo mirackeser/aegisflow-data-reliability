@@ -72,3 +72,7 @@ faults, a replaced sensor, an offset with spikes, and the same fault on two sens
 Reference profiles per hour, weekday, month and operating mode (module E) followed
 ([context-profiles.md](../evaluation/context-profiles.md)). They stand beside the fixed comparison and never replace it.
 The monthly profile is only unit-tested, because no reference data over several years is available.
+
+The challenge page now offers these fault kinds too, except a late sensor clock
+([challenge.md](../evaluation/challenge.md)): the sensors of its example file do not depend on each other, so a delay
+would leave no trace there. The late clock is measured in [methods.md](../evaluation/methods.md).

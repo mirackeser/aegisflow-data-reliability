@@ -110,6 +110,9 @@ node tools/challenge_trial.cjs 20261228 120 2 > challenge2.json
 node tools/challenge_trial.cjs --markdown < challenge2.json
 ```
 
+The challenge drew from eight fault kinds at the time. It has eleven since 2026-12-27, so these seeds now give other
+rounds; the newer two-fault measurement is in [challenge.md](challenge.md).
+
 120 rounds per seed. Every fault is counted under its own kind:
 
 | Fault kind | Seed 20261228: found | right explanation | Seed 40000000: found | right explanation |

@@ -145,6 +145,7 @@ PROBE_MECHANISMS = {
 }
 COLUMN_PROBES = frozenset({"scale_ratio", "spread_ratio", "flat_share", "empty_runs"})
 SUPPORTS, REFUTES, NEUTRAL = "supports", "refutes", "neutral"
+SPIKE_MAD, SPIKE_SHARE = 6.0, 0.05
 
 
 class _Current:
@@ -248,6 +249,18 @@ def _spread_ratio_rules(m):
     return {"calibration_offset": calibration, "noise_increase": noise}
 
 
+def _without_spikes(values):
+    """The values without a few far ones: beyond SPIKE_MAD scaled median absolute deviations from the median, when they
+    are at most SPIKE_SHARE of the values. More of them are no spikes but a property of the data, and stay.
+
+    Six spikes of 8 sd in 400 records widen the standard deviation by about 40%, so an offset with spikes looked like
+    neither an offset nor noise. Spikes have their own check (``outlier``) and are not explained here."""
+    middle = median(values)
+    limit = SPIKE_MAD * 1.4826 * median(abs(v - middle) for v in values)
+    kept = [v for v in values if abs(v - middle) <= limit]
+    return kept if limit > 0 and len(values) - len(kept) <= SPIKE_SHARE * len(values) else values
+
+
 def _split_spread(values, reference_mean):
     """Spread and mean of the new values once a clear single change point splits them, else None.
 
@@ -260,24 +273,31 @@ def _split_spread(values, reference_mean):
     if not found or not found["clear"]:
         return None
     k = found["index"]
-    parts = (values[:k], values[k:])
-    pooled = math.sqrt(sum(len(part) * pstdev(part) ** 2 for part in parts) / len(values))
+    parts = [_without_spikes(part) for part in (values[:k], values[k:])]
+    kept = sum(len(part) for part in parts)
+    pooled = math.sqrt(sum(len(part) * pstdev(part) ** 2 for part in parts) / kept)
     means = [fmean(part) for part in parts]
-    return pooled, max(means, key=lambda m: abs(m - reference_mean)), k
+    return pooled, max(means, key=lambda m: abs(m - reference_mean)), k, len(values) - kept
 
 
 def _spread_ratio(current, column):
     entry, (_, cur_mean, cur_sd) = _base_entry(current, column), _current_stats(current, column)
     sd = entry and entry["sd"]
-    split_at = None  # record number (1-based) where the second segment starts
+    split_at, spikes = None, 0  # record number (1-based) where the second segment starts; spikes set aside
     if entry is not None and cur_mean is not None:
         numbers = current.numbers(column)
-        split = _split_spread([v for _, v in numbers], entry["mean"])
-        if split is not None:
-            cur_sd, cur_mean, k = split
+        values = [v for _, v in numbers]
+        split = _split_spread(values, entry["mean"])
+        if split is None:
+            kept = _without_spikes(values)
+            cur_sd, cur_mean, spikes = pstdev(kept), fmean(kept), len(values) - len(kept)
+        else:
+            cur_sd, cur_mean, k, spikes = split
             split_at = numbers[k][0] + 1
     shift = None if cur_mean is None or entry is None else _ratio(cur_mean - entry["mean"], sd)
     measured = {"sd_ratio": _ratio(cur_sd, sd), "mean_shift_sd": shift, "split_at": split_at}
+    if spikes:
+        measured["spikes"] = spikes
     return _rounded(measured), _spread_ratio_rules(measured)
 
 

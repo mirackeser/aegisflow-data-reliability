@@ -95,6 +95,8 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   seed). It is measured only on synthetic ×10 steps; real data with a unit change inside a file was not tried.
 - The corrected copy is made only from a finished run and only for the very file that run analysed (checked by SHA-256).
   The correction is applied to the copy; the person must still decide whether the copy is right.
+- **An offset with spikes on the same sensor** is found every time, but a small one is often not explained: with 1 sd,
+  3 of 9 new challenge rounds; with 2 or 3 sd, 13 of 15 (synthetic, [challenge.md](../evaluation/challenge.md)).
 
 ## History
 

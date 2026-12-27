@@ -434,6 +434,36 @@ class ProbeMeasurementTests(unittest.TestCase):
         self.assertIsNone(measured["split_at"])
         self.assertEqual(outcomes["calibration_offset"], "supports")
 
+    def test_a_few_spikes_do_not_hide_an_offset(self):
+        import random
+        rng = random.Random(13)
+        base = numeric_base(mean=0.0, sd=1.0)
+        spikes = (20, 90, 150, 230, 300, 370)
+        for start in (0, 200):  # the whole file shifted, then a shift inside the file
+            values = [(8 if i in spikes else rng.gauss(0, 1)) + (3 if i >= start else 0) for i in range(400)]
+            measured, outcomes = hy._spread_ratio(view(base, ["v"], [["%.6f" % v] for v in values]), "v")
+            self.assertEqual(measured["spikes"], 6)
+            self.assertEqual(measured["split_at"] is None, start == 0)
+            self.assertEqual(outcomes, {"calibration_offset": "supports", "noise_increase": "refutes"}, measured)
+            hy.validate("probe_result", probe_result(probe="spread_ratio", measured=measured))
+
+    def test_spikes_are_set_aside_only_when_they_are_few(self):
+        quiet = [float(i % 5) for i in range(95)]
+        self.assertEqual(hy._without_spikes(quiet + [100.0] * 5), quiet, "5 of 100 is the limit")
+        many = quiet[:94] + [100.0] * 6
+        self.assertEqual(hy._without_spikes(many), many, "more are a property of the data")
+        self.assertEqual(hy._without_spikes(quiet), quiet)
+        flat = [1.0] * 60 + [9.0]
+        self.assertEqual(hy._without_spikes(flat), flat, "without any spread nothing can be called far")
+
+    def test_spikes_alone_are_neither_offset_nor_noise(self):
+        import random
+        rng = random.Random(17)
+        rows = [["%.6f" % (8 if i in (50, 120, 260, 350) else rng.gauss(0, 1))] for i in range(400)]
+        measured, outcomes = hy._spread_ratio(view(numeric_base(mean=0.0, sd=1.0), ["v"], rows), "v")
+        self.assertEqual(measured["spikes"], 4)
+        self.assertEqual(outcomes, {"calibration_offset": NEUTRAL, "noise_increase": "refutes"})
+
     def test_undefined_inputs_give_null_and_neutral(self):
         rows = [["1"], ["3"]]
         measured, outcomes = hy._scale_ratio(view(numeric_base(median=0.0, sd=0.0), ["v"], rows), "v")

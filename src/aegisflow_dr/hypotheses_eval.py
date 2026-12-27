@@ -308,6 +308,10 @@ def render_markdown(report):
             "file widened the whole-file spread, so larger offsets were less often classified (docs/evaluation/"
             "fault-size-curve.md). No threshold changed; only what `spread_ratio` measures. The held-out split had been "
             "scored before, so its new numbers are not an independent test of this change.",
+            "- The 2026-12-27 change came from challenge rounds with an offset and spikes together "
+            "([challenge.md](challenge.md)): `spread_ratio` now sets a few far values aside (beyond 6 scaled median "
+            "absolute deviations, at most 5% of a segment) and records how many as `spikes`. No rule threshold changed. "
+            "This measurement gave the same report before and after.",
             "- One case per group, groups generated independently; scenarios of the same group share one baseline, so rates "
             "across scenarios are not independent of each other.",
             "- Thresholds are not changed after the held-out split is scored; anything held-out reveals is reported as a "
