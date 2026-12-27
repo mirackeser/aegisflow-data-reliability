@@ -42,8 +42,8 @@ also measures the segment that a clear change point sets apart) the same 18 file
 "divide by 10 from record 169", all 18 findings cleared, the sensor's mean after the correction within 0.150 of the
 reference (median 0.026). Healthy files, drifts and offsets got the same proposals as before (0, 0 and 60), and
 period_mismatch_2 still gets none. **This is not an unseen-set number:** held_out_2 had been run before the change.
-The unseen check is the challenge trial with a new seed (`docs/evaluation/challenge.md`). Not measured again: the real
-UCI data (the file is not on this machine).
+The unseen check is the challenge trial with a new seed (`docs/evaluation/challenge.md`). The real UCI data was
+measured again on 2026-12-27; the proposals are the same (below).
 
 ## Synthetic, period mismatch (period_mismatch_2, 45 files; new file's cycle 30, references' 24)
 
@@ -65,10 +65,16 @@ sides and quarter agreement.
 - **Planted offsets of 2 reference sd at record 169** (312): strong change in 269; start within 2 records in 147,
   within 10 in 181, median error 1, largest 123.
 - **Proposed corrections: 34.** Their value is off the planted size by a median 17.9% (largest 91%); 20 of the 34 start
-  within 2 records, the worst 57 records off. 133 are sent to a person as gradual, 29 as uncertain.
+  within 2 records, the worst 57 records off. 132 are sent to a person as gradual, 30 as uncertain (2026-12-27;
+  133 and 29 before the probe change of 2026-12-24).
   **On real data the A30 proposal is not reliable enough to apply without looking.** It is only a proposal: a person must
   approve it, and the report of the copy shows the before/after numbers to judge it. The rule was not retuned on this
   data (that would leak the evaluation into the method).
+
+- **With the sensor twin and the other second looks** (2026-12-27): 94 of 120 planted faults instead of 90, no fault
+  hidden, and 118 instead of 121 flagged columns on the 26 unmodified windows. The twin rarely names a sensor here, but
+  when a fault makes it name one, it is the faulty one in 10 of 11 cases
+  ([real-data-second-looks.md](../evaluation/real-data-second-looks.md)).
 
 ## New in increment 105 (synthetic checks, not a benchmark)
 

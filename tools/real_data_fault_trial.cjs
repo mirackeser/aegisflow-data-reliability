@@ -6,12 +6,12 @@
 //
 //   node tools/real_data_fault_trial.cjs <AirQualityUCI.csv> [normal|sensitive|loose] > trial.json
 //
-// Needs `python3 apps/local/workbench.py` on 127.0.0.1:8765. Nothing is written to the history.
+// Needs `python3 apps/local/workbench.py` on 127.0.0.1:8765 (or AEGIS_BASE). Nothing is written to the history.
 // tools/fault_size_curve.cjs reuses the loading, planting, analysis and counting below.
 'use strict';
 const fs=require('fs'),path=require('path');
 const S=require(path.join(__dirname,'..','apps','local','sensor.js'));
-const BASE='http://127.0.0.1:8765',WINDOW=14*24;
+const BASE=process.env.AEGIS_BASE||'http://127.0.0.1:8765',WINDOW=14*24;
 const NAMES=['CO_GT','S1_CO','NMHC_GT','C6H6_GT','S2_NMHC','NOx_GT','S3_NOx','NO2_GT','S4_NO2','S5_O3','T_C','RH_pct','AH'];
 const LIMITS={T_C:{min:-30,max:50},RH_pct:{min:0,max:100},AH:{min:0},CO_GT:{min:0},NMHC_GT:{min:0},NOx_GT:{min:0},NO2_GT:{min:0},C6H6_GT:{min:0}};
 
@@ -50,21 +50,25 @@ const FAULTS={
   out.splice(s,0,...rows.slice(s-5,s).map(r=>[...r]));return {rows:out,records:[s+1]};},
 };
 
-// The workbench session: `reference(rows)` makes those rows the reference and returns its spike rates; `run(rows,
-// refRates)` analyses rows against it with the page's own result logic.
+// The workbench session: `reference(rows, ...)` makes those files the reference and returns their spike rates; `run(rows,
+// refRates)` analyses rows against it with the page's own result logic; `look` adds the evidence beside the checks.
 async function client(sens){
  const {token}=await (await fetch(BASE+'/api/session',{headers:{'Sec-Fetch-Site':'same-origin'}})).json();
  const auth={Origin:BASE,Authorization:'Bearer '+token};
  const post=async(p,body,type='application/json',extra={})=>{const r=await fetch(BASE+p,{method:'POST',headers:{...auth,'Content-Type':type,...extra},body});
   const j=await r.json();if(!r.ok)throw new Error(p+' '+r.status+' '+JSON.stringify(j));return j;};
- const reference=async rows=>{const ref=Buffer.from(csv(rows));
-  await post('/api/baselines/save',JSON.stringify({name:'_analysis',references_b64:[ref.toString('base64')],analysis:true}));
-  return S.saRefRates([await post('/api/profile',ref,'text/csv',{'X-Sensitivity':sens})]);};
+ let references_b64=[];
+ const reference=async(...files)=>{const refs=files.map(rows=>Buffer.from(csv(rows)));references_b64=refs.map(r=>r.toString('base64'));
+  await post('/api/baselines/save',JSON.stringify({name:'_analysis',references_b64,analysis:true}));
+  return S.saRefRates(await Promise.all(refs.map(ref=>post('/api/profile',ref,'text/csv',{'X-Sensitivity':sens}))));};
  const run=async(rs,refRates)=>{const cur=Buffer.from(csv(rs)),body=JSON.stringify({name:'_analysis',csv_b64:cur.toString('base64')});
   const [comparison,inv,profile]=await Promise.all([post('/api/baselines/compare',body),post('/api/baselines/investigate',body),
    post('/api/profile',cur,'text/csv',{'X-Sensitivity':sens})]);
   return S.saModel(comparison,inv.investigation,profile,S.saLimitHits(S.saParseCsv(cur.toString('utf8')),LIMITS),refRates);};
- return {reference,run};
+ const look=async(rs,refRates)=>{const csv_b64=Buffer.from(csv(rs)).toString('base64');
+  const [model,inside]=await Promise.all([run(rs,refRates),post('/api/baselines/segments',JSON.stringify({name:'_analysis',csv_b64,references_b64}))]);
+  return {...inside,model};};
+ return {reference,run,look};
 }
 const windowsOf=all=>{const windows=[];for(let i=0;i+WINDOW<=all.length;i+=WINDOW)windows.push(all.slice(i,i+WINDOW));return windows;};
 // Every check|column a result shows, problems and changes alike.

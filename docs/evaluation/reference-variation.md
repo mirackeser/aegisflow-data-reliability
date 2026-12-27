@@ -82,4 +82,5 @@ difference to a correlation. The full system finds most late clocks through the 
 - If two of three related sensors fail in the same way, the twin can take them for a process change. The correction then
   also goes to a person, with the reason that the sensors moved together.
 - A pair that goes together only over long cycles, not within 60 records, counts as not steady and is not judged.
-- Real data was not measured again with these rules.
+- On real data the effect is much smaller: with three references the problem flags on unmodified windows fall from 90 to
+  79, and no window becomes clean ([real-data-second-looks.md](real-data-second-looks.md)).

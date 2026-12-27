@@ -203,6 +203,12 @@ What is found did not change, only what counts as a problem. On unmodified data 
 the 26 pairs (fewer in 3). These data have no labels, so whether those 14 are real faults is not known; the change
 was made for planted offsets, after their results were seen.
 
+## Measured again on 2026-12-27
+
+The file was downloaded again and the trial repeated at all three sensitivities. Every number of the planted faults and
+the unmodified pairs came out the same. The month files at the top were not measured again. What the sensor twin and the
+other second looks add on this data is in [real-data-second-looks.md](real-data-second-looks.md).
+
 ## Limits of this trial
 
 - **A different season can make a jump look severe.** In November, NOx jumps exceed March's whole range and count as
