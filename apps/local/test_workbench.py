@@ -471,6 +471,7 @@ class WorkflowTests(unittest.TestCase):
    self.assertEqual(result['counterfactual']['version'],'counterfactual-v1')
    self.assertEqual(result['twin']['version'],'twin-v1')
    self.assertEqual(result['profiles']['version'],'profiles-v1')
+   self.assertEqual(result['variation']['version'],'variation-v1')
    # Earlier analyses a person judged: none yet, then the judged one with the same findings is shown with its verdict.
    self.assertEqual((result['cases']['version'],result['cases']['searched'],result['cases']['matches']),('cases-v1',0,[]))
    self.assertEqual(result['cases']['signature'],result['signature'])

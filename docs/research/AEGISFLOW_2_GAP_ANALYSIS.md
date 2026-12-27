@@ -76,6 +76,11 @@ Reference profiles per hour, weekday, month and operating mode (module E) follow
 ([context-profiles.md](../evaluation/context-profiles.md)). They stand beside the fixed comparison and never replace it.
 The monthly profile is only unit-tested, because no reference data over several years is available.
 
+The agents now use the new evidence as well (section 4 of the plan), in the existing roles: A20 the counterfactual, the
+context profile and the references' own variation, A21 the relation windows and the twin, A28 the twin against the
+explanations, A30 the twin before a correction. That showed three errors, now fixed and measured
+([reference-variation.md](../evaluation/reference-variation.md)).
+
 The challenge page now offers these fault kinds too, except a late sensor clock
 ([challenge.md](../evaluation/challenge.md)): the sensors of its example file do not depend on each other, so a delay
 would leave no trace there. The late clock is measured in [methods.md](../evaluation/methods.md).

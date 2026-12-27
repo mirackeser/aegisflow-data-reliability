@@ -277,7 +277,12 @@ def _best_lag(columns, a, b):
 def cross_sensor(references, payload):
     """A21: sensor pairs related in the references (|r| >= 0.5) whose correlation moved by 0.3 or more, and the lag at
     which each pair moves together: a pair whose best lag moved (a clock or sampling shift of one sensor) is reported
-    as ``timing_shift``."""
+    as ``timing_shift``.
+
+    Two sensors that wander on their own can look related by chance. A pair is ``steady`` when it is related in most
+    windows of the references (the rule of ``aegisflow_dr.relations``; references shorter than a window are not judged).
+    Only a steady pair counts as broken, and a timing shift needs reference files that agree on the lag."""
+    from .relations import STABLE, stability  # that module builds on this one
     if not references:
         raise InputRejected("Cross-sensor checks need the reference files")
     header, _, current = _table(payload)
@@ -301,19 +306,22 @@ def cross_sensor(references, payload):
             if r_before is None or abs(r_before) < RELATED:
                 continue
             moved = None if r_after is None else abs(r_after - r_before)
-            lags = sorted(lag for lag, _ in (_best_lag(cols, a, b) for cols in per_file if a in cols and b in cols)
+            share = stability(per_file, a, b)
+            steady = share is None or share >= STABLE
+            lags = sorted(lag for lag, _ in (_best_lag(cols, a, b) for cols in per_file)
                           if lag is not None)
             ref_lag = lags[len(lags) // 2] if lags else None
             lag, r_lag = _best_lag(current, a, b)
             at_ref = None if ref_lag is None else _lagged_r(current, a, b, ref_lag)
-            shifted = (ref_lag is not None and lag is not None and abs(lag - ref_lag) >= LAG_MIN
+            shifted = (ref_lag is not None and lag is not None and lags[-1] - lags[0] < LAG_MIN and abs(lag - ref_lag) >= LAG_MIN
                        and abs(r_lag) - abs(at_ref or 0.0) >= LAG_GAIN)
             pairs.append({"a": a, "b": b, "reference_r": _round(r_before, 4), "current_r": _round(r_after, 4),
-                          "broken": r_after is None or moved >= BROKEN, "reference_lag": ref_lag, "current_lag": lag,
+                          "steady": steady, "broken": steady and (r_after is None or moved >= BROKEN), "reference_lag": ref_lag, "current_lag": lag,
                           "current_r_at_lag": _round(r_lag, 4), "current_r_at_reference_lag": _round(at_ref, 4),
                           "timing_shift": shifted})
     return {"sensors": len(shared), "pairs_checked": len(shared) * (len(shared) - 1) // 2, "related_pairs": pairs,
             "broken": [[p["a"], p["b"]] for p in pairs if p["broken"]],
+            "unsteady": [[p["a"], p["b"]] for p in pairs if not p["steady"]],
             "timing_shifts": [[p["a"], p["b"]] for p in pairs if p["timing_shift"]], "rule": "abs_r_0.5_moved_0.3",
             "lag_rule": {"max_lag": MAX_LAG, "values": LAG_VALUES, "min_lag_change": LAG_MIN, "min_r_gain": LAG_GAIN}}
 
@@ -352,7 +360,7 @@ def _whole_file(segments, column, mechanism, old, new):
     return bool(shift) and all(0.5 <= (q - old) / shift <= 1.5 for q in quarters)
 
 
-def corrections(investigation, baseline, profile, segments=None):
+def corrections(investigation, baseline, profile, segments=None, together=()):
     """A30: one correction per supported unit change or calibration offset; others need a person.
 
     The correction rests on A20's change point evidence (``segments``):
@@ -364,7 +372,10 @@ def corrections(investigation, baseline, profile, segments=None):
       step): only records from k on are corrected, by the difference (or power of ten) between the
       levels after and before the step in the file itself; the records before k keep their values;
     * a gradual change, a change that is not strong (uncertain, within the references' own range, unchecked) or no
-      evidence at all: no correction, the item goes to a person with that reason.
+      evidence at all: no correction, the item goes to a person with that reason;
+    * a sensor in ``together``, whose twin (``aegisflow_dr.twin``, A21) says it still reads what the other sensors lead
+      one to expect: they moved together, which looks like the process. Correcting it would break a healthy sensor, so
+      a person decides.
 
     A correction is a proposal: A31 tries it on a copy and a person approves it (A33); nothing is applied to the file."""
     means = {c["name"]: c.get("mean") for c in profile["columns"]}
@@ -376,6 +387,9 @@ def corrections(investigation, baseline, profile, segments=None):
         before, now = baseline["numeric"].get(column, {}).get("mean"), means.get(column)
         if mechanism not in CORRECTABLE or before in (None, 0) or now in (None, 0):
             manual.append({"column": column, "mechanism": mechanism, "reason": "not_correctable"})
+            continue
+        if column in together:
+            manual.append({"column": column, "mechanism": mechanism, "reason": "moved_together"})
             continue
         change, reason = _change_of(segments, column)
         if reason:

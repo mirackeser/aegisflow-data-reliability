@@ -293,6 +293,17 @@ class ProcessRules(unittest.TestCase):
                 R.rule("a", bad)
 
 
+
+class Stability(unittest.TestCase):
+    def test_share_of_reference_windows(self):
+
+        a = ["%.4f" % math.sin(i / 5) for i in range(120)]
+        same, other = {"a": a, "b": a}, {"a": a, "b": ["%.4f" % math.sin(i * 1.7) for i in range(120)]}
+        self.assertEqual(R.stability([same], "a", "b"), 1)
+        self.assertIsNone(R.stability([other], "a", "b"), "not related")
+        self.assertIsNone(R.stability([{k: v[:40] for k, v in same.items()}], "a", "b"), "shorter than a window")
+
+
 if __name__ == "__main__":
     unittest.main()
 

@@ -32,6 +32,9 @@ QUOTED = (
     ("model-contribution.md", "**560 of 560 cases**", "560 vakanın 560'ında"),
     ("model-contribution.md", "rejected 80 of its 1,040 mechanism claims", "1.040 mekanizma iddiasından 80'ini"),
     ("baseline-methods.md", "| **10 (8 %) [5–15]** | **29 (24 %) [17–33]** | **58 (48 %) [40–57]** | **90 (75 %) [67–82]** |", "| AegisFlow, sorunlar | 90/120 | 5 |"),
+    ("reference-variation.md", "| Full system | 744/750 (98–100%) | 584/750 (75–81%) | 10/60 (9–28%) |", "60 sağlam dosyanın 10'undan 5'ine"),
+    ("reference-variation.md", "| With the references' own variation | 739/750 (97–99%) | 647/750 (84–89%) | 5/60 (4–18%) |", "744'ten 739'a"),
+    ("reference-variation.md", "| process change | no | – | 12/100 (7–20%) |", "100 dosyanın 12'sinde yanlış öneri"),
     ("sensor-twin.md", "the answer is wrong** (0 of 80)", "80 dosyanın hiçbirinde doğru değil"),
 )
 

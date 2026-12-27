@@ -688,6 +688,24 @@ console.log('sensor analysis core verified.');
   assert.deepEqual([...new Set(STRINGS['sa.cf.'+o][1].match(/\{\w+\}/g))].sort(),[...new Set(STRINGS['sa.cf.'+o][0].match(/\{\w+\}/g))].sort(),o);
  console.log('counterfactual lines verified.');
 }
+{// The references differ from each other as much as the new file does (aegisflow_dr.variation).
+ const S=require('./sensor.js'),assert=require('assert');
+ const own=(column,status)=>({column,psi:0.3412,between:[0.1,0.2,0.375],ceiling:0.375,status});
+ const r={variation:{version:'variation-v1',margin:1.5,min_references:3,items:[own('h','within_references'),own('p','within_references'),own('t','above_references'),own('q','too_few_references')]}};
+ assert.equal(S.saSpreadLine(r,'h'),'The reference files differ from each other about as much: PSI 0.34 here, up to 0.38 between a reference file and the others (limit 1.5 times that).');
+ for(const column of ['t','q','x'])assert.equal(S.saSpreadLine(r,column),null,column);
+ assert.equal(S.saSpreadLine({variation:null},'h'),null,'an older server without the record');
+ // Only a lone distribution shift reads as usual variation: another check, a change point or a drift keeps it a change to look at.
+ const card=(column,check,also=[])=>({observation:{column,check},also}),shift=c=>card(c,'distribution_shift');
+ assert.deepEqual(S.saOwnSpread(r,{findings:[shift('h'),shift('p'),shift('t')],inFile:[]}),['h','p']);
+ assert.deepEqual(S.saOwnSpread(r,{findings:[card('h','distribution_shift',['level_shift']),shift('p')],inFile:[{column:'p',check:'outlier'}]}),[]);
+ const moved=(change,drift)=>({...r,segments:{columns:[{column:'h',change:{evidence:change},drift:{evidence:drift}}]}});
+ assert.deepEqual(S.saOwnSpread(moved('strong','step'),{findings:[shift('h')],inFile:[]}),[]);
+ assert.deepEqual(S.saOwnSpread(moved('insufficient','strong'),{findings:[shift('h')],inFile:[]}),[]);
+ assert.deepEqual(S.saOwnSpread(moved('within_reference','insufficient'),{findings:[shift('h')],inFile:[]}),['h']);
+ assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'reopened: no record');
+ console.log('reference variation lines verified.');
+}
 {// Earlier judged analyses with findings like these (aegisflow_dr.cases): token names and the summary line.
  const S=require('./sensor.js'),assert=require('assert');
  assert.equal(S.saCaseToken('check:distribution_shift@temp_c'),'Distribution shift · temp_c');

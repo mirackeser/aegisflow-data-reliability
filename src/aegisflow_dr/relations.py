@@ -127,6 +127,12 @@ def _infer(ref_tables, a, b, size):
             "provenance": {"reference_files": len(ref_tables), "values": pairs}}
 
 
+def stability(ref_tables, a, b):
+    """The share of reference windows in which a related pair is related, or None (not related, or no window)."""
+    edge = _infer(ref_tables, a, b, window_size(max(len(t[a]) for t in ref_tables)))
+    return edge and edge["stability"]
+
+
 def _watch_inferred(edge, cur, size):
     xs, ys = _series(cur, edge["a"]), _series(cur, edge["b"])
     spans = windows(len(xs), size)

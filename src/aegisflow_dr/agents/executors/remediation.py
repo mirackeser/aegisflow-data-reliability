@@ -70,13 +70,16 @@ def _sensor_corrections(run):
         raise NeedsEvidence("NO_INVESTIGATION")
     triage(run.ctx)
     segments_ref, described = run.prior_evidence("A20", "segments")
+    twin_ref, twins = run.prior_evidence("A21", "sensor_twin")
+    together = sorted(s["sensor"] for s in twins["sensors"] if s["status"] == "agrees") if twins else []
     found = _sensor_check(run, sensor_team.corrections, investigation, run.ctx.baseline, run.ctx.memo["aggregates"][1],
-                          described)
+                          described, together)
     ref = run.put("sensor_corrections", found)
     run.claim("a30.sensor_summary", {"corrections": len(found["corrections"]), "manual": len(found["manual"]),
                                      "manual_mechanisms": [m["mechanism"] for m in found["manual"]][:MAX_LIST],
                                      "manual_reasons": [m["reason"] for m in found["manual"]][:MAX_LIST],
-                                     "executed": False}, ref, investigation_ref, *([segments_ref] if segments_ref else []))
+                                     "executed": False}, ref, investigation_ref,
+              *(r for r in (segments_ref, twin_ref) if r))
     for item in [m for m in found["manual"] if m["column"]][:MAX_LIST]:
         run.claim("a30.manual", {"column": item["column"], "mechanism": item["mechanism"], "reason": item["reason"]}, ref)
     for item in found["corrections"][:MAX_LIST]:
