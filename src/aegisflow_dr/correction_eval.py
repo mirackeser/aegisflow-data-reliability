@@ -112,7 +112,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     summary = summarise(run(args.groups, jobs=args.jobs))
     print(json.dumps(summary, indent=1) if args.json else markdown(summary))
+    return 0
 
 
-if __name__ == "__main__":
-    main()
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
