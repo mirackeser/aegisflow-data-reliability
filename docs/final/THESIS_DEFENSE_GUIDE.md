@@ -34,6 +34,8 @@ Beş sağlam deney referans verildiğinde sayfa 33 arızalı pencerenin 25'inde,
 yavaşça kayıyor. İki şey düzeltildi: referansların kendi arasında da görülen fark artık "sorun" değil "incelenecek değişim"
 sayılıyor ve referans aralığı tek dosyadan değil bütün dosyalardan hesaplanıyor (bu bir hataydı). Bedeli de ölçüldü:
 üretilmiş 390 arızanın 15'i "Sorunlar"dan "İncelenecek değişimler"e geçti (`docs/evaluation/moving-process.md`).
+Sensörler referanslardaki gibi birlikte hareket ettiyse ya da saatine, moduna göre olağan seviyedeyse aynı kural işler. Hiç
+görülmemiş üretilmiş dosyalarda yalnız sürecin değiştiği 30 dosyadan "sorun" denenler 18'den 0'a indi.
 UCI Air Quality verisinde ise arıza etiketi yok. Orada
 yalnızca değiştirilmemiş pencerelerde yöntemlerin ne sıklıkta uyarı verdiği ve yerleştirilen hataların bulunup bulunmadığı
 ölçüldü. 27 Aralık'ta sensör ikizi ve öteki ek sorularla tekrarlandı: 120 hatanın 94'ü bulundu (ek sorular olmadan 90),

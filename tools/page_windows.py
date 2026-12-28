@@ -3,9 +3,12 @@
 
 * ``generated``: the files of ``aegisflow_dr.methods_eval`` (three references) on groups not used by another measurement;
 * ``skab``: the two plans of ``tools/real_data_skab.py`` (data downloaded by the user, never committed);
+* ``modes``: a machine with an operating mode (``aegisflow_dr.profiles_eval``, five references); ``part`` is a healthy file in
+  which it only ran longer;
 * ``quiet``: SKAB's recording without a fault, cut into files of 400 records, each against the five files before it.
 
     PYTHONPATH=src python3 tools/page_windows.py generated > windows.json
+    PYTHONPATH=src python3 tools/page_windows.py modes > windows.json      # second: generated, on other groups
     PYTHONPATH=src python3 tools/page_windows.py skab <SKAB data folder> > windows.json
     PYTHONPATH=src python3 tools/page_windows.py quiet <SKAB data folder> > windows.json
 
@@ -16,10 +19,10 @@ import json
 from pathlib import Path
 import sys
 
-from aegisflow_dr import methods_eval as me
+from aegisflow_dr import methods_eval as me, profiles_eval as pe
 import real_data_skab as skab
 
-FIRST, GROUPS, QUIET = 2530, 30, 400
+FIRST, GROUPS, QUIET, MODES, SECOND = 2530, 30, 400, 2560, 2590
 
 
 def generated(first=FIRST, groups=GROUPS):
@@ -31,6 +34,16 @@ def generated(first=FIRST, groups=GROUPS):
                 columns, sensors, _ = me.current(world, group, variant, refs)
                 yield {"set": world, "case": group, "kind": "healthy" if variant == "clean" else variant,
                        "sensors": list(sensors or []), "refs": texts, "file": me.csv_bytes(columns, me.REFERENCES).decode()}
+
+
+def modes(first=MODES, groups=GROUPS):
+    for group in range(first, first + groups):
+        refs = [pe.make("mode", group, i) for i in range(pe.REFERENCES["mode"])]
+        texts = [pe.csv_bytes(r).decode() for r in refs]
+        for variant in pe.WORLDS["mode"]:
+            columns, _ = pe.current("mode", group, variant, refs)
+            yield {"set": "modes", "case": group, "kind": {"clean": "healthy", "part": "process"}.get(variant, variant),
+                   "sensors": ["temp_c"] if "offset" in variant else [], "refs": texts, "file": pe.csv_bytes(columns).decode()}
 
 
 def runs(folder):
@@ -64,12 +77,13 @@ def quiet(folder):
 
 
 def main(argv):
-    if argv[:1] == ["generated"] and len(argv) == 1:
-        items = generated()
+    made = {"generated": generated, "modes": modes, "second": lambda: generated(SECOND)}
+    if len(argv) == 1 and argv[0] in made:
+        items = made[argv[0]]()
     elif len(argv) == 2 and argv[0] in ("skab", "quiet"):
         items = {"skab": labelled, "quiet": quiet}[argv[0]](argv[1])
     else:
-        print("usage: page_windows.py generated | skab <folder> | quiet <folder>", file=sys.stderr)
+        print("usage: page_windows.py generated | second | modes | skab <folder> | quiet <folder>", file=sys.stderr)
         return 2
     print(json.dumps(list(items)))
     return 0

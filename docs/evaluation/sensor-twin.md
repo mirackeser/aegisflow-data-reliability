@@ -96,7 +96,8 @@ the current was moved, by one standard deviation, and the load stayed.
   with several related sensors and known faults has been measured.
 - The curved machine is a parabola, which is the shape the model can follow. Other shapes were not measured.
 - Two sensors that fail together can hide each other or leave the question open. The page then says that these data
-  cannot tell which one changed.
+  cannot tell which one changed. Since 2026-12-28 this is a change to review in the result box, not only a line in the twin's
+  own box ([moving-process.md](moving-process.md)).
 - An ageing machine, whose sensors go together differently than before, looks like a faulty sensor.
 - At most 8 sensors are looked at. The page says how many were left out.
 - The demo files `docs/demo/sentetik_ikiz_*.csv` come from the same generator (group 43, not part of the measurement). The

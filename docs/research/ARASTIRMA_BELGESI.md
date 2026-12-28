@@ -294,6 +294,10 @@ dosyalardan değil, tek dosyadan hesaplanıyordu. Beş referansla sonuç
 Bedeli, üretilmiş 390 arızanın 15'inin "Sorunlar"dan "İncelenecek değişimler"e geçmesidir. Tam olarak bozuk sensörü gösterme
 ise 224'ten 242'ye çıktı. SKAB daha önce görüldüğü için bu, görülmemiş veri sonucu değildir.
 
+Aynı kural iki yanıta daha uygulandı: sensörler referanslardaki gibi birlikte hareket ettiyse ya da saatine, gününe veya çalışma
+moduna göre olağan seviyedeyse. Son hâli hiç kullanılmamış 30 sentetik grupta bir kez ölçüldü: yalnız sürecin değiştiği dosyalarda
+"sorun" 18/30'dan 0/30'a, sağlam dosyalarda 6/30'dan 1/30'a indi; tam olarak bozuk sensörü gösterme 228'den 261'e çıktı (390 arıza).
+
 ### 8.9 Maliyet
 
 Tam analiz dosya başına ortalama 0,63 saniye, yaygın yöntemler en çok 0,03 saniye sürdü. Sürenin çoğu değişim noktasına

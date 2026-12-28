@@ -21,6 +21,12 @@ class WindowTests(unittest.TestCase):
                          {("separate", "healthy"), ("coupled", "healthy"), ("coupled", "process")})
         self.assertTrue(all(len(i["refs"]) == 3 and i["file"].count("\n") == 401 for i in items))
 
+    def test_machines_with_an_operating_mode(self):
+        items = list(W.modes(3000100, 1))
+        self.assertEqual([i["kind"] for i in items], ["healthy", "process", "offset_0.5", "offset_1", "part_offset_1", "labels"])
+        self.assertEqual([i["sensors"] for i in items], [[], [], ["temp_c"], ["temp_c"], ["temp_c"], []])
+        self.assertTrue(all(len(i["refs"]) == 5 and i["file"].startswith("ts,temp_c,flow_lpm,state\n") for i in items))
+
     def test_a_skab_folder(self):
         with tempfile.TemporaryDirectory() as folder:
             for day in range(1, 7):

@@ -5,6 +5,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
@@ -128,15 +129,27 @@ class AnalysisStoreTests(unittest.TestCase):
             with self.assertRaises(InputRejected, msg=str(bad)):
                 store.save(analysis(summary={**summary, "twin": bad}))
 
-    def test_the_sensors_only_their_context_profile_shows_apart_are_kept_and_must_be_columns(self):
+    def test_the_sensors_only_their_context_profile_or_the_group_shows_apart_are_kept_and_must_be_columns(self):
         store = AnalysisStore(self.tmp.name)
         summary = analysis()["summary"]
         name = summary["columns"][0]["name"]
-        saved = store.save(analysis(summary={**summary, "context": [name]}))
-        self.assertEqual(store.get(saved["id"])["summary"]["context"], [name])
-        for bad in ([], name, None, [name, name], ["no_such_column"], [5], [[name]]):
-            with self.assertRaises(InputRejected, msg=str(bad)):
-                store.save(analysis(summary={**summary, "context": bad}))
+        for key in ("context", "unfit"):
+            saved = store.save(analysis(summary={**summary, key: [name]}))
+            self.assertEqual(store.get(saved["id"])["summary"][key], [name])
+            for bad in ([], name, None, [name, name], ["no_such_column"], [5], [[name]]):
+                with self.assertRaises(InputRejected, msg=key + str(bad)):
+                    store.save(analysis(summary={**summary, key: bad}))
+
+    def test_every_optional_key_the_page_adds_is_one_the_store_keeps(self):
+        # A key the page writes and the store refuses would leave the analysis out of the history.
+        page = (Path(__file__).parent / "sensor.js").read_text(encoding="utf-8")
+        name = analysis()["summary"]["columns"][0]["name"]
+        value = {"twin": name, "context": [name], "unfit": [name], "mismatch": True}
+        written = set(re.findall(r"result\.summary\.([a-z]+)=", page))
+        self.assertEqual(written, set(value))
+        store = AnalysisStore(self.tmp.name)
+        saved = store.save(analysis(summary={**analysis()["summary"], "state": "inconsistent", **value}))
+        self.assertEqual({key: store.get(saved["id"])["summary"][key] for key in value}, value)
 
     def test_oldest_drop_out_at_the_limit(self):
         store = AnalysisStore(self.tmp.name, limit=3)

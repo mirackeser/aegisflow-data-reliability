@@ -84,8 +84,9 @@ listelenir. Referanslar da kurala uymuyorsa sayfa bunu söyler: "kuralı gözden
 ortasında başlayan kopmaların 17–18'ini bütün dosyaya bakan kuraldan fazla bulur.
 
 **Süreç bilgisi (yaklaşık 2 dk).** Referans `docs/demo/sentetik_sogutma_referans.csv`, yeni dosya
-`docs/demo/sentetik_sogutma_yeni.csv`. İlk analizde 13 kontrolün hepsi geçer ve sorun sayısı 0'dır; yalnız pencere analizi
-pump ile flow arasındaki ilişkinin koptuğunu yazar. Şimdi **Süreç kuralları** bölümünden iki kural ekle: "flow bir
+`docs/demo/sentetik_sogutma_yeni.csv`. İlk analizde 13 kontrolün hepsi geçer, yine de sonuç sarıdır:
+"İncelenmesi gereken 1 değişim var". Sayfa pump ile flow'un artık birbirine uymadığını yazar, ama hangisinin değiştiğini
+söyleyemez. Şimdi **Süreç kuralları** bölümünden iki kural ekle: "flow bir
 aralıkta kalır, en çok 0,8, yalnızca pump 0,5 altındayken, oturma süresi 6" ve "pump en az 0,5 yükselince flow en geç 5
 kayıt içinde en az 3 artmalı". Yeniden analiz et. Sonuç "tutarsız" olur ve iki süreç kuralı bulgusu çıkar. Zamansal kural
 şunu yazar: 5 yükselişin 3'ünde tepki gelmedi, ilki 251. kayıtta, akış gereken değişime 13 kayıt sonra ulaştı.
@@ -127,8 +128,8 @@ ve sonuç kutusunda neyi nasıl okuduğunu tek tek yazar. Vurgulanacak nokta: si
 `docs/demo/sentetik_baglam_ariza.csv`. temp_c gün içinde kendiliğinden inip çıkar, bu yüzden sabit kontroller 1,5
 derecelik kaymayı görmez. **Bağlam profili** kutusu "Olağan dışı: temp_c" der ve grafikte noktalar günün hemen her
 saatinde olağan çizginin üstündedir. Sonra yeni dosya olarak `sentetik_baglam_mod.csv` seç: makine yalnızca daha uzun
-çalışmıştır. Sabit karşılaştırma current_a için kart açar, sayfa ise bunun aynı çalışma modunda olağan seviye olduğunu
-yazar. Vurgulanacak nokta: aynı değer bir saatte olağan, başka bir saatte arıza olabilir.
+çalışmıştır. Sonuç "sorun" değil, "İncelenmesi gereken 2 değişim var" olur: sayfa current_a'nın o çalışma modunda olağan
+seviyesinde olduğunu, state sütununda ise yalnızca modların süresinin değiştiğini yazar. Vurgulanacak nokta: aynı değer bir saatte olağan, başka bir saatte arıza olabilir.
 
 ## 4. Dosyalar arasında yavaş kayma (yaklaşık 2 dk)
 

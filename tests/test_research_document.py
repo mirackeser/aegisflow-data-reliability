@@ -55,6 +55,9 @@ QUOTED = (
     ("moving-process.md", "| SKAB, five other runs as references: healthy windows | 18/33 (38–70%) | 8/33 (13–41%) |", "| AegisFlow, şimdi | 25/33 | 8/33 |"),
     ("moving-process.md", "| SKAB, the same: fault windows | 32/33 (85–99%) | 25/33 (59–87%) |", "| AegisFlow, önce | 32/33 | 18/33 |"),
     ("moving-process.md", "exactly the faulty sensor | 224/390 (52–62%) | 242/390 (57–67%) |", "224'ten 242'ye"),
+    ("moving-process.md", "| Coupled machine: only the process moved | 18/30 (42–75%) | 0/30 (0–11%) |", "18/30'dan 0/30'a"),
+    ("moving-process.md", "| Coupled machine: healthy files | 6/30 (10–37%) | 1/30 (1–17%) |", "6/30'dan 1/30'a"),
+    ("moving-process.md", "| Coupled machine: exactly the faulty sensor | 228/390 (54–63%) | 261/390 (62–71%) |", "228'den 261'e"),
     ("real-data-skab.md", "flagged healthy windows from 32 to 5, and flagged fault windows from 33 to 10", "sağlam pencere 32'den 5'e, arızalı pencere 33'ten 10'a"),
     ("sensor-twin.md", "the answer is wrong** (0 of 80)", "80 dosyanın hiçbirinde doğru değil"),
 )

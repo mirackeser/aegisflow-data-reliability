@@ -43,6 +43,19 @@ assert.deepEqual(S.saContextOnly({},empty,[]),[]);
 const run={profiles:{sensors:[own('c','agrees',{contexts:['mode:state']}),own('t','agrees'),own('x','departs')]}};
 const longer={findings:[card('c','distribution_shift'),card('state','distribution_shift',['level_shift'])],inFile:[]};
 assert.deepEqual(S.saSameContext(run,longer),{sensors:['c'],modes:['state']});
+// ... and that column is then a change to review, whatever a probe reads into its two values; without the usual levels of
+// the sensors that follow it, or beyond the references' range, it stays a problem
+const modeCards=(severe=false)=>({findings:[card('c','distribution_shift'),{...card('state','distribution_shift'),severe,supported:[{mechanism:'stuck_sensor'}]}],inFile:[],count:2,problems:1,changes:1});
+const place=(r,m)=>{S.saWithin({...r,model:m});return [m.problems,m.changes,S.saIsChange(m.findings[1])];};
+assert.deepEqual(place(run,modeCards()),[0,2,true]);
+assert.deepEqual(place(run,modeCards(true)),[1,1,false]);
+// the machine ran all the time: the constant mode column is explained in the same way, a jump or a gap in it is not
+const inside=check=>({findings:[],inFile:[{column:'state',check,also:[]}],count:1,problems:1,changes:0});
+const still=(r,m)=>{S.saWithin({...r,model:m});return [m.problems,m.changes];};
+assert.deepEqual(still(run,inside('constant_column')),[0,1]);
+assert.deepEqual(still(run,inside('missing_values')),[1,0]);
+assert.deepEqual(still({profiles:{sensors:[own('c','agrees',{contexts:['mode:state']}),own('t','departs',{contexts:['mode:state']})]}},inside('constant_column')),[1,0]);
+assert.deepEqual(place({profiles:{sensors:[own('c','departs',{contexts:['mode:state']})]}},modeCards()),[1,1,false]);
 assert.equal(S.saAllTogether(run,longer,['c','state']),true);
 assert.equal(S.saAllTogether(run,{...longer,inFile:[{column:'x',check:'outlier'}]},['c','state']),false);
 assert.deepEqual(S.saSameContext(run,{findings:[card('state','distribution_shift'),card('x','distribution_shift')],inFile:[]}),{sensors:[],modes:[]});

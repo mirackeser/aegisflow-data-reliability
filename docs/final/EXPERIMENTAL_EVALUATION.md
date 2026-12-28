@@ -99,6 +99,9 @@ references and after the change of 2026-12-28 ([moving-process.md](../evaluation
 | AegisFlow, problems, before | 32/33 | 18/33 |
 | AegisFlow, problems, now | 25/33 | 8/33 |
 
+On generated files that no rule had seen (groups 2590–2619): files where only the process moved are called a problem in 0 of 30
+(18 before), healthy ones in 1 of 30 (6 before), and exactly the faulty sensor is named in 261 of 390 (228 before).
+
 ## New in increment 105 (synthetic checks, not a benchmark)
 
 - **Lag between sensors (A21):** `tests/test_sensor_team.py`: lags of 3, 5 and −4 records found exactly; 3 files in

@@ -88,7 +88,8 @@ Measured numbers only; the details and how to re-run them are in
   suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
   cases, [What the local model adds](docs/evaluation/model-contribution.md)).
 - **A real process that drifts is hard.** On the labelled water loop SKAB, with five healthy runs as references, the page shows
-  a problem in 25 of 33 fault windows and in 8 of 33 healthy ones (three sigma: 21 and 7), and some change in all of them
+  a problem in 25 of 33 fault windows and in 8 of 33 healthy ones (three sigma: 21 and 7), and some change in all of them.
+  On fresh generated files where only the process moved, 0 of 30 are called a problem (18 before)
   ([details](docs/evaluation/moving-process.md)). A flag means "different from the reference", not "faulty".
 - **Two real datasets.** One air-quality station without fault labels and one test bench.
 - **Small and slow shifts may appear only as "changes to review".** 2 of the 13 calibration offsets found on real

@@ -123,7 +123,8 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
   price on real data is stated
 - [Problems and changes when the healthy process moves](moving-process.md): what the page calls a problem. On SKAB healthy
   windows with a problem fall from 18 to 8 of 33, fault windows from 32 to 25; on 390 generated faults 263 instead of 278 are
-  under "Problems", and exactly the faulty sensor is named in 242 instead of 224
+  under "Problems". On fresh files where only the process moved, problems fall from 18 to 0 of 30, and exactly the faulty sensor
+  is named in 261 instead of 228 of 390
 - [Labelled faults of a real test bench](real-data-skab.md): 33 runs of SKAB. Counting every card, AegisFlow flags all fault windows and all
   healthy ones too, so it does not separate them there; three sigma flags 31 of 33 and 14 of 32
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window

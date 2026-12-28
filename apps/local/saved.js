@@ -98,7 +98,8 @@ const SV_REVIEWS=['confirmed','false_alarm','checking'];
 // A result in which only the sensor twin singled out a sensor (``summary.twin``) passed the checks, but it is shown and
 // counted as one change to review.
 // The same holds for sensors that only their context profile showed apart (``summary.context``).
-const svExtra=s=>new Set([...(s.twin?[s.twin]:[]),...(s.context||[])]).size;
+// ``summary.unfit``: sensors that no longer fit together, with none of them singled out; one change for the group.
+const svExtra=s=>new Set([...(s.twin?[s.twin]:[]),...(s.context||[])]).size+(s.unfit?.length?1:0);
 const svTwinOnly=s=>svExtra(s)>0&&/^consistent/.test(s.state);
 const svLook=a=>svTwinOnly(a.summary)?'inconsistent':svState(a);
 const svAwaiting=a=>svLook(a)==='inconsistent'&&!a.review;

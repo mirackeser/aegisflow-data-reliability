@@ -86,7 +86,8 @@ The first record it names is that of a window, so it lies before the true start 
   files, yearly ones three yearly files. The yearly case is only unit-tested, not measured.
 - A mode is recognised only when the file has a column for it with two to six different values.
 - A sensor with six or fewer different values is read as a mode and gets no profile of its own.
-- The fixed comparison keeps its verdict. A healthy file from another period can still show a problem card; the page then
-  says next to it that the sensor is at its usual level for that hour or mode, and the decision stays with the person.
+- The fixed comparison keeps its card. Since 2026-12-28 the card of a sensor at its usual level for that hour or mode is a
+  change to review, not a problem, and so is the mode column itself when the machine only ran longer in one mode
+  ([moving-process.md](moving-process.md)). The decision stays with the person.
 - When a file holds several full cycles of at most 200 records, the change point layer already models the cycle itself.
   The daily files here hold one cycle each.

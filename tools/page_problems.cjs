@@ -10,6 +10,8 @@
 // (cards). A healthy file is right when it has no problem. A fault is ``flagged`` when the file has a problem card;
 // where the faulty sensor is known it is ``found`` when that sensor has one, and ``exact`` when no other sensor has.
 //
+// ``unfit`` counts the files the page called consistent although two or more sensors no longer fit together (saTwinUnclear).
+//
 // Needs `python3 apps/local/workbench.py` on 127.0.0.1:8765 (or AEGIS_BASE) with its own state folder; parts can run
 // beside each other, each with its own server. Nothing is written to the history.
 'use strict';
@@ -36,7 +38,8 @@ async function main(src,part,parts){
   const [comparison,inv,own,inside]=await Promise.all([post('/api/baselines/compare',body),post('/api/baselines/investigate',body),profile(item.file),
    post('/api/baselines/segments',JSON.stringify({name:'_analysis',csv_b64,references_b64}))]);
   const r={...inside,model:S.saModel(comparison,inv.investigation,own,[],rates)},before=named(r.model),cards=named(r.model,true);
-  out.push({set:item.set,case:item.case,kind:item.kind,sensors:item.sensors,before,after:named(S.saWithin(r).model),cards});
+  out.push({set:item.set,case:item.case,kind:item.kind,sensors:item.sensors,before,after:named(S.saWithin(r).model),cards,
+   quiet:!cards.length&&!S.saSegmentOnlyColumns(r,r.model).length&&!r.twin?.isolated,unfit:S.saTwinUnclear(r,r.model,S.saSegmentOnlyColumns(r,r.model))});
  }
  return out;
 }
@@ -59,10 +62,17 @@ function markdown(cases){
   ...summarise(cases).map(r=>`| ${r.set} | ${words[r.when]} | ${['healthy','process','flagged','found','exact'].map(k=>cell(r[k])).join(' | ')} |`)].join('\n');
 }
 
-module.exports={named,summarise,markdown};
+// Files without any card, change point or odd sensor, and those of them that now carry the change "no longer fit together".
+function unfit(cases){
+ return ['| Files | Healthy | Process change | Fault |','|---|---|---|---|',...[...new Set(cases.map(c=>c.set))].map(set=>{
+  const cell=f=>{const mine=cases.filter(c=>c.set===set&&c.quiet&&f(c.kind));return `${mine.filter(c=>c.unfit.length).length} of ${mine.length}`;};
+  return `| ${set} | ${cell(k=>k==='healthy')} | ${cell(k=>k==='process')} | ${cell(k=>!['healthy','process'].includes(k))} |`;})].join('\n');
+}
+
+module.exports={named,summarise,markdown,unfit};
 if(require.main===module){
  const [a,...rest]=process.argv.slice(2);
- if(a==='--markdown'&&rest.length)console.log(markdown(rest.flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8')))));
+ if(a==='--markdown'&&rest.length){const all=rest.flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8')));console.log(markdown(all)+'\n\n'+unfit(all));}
  else if(!a){console.error('usage: node tools/page_problems.cjs <windows.json> [part/parts]');process.exit(2);}
  else{const [part,parts]=(rest[0]||'0/1').split('/').map(Number);
   main(a,part,parts).then(r=>console.log(JSON.stringify(r))).catch(e=>{console.error(e.message);process.exit(1);});}

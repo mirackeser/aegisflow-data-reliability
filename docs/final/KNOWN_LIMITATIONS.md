@@ -10,7 +10,9 @@ What the system does not do, or does not do well, as measured or as built. Numbe
   32 of 33 and 20 of 32 when a run is its own reference. Counting changes to review too, every window is flagged. Its faults are
   faults of the process, not of a sensor.
 - **Usual variation needs three references.** With fewer, a shift within the usual variation stays under "Problems". With three
-  or more, a small real fault can land under "Changes to review" (15 of 390 generated faults).
+  or more, a small real fault can land under "Changes to review" (15 of 390 generated faults, 14 of 390 on fresh ones).
+- **"No longer fit together" names no sensor.** When related sensors part and the data cannot tell which one changed, the page
+  shows one change to review for the group. 20 of 74 such small faults still stay silent.
 - **No plant data.** The other real data, the public UCI Air Quality set, has no fault labels: on it we report how often
   each method fires and whether planted offsets are found, never precision.
 - **How a table is written** (`docs/evaluation/small-gaps.md`). Dates, long or scientific numbers and marks such as NaN are
