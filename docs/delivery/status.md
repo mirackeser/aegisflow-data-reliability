@@ -1419,3 +1419,10 @@ code before anything changed.
 - **"Ask again" on a reopened analysis could only fail.** A saved analysis does not keep the files, so no run could start,
   and the failure was saved over the earlier comment. The page now says to choose the files again, and an analysis whose
   comment was overwritten this way shows the answer of its stored run.
+
+## Increment 109 — the agent office says why an agent did not work (2026-12-28)
+
+- **"No input" stood for two different things.** Agents the router did not pick for a file (A31 and A32 when there is
+  no correction to try, A33 when there is nothing to approve) and agents whose local model is not running (A23, A29) had the same label, and both looked like a
+  fault. They now read "not needed" and "model is off", with one sentence on why and what to do.
+- **Only the page changed.** Routing, agent records and results are the same.

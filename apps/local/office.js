@@ -17,20 +17,28 @@ const OF_AGENTS=OF_ROOMS.flatMap(r=>r.agents);
 // Room rectangles on the floor (world units; x to the right-down, y to the left-down), two rows and a corridor.
 const OF_PLAN={lead:[0,0,30,34],intake:[30,0,60,34],rules:[60,0,90,34],values:[90,0,120,34],
  explain:[0,44,40,80],fix:[40,44,80,80],govern:[80,44,120,80]};
-const OF_STATES=['idle','working','done','waiting','failed'];
+const OF_STATES=['idle','working','done','not_needed','model_off','waiting','failed'];
 
-// Each agent's state: 'working' while it runs, then 'done', 'waiting' (no input for this file, or not needed) or
-// 'failed'; 'idle' before a run or when the agent has not started yet.
+// Each agent's state: 'working' while it runs, then 'done', 'not_needed' (the router did not pick it for this file),
+// 'model_off' (it asks the local model, which is not running), 'waiting' (no input) or 'failed'; 'idle' before a run or when the agent has not started yet.
 function ofStates(record,activity=[]){
  const out=Object.fromEntries(OF_AGENTS.map(id=>[id,'idle']));
  if(record){
   for(const a of record.agents||[]){
    if(!(a.agent_id in out))continue;
-   const s=a.result?.status;
-   out[a.agent_id]=s==='COMPLETED'?'done':s==='FAILED'||s==='POLICY_DENIED'?'failed':'waiting';
+   const s=a.result?.status,code=a.result?.error_code;
+   out[a.agent_id]=s==='COMPLETED'?'done':code==='NOT_SELECTED'?'not_needed':code==='MODEL_UNAVAILABLE'?'model_off':s==='FAILED'||s==='POLICY_DENIED'?'failed':'waiting';
   }
  }else for(const [id,s] of activity||[])if(id in out)out[id]=s==='finished'?'done':'working';
  return out;
+}
+// Why a quiet agent did not work, as the end of an 'of.why.' text key; null for every other state.
+function ofWhy(id,states){
+ const s=states[id];
+ if(s==='model_off')return 'model_off';
+ if(s!=='not_needed')return null;
+ if(id==='A33')return states.A29==='model_off'?'no_advice':'nothing_to_approve';
+ return id==='A31'||id==='A32'?'no_fix':'not_needed';
 }
 function ofCounts(states){
  const counts=Object.fromEntries(OF_STATES.map(s=>[s,0]));
@@ -46,14 +54,14 @@ function ofDesks(room){
  });
 }
 
-if(typeof module!=='undefined')module.exports={OF_ROOMS,OF_AGENTS,OF_PLAN,ofStates,ofCounts,ofDesks};
+if(typeof module!=='undefined')module.exports={OF_ROOMS,OF_AGENTS,OF_PLAN,ofStates,ofWhy,ofCounts,ofDesks};
 
 // ---------- browser ----------
 let ofRun=null,ofSelected=null,ofBusy=false,ofError='',ofTask='unit',ofTimer=null,ofLoaded=false;
 const OF_K=5.2,OF_C=Math.cos(Math.PI/6)*OF_K,OF_S=Math.sin(Math.PI/6)*OF_K;
 const ofP=(x,y,z=0)=>[(x-y)*OF_C,(x+y)*OF_S-z*OF_K*0.9];
 const ofPts=points=>points.map(([x,y,z])=>ofP(x,y,z).map(v=>v.toFixed(1)).join(',')).join(' ');
-const OF_COLOR={idle:'#A7AFB8',working:'#B89B68',done:'#398568',waiting:'#C9CFCB',failed:'#C45D5D'};
+const OF_COLOR={idle:'#A7AFB8',working:'#B89B68',done:'#398568',waiting:'#C9CFCB',not_needed:'#C9CFCB',model_off:'#B89B68',failed:'#C45D5D'};
 
 function ofBox(x,y,w,d,hgt,top,left,right){
  return [svgEl('polygon',{points:ofPts([[x,y+d,0],[x+w,y+d,0],[x+w,y+d,hgt],[x,y+d,hgt]]),fill:left}),
@@ -142,7 +150,8 @@ function ofTeam(states){
 function ofDetail(states){
  if(!ofSelected)return h('p',{class:'of-tip',text:t('of.tip')});
  const id=ofSelected,record=ofRun?.record||null,a=record?afAgent(record,id):null;
- const body=a&&a.state==='done'?(a.claims.length?h('ul',{class:'of-claims'},a.claims.map(c=>h('li',{text:t(c.key,afParams(c.params))}))):h('p',{text:t('af.output.none')}))
+ const quiet=ofWhy(id,states);
+ const body=quiet?h('p',{text:t('of.why.'+quiet)}):a&&a.state==='done'?(a.claims.length?h('ul',{class:'of-claims'},a.claims.map(c=>h('li',{text:t(c.key,afParams(c.params))}))):h('p',{text:t('af.output.none')}))
   :a?h('p',{text:t('af.state.'+a.state)+(a.code?' · '+tt('flow.code.'+a.code,a.code):'')})
   :h('p',{text:t('of.state.'+states[id])});
  return h('div',{class:'of-detail',role:'region','aria-labelledby':'of-detail-title'},
@@ -168,7 +177,7 @@ function ofView(){
  return h('div',{id:'of-view',class:'of-view'},
   h('div',{class:'of-stats',role:'status'},
    h('span',{class:'of-status '+status,text:t('of.status.'+status,{name:ofRun?.name||''})}),
-   ['working','done','waiting','failed'].map(s=>h('span',{class:'of-count '+s},h('i',{}),h('b',{text:N(counts[s])}),t('of.state.'+s)))),
+   OF_STATES.filter(s=>s!=='idle'&&(counts[s]||['working','done','failed'].includes(s))).map(s=>h('span',{class:'of-count '+s},h('i',{}),h('b',{text:N(counts[s])}),t('of.state.'+s)))),
   h('div',{class:'of-layout'},
    h('div',{class:'of-stage'},ofScene(states),ofDetail(states),ofBar()),
    ofTeam(states)));
