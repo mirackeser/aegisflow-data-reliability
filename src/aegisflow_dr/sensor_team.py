@@ -55,6 +55,22 @@ def _number(text):
     return float(text.strip())  # at most 15 digits on each side of the point: always finite
 
 
+class _Columns(dict):
+    """The columns of one file whose numbers are read once, although each sensor is in many pairs."""
+
+    def __init__(self, columns):
+        super().__init__(columns)
+        self.numbers = {}
+
+
+def _series(columns, name):
+    """The value of every record of a sensor: a float, or None where the cell is not a number."""
+    read = getattr(columns, "numbers", {})
+    if name not in read:
+        read[name] = [_number(v) for v in columns[name]]
+    return read[name]
+
+
 def _table(payload):
     header, rows = read_table(payload)
     return header, rows, {name: [row[i] for row in rows] for i, name in enumerate(header)}
@@ -252,15 +268,13 @@ def _pearson(pairs):
 
 
 def _pairs(columns, a, b):
-    return [(x, y) for x, y in ((_number(u), _number(v)) for u, v in zip(columns[a], columns[b]))
-            if x is not None and y is not None]
+    return [(x, y) for x, y in zip(_series(columns, a), _series(columns, b)) if x is not None and y is not None]
 
 
 def _lagged_r(columns, a, b, lag):
     """Pearson r between ``a`` at record i and ``b`` at record i + ``lag`` (both filled), or None."""
-    xs, ys = columns[a][:LAG_VALUES], columns[b][:LAG_VALUES]
-    pairs = [(x, y) for x, y in ((_number(xs[i]), _number(ys[i + lag])) for i in range(max(0, -lag), min(len(xs), len(ys) - lag)))
-             if x is not None and y is not None]
+    xs, ys, start = _series(columns, a)[:LAG_VALUES], _series(columns, b)[:LAG_VALUES], max(0, -lag)
+    pairs = [(x, y) for x, y in zip(xs[start:], ys[start + lag:]) if x is not None and y is not None]
     return _pearson(pairs) if len(pairs) >= MIN_PAIR_VALUES else None
 
 
@@ -291,7 +305,8 @@ def cross_sensor(references, payload):
         ref_header, _, ref_columns = _table(reference)
         for name in ref_header:
             pooled.setdefault(name, []).extend(ref_columns[name])
-    per_file = [_table(reference)[2] for reference in references]
+    current, pooled = _Columns(current), _Columns(pooled)
+    per_file = [_Columns(_table(reference)[2]) for reference in references]
     lengths = {len(values) for values in pooled.values()}
     if len(lengths) != 1:
         raise InputRejected("The reference files do not share the same columns")

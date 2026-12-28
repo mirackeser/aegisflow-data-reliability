@@ -753,7 +753,7 @@ details.qua-rest>.qua-intro{margin-bottom:14px}.qua-intro .panel-heading .panel-
 .qua-tile{align-content:start;gap:6px}.qua-tile>span{font-size:.68rem}
 .qua-tile-key{font-size:.86rem;font-weight:600;line-height:1.3;min-height:2.6em}
 .qua-better{color:var(--muted);font-size:.7rem}
-.qua-rate{display:grid;gap:4px;min-width:11rem}.qua-rate strong{font-size:1.05rem;font-variant-numeric:tabular-nums}
+.qua-rate{display:grid;gap:4px;min-width:11rem}.qua-tile .qua-rate{min-width:0}.qua-rate strong{font-size:1.05rem;font-variant-numeric:tabular-nums}
 .qua-rate.large strong{font-size:1.75rem;line-height:1.1}.qua-rate small{color:var(--muted);font-size:.72rem;font-variant-numeric:tabular-nums}
 .qua-rate.na strong{color:var(--muted)}
 .qua-bar{position:relative;height:6px;border-radius:99px;background:rgba(107,117,112,.16);margin:3px 0 1px}

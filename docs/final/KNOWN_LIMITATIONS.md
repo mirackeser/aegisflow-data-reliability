@@ -5,9 +5,14 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 
 ## Data
 
-- **On the only labelled real data it does not separate faults from healthy windows** (`docs/evaluation/real-data-skab.md`).
-  SKAB is a water loop whose healthy state drifts. AegisFlow flagged 33 of 33 fault windows and 32 of 32 healthy ones, three
-  sigma 31 of 33 and 14 of 32. Its faults are faults of the process, not of a sensor.
+- **A healthy process that drifts is still flagged now and then** (`docs/evaluation/moving-process.md`). On SKAB, the only
+  labelled real data, the page shows a problem in 25 of 33 fault windows and in 8 of 33 healthy ones with five references, and in
+  32 of 33 and 20 of 32 when a run is its own reference. Counting changes to review too, every window is flagged. Its faults are
+  faults of the process, not of a sensor.
+- **Usual variation needs three references.** With fewer, a shift within the usual variation stays under "Problems". With three
+  or more, a small real fault can land under "Changes to review" (15 of 390 generated faults, 14 of 390 on fresh ones).
+- **"No longer fit together" names no sensor.** When related sensors part and the data cannot tell which one changed, the page
+  shows one change to review for the group. 20 of 74 such small faults still stay silent.
 - **No plant data.** The other real data, the public UCI Air Quality set, has no fault labels: on it we report how often
   each method fires and whether planted offsets are found, never precision.
 - **How a table is written** (`docs/evaluation/small-gaps.md`). Dates, long or scientific numbers and marks such as NaN are
@@ -136,6 +141,8 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 
 ## Product
 
+- Large files take time: 11 s for a week of minute readings from nine sensors with three references, 59 s and 1.6 GB of
+  memory for the largest allowed files (five references of 5 MB and 40 columns). The goal of 30 s is not met there.
 - Folder watching works only while the page is open.
 - Saved references are stored as base64 text with owner-only file permissions; they are not encrypted.
 - Uploaded files get no freshness check (the check-time field was removed on 2026-12-20).

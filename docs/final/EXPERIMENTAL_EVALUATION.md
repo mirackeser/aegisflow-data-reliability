@@ -87,10 +87,20 @@ sides and quarter agreement.
 | Three sigma | 31/33 | 14/32 |
 | Isolation Forest | 19/33 | 2/32 |
 | LOF | 29/33 | 10/32 |
-| AegisFlow | 33/33 | 32/32 |
+| AegisFlow, any card | 33/33 | 32/32 |
 
-The healthy process drifts, and AegisFlow asks whether the distribution is the same. It is not, so it flags every window. No
-rule was changed afterwards ([real-data-skab.md](../evaluation/real-data-skab.md)).
+The healthy process drifts, and AegisFlow asks whether the distribution is the same. It is not, so it shows a card in every
+window ([real-data-skab.md](../evaluation/real-data-skab.md)). What the page calls a **problem**, with five other runs as
+references and after the change of 2026-12-28 ([moving-process.md](../evaluation/moving-process.md)):
+
+| Method | Fault windows flagged | Healthy windows flagged |
+| --- | --- | --- |
+| Three sigma | 21/33 | 7/33 |
+| AegisFlow, problems, before | 32/33 | 18/33 |
+| AegisFlow, problems, now | 25/33 | 8/33 |
+
+On generated files that no rule had seen (groups 2590–2619): files where only the process moved are called a problem in 0 of 30
+(18 before), healthy ones in 1 of 30 (6 before), and exactly the faulty sensor is named in 261 of 390 (228 before).
 
 ## New in increment 105 (synthetic checks, not a benchmark)
 

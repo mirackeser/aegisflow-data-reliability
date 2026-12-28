@@ -46,8 +46,9 @@ The page opens at `http://127.0.0.1:8765/analyze`. The local model is optional: 
 
 Each file may have at most 100,000 data rows and 40 columns, and at most 5 MB both as uploaded and once converted to
 CSV. The page shows these limits under the upload area. In the largest case measured (five references and a new file
-of 5 MB each, 40 columns), the result took 17 seconds, the agent workflow 30 seconds, and the workbench used at most
-835 MB of memory; the measurements are in [docs/delivery/status.md](docs/delivery/status.md), increment 92.
+of 5 MB each, 40 columns), the result took 59 seconds, the agent workflow 72 seconds, and the workbench used at most
+1.6 GB of memory. A week of minute readings from nine sensors with three references took 11 seconds. The measurements
+are in [docs/delivery/status.md](docs/delivery/status.md), increment 106.
 
 Tests (each suite on its own):
 
@@ -87,16 +88,16 @@ Measured numbers only; the details and how to re-run them are in
 - **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
   suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
   cases, [What the local model adds](docs/evaluation/model-contribution.md)).
-- **On a real process that drifts it does not separate faults from healthy data.** On the labelled water loop SKAB it
-  flagged 33 of 33 fault windows and 32 of 32 healthy ones; three sigma flagged 31 of 33 and 14 of 32
-  ([Labelled faults of a real test bench](docs/evaluation/real-data-skab.md)). A flag means "different from the
-  reference", not "faulty".
+- **A real process that drifts is hard.** On the labelled water loop SKAB, with five healthy runs as references, the page shows
+  a problem in 25 of 33 fault windows and in 8 of 33 healthy ones (three sigma: 21 and 7), and some change in all of them.
+  On fresh generated files where only the process moved, 0 of 30 are called a problem (18 before)
+  ([details](docs/evaluation/moving-process.md)). A flag means "different from the reference", not "faulty".
 - **Two real datasets.** One air-quality station without fault labels and one test bench.
 - **Small and slow shifts may appear only as "changes to review".** 2 of the 13 calibration offsets found on real
   data are there (9 before the 2026-12-22 spread-probe change), and a slow +3 °C drift over 1,000 rows gave only a
   change.
 - **Offsets cost warnings on healthy data.** Since the spread probe measures each side of a clear change point, more
-  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117, and 162 since
+  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117, and 162 of 404 since
   small gaps count ([details](docs/evaluation/small-gaps.md)). Whether they are real is unknown.
 - **Long healthy files: the threshold grows with the length.** With a fixed spike threshold, 22 of 40 pure-noise files
   of 100,000 rows had a chance spike. The threshold now never falls below a Bonferroni bound for the number of values

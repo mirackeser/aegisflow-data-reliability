@@ -5,8 +5,8 @@
    fixed probes test which candidate explanations the measurements support.
 2. Artificial intelligence only advises: a local model (`qwen3:4b`) adds a suggestion that the Judge checks, and the
    result is the same without it (see the [demo](../demo.md), section "Model kapalıyken").
-3. On the one real dataset with fault labels (SKAB, a water loop) the system flags healthy windows as often as faulty ones
-   ([real-data-skab.md](real-data-skab.md)). On the other real data (UCI) there are no labels, so only planted faults
+3. On the one real dataset with fault labels (SKAB, a water loop) the page shows a problem in 25 of 33 fault windows and in 8
+   of 33 healthy ones ([moving-process.md](moving-process.md)); before 2026-12-28 it was 32 and 18. On the other real data (UCI) there are no labels, so only planted faults
    were measured.
 
 This page uses only measured numbers. Sections 1–3 were last re-measured on 2026-12-05, after the level-shift
@@ -37,11 +37,13 @@ to plant on. Tool: [`tools/real_data_fault_trial.cjs`](../../tools/real_data_fau
 | Stuck sensor (24 h) | 19 | 17 |
 | Calibration offset (+2 standard deviations, half the window) | 13 | 11 |
 | Unit error (×10, half the window) | 19 | 17 |
-| Dropout (48 h empty) | 19 | 19 |
+| Dropout (48 h empty) | 16 | 16 |
 | Duplicate rows (5) | 20 | 20 |
-| **All** | **106 / 120** | **100** |
+| **All** | **103 / 120** | **97** |
 
-- **Other sensitivities.** Sensitive found 107 / 120 (102 under "Problems") and loose 109 / 120 (103).
+- **Other sensitivities.** Sensitive found 104 / 120 (99 under "Problems") and loose 106 / 120 (100).
+- **Measured again on 2026-12-28** after the small-gap rule. Before it, 19 dropouts and 106 / 120 in all were found (100
+  under "Problems"): three dropouts are on columns whose own gaps are now reported without them.
 - **Measured again on 2026-12-22** after the spread-probe change (section 5b). Before it, offsets under "Problems"
   were 4 and all were 93 (sensitive 95, loose 96).
 - **Counting rule.** A fault is found only when a new check appears on the planted column, compared with the same
@@ -106,8 +108,8 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 
 | | Median per pair | Largest |
 | --- | --- | --- |
-| All findings | 14 | 32 |
-| Problems | 5 | 15 |
+| All findings | 15 | 32 |
+| Problems | 5 | 16 |
 | Changes to review (folded) | 9 | 22 |
 
 - **Effect of the spike rule.** Over the 26 pairs, problems went from 115 to 118 cards. The median stayed 3 and the
@@ -115,11 +117,12 @@ These are the same 26 pairs at normal, before any fault was planted. None came o
 - **Effect of the persistence rule.** Problems went from 118 to 117 cards, and the largest per pair from 16 to 15.
 - **Effect of the spread-probe change (2026-12-22).** Problems went from 117 to 131 cards, the median from 3 to 5;
   changes to review went from a median of 10 to 9.
-- **Cards by check.** Of the 373 cards:
+- **Effect of the small-gap rule (2026-12-27).** Problems went from 131 to 162 cards; the median stayed 5.
+- **Cards by check.** Of the 404 cards:
   - distribution shift 132;
   - spikes 89;
   - level shift 70;
-  - empty-rate change 48;
+  - empty-rate change 79;
   - empty values 33;
   - role change 1.
 - **What the problems are.** Mostly analyser outages, the dataset's `-200` gaps, and distribution shifts with a

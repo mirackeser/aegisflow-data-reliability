@@ -499,6 +499,9 @@ console.log('sensor analysis core verified.');
  const mixedTile=S.saFindingsTile({...swap,changes:3});
  assert.deepEqual([mixedTile.label,mixedTile.value,mixedTile.note],['sa.tile.findings',2,{key:'sa.tile.findings.more',params:{n:3}}]);
  assert.deepEqual(S.saFindingsTile({state:'consistent',count:0,problems:0,changes:0}).note.key,'sa.tile.findings.none');
+ // A change to review without a card (sensors that no longer fit together) is in the tile, as in the title.
+ const beside=S.saFindingsTile({state:'consistent',count:0,problems:0,changes:0},1);
+ assert.deepEqual([beside.label,beside.value,beside.tone],['sa.tile.changes',1,'warn']);
  // The summary line under the title counts findings, not problems, in both languages.
  assert.deepEqual(both('sa.split',x=>/problem|sorun/i.test(x)),[false,false]);
  // The saved summary carries the problems so the history can tell "only changes" apart.
@@ -704,6 +707,29 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saOwnSpread(moved('insufficient','strong'),{findings:[shift('h')],inFile:[]}),[]);
  assert.deepEqual(S.saOwnSpread(moved('within_reference','insufficient'),{findings:[shift('h')],inFile:[]}),['h']);
  assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'saved before the evidence was kept: no record');
+ // Such a shift is listed under the changes to review, although a probe reads it as an offset. A shift beyond the references'
+ // whole range, another supported mechanism and any further evidence keep it a problem.
+ const full=(column,more={})=>({observation:{column,check:'distribution_shift'},also:[],severe:false,supported:[{mechanism:'calibration_offset'}],...more});
+ const model=(...findings)=>({findings,inFile:[{column:'z',check:'flatline',also:[]}],count:findings.length+1,problems:findings.length+1,changes:0});
+ const counts=(m,saved)=>{S.saWithin({...r,model:m},saved);return [m.problems,m.changes,m.findings.map(c=>S.saIsChange(c))];};
+ assert.deepEqual(counts(model(full('h'),full('t'))),[2,1,[true,false]]);
+ assert.deepEqual(counts(model(full('h',{severe:true}),full('p',{supported:[{mechanism:'unit_change'}]}))),[3,0,[false,false]]);
+ assert.deepEqual(counts(model(full('h',{also:['level_shift']}))),[2,0,[false]]);
+ // A reopened analysis keeps the numbers it was saved with.
+ assert.deepEqual(counts(model(full('h')),1),[1,1,[true]]);
+ assert.deepEqual(counts(model(full('h')),2),[2,0,[false]]);
+ // Sensors that no longer fit together with none singled out: one change, unless something else names one of them.
+ const twin=(isolated,...departs)=>({twin:{isolated,sensors:['a','b','c'].map(sensor=>({sensor,status:departs.includes(sensor)?'departs':'agrees'}))}}),none={findings:[],inFile:[]};
+ assert.deepEqual(S.saTwinUnclear(twin(null,'a','b'),none,[]),['a','b']);
+ for(const [x,m,moved] of [[twin('a','a','b'),none,[]],[twin(null,'a'),none,[]],[twin(null),none,[]],[twin(null,'a','b'),none,['b']],[twin(null,'a','b'),{findings:[shift('a')],inFile:[]},[]],[{},none,[]]])
+  assert.deepEqual(S.saTwinUnclear(x,m,moved),[]);
+ // A reopened analysis says what its history row says.
+ assert.deepEqual(S.saTwinUnclear({...twin(null,'a','b'),reopened:true,summary:{}},none,[]),[]);
+ assert.deepEqual(S.saTwinUnclear({reopened:true,summary:{unfit:['a','b']}},none,[]),['a','b']);
+ // The references' range spans all files: two files at different levels cover more together than each alone.
+ const file=(min,max)=>({columns:[{name:'h',role:'numeric',min,max}],findings:[],records:400});
+ assert.equal(S.saRefRates([file(1,2),file(5,6.5)])['range|h'],5.5);
+ assert.equal(S.saRefRates([file(1,2)])['range|h'],1);
  console.log('reference variation lines verified.');
 }
 {// Few references: said only next to findings, never for a clean result or a built-in example.
@@ -841,6 +867,13 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.snEntryWith(labels,'new',[{kind:'at_most',other:'b',tolerance:0}]).label,'');
  assert.deepEqual(S.snRuleList(labels).map(i=>[i.column,i.index,i.rule.kind]),[['a',0,'at_most'],['b',0,'moves_with']]);
  assert.deepEqual(S.snRuleList({x:{label:'X'}}),[]);
+ // The same rule is not added a second time, whatever the order of its keys; another number or mode is another rule.
+ const kept=[{when:{settle:6,column:'p',below:0.5},max:0.8,kind:'range'}],again=S.snRuleFrom({sensor:'f',kind:'range',min:'',max:'0,8',when:'p',side:'below',above:'0,5',settle:'6'}).rule;
+ assert.equal(S.snRuleKnown(kept,again),true);
+ assert.equal(S.snRuleKnown(kept,{...again,max:0.9}),false);
+ assert.equal(S.snRuleKnown(kept,{...again,when:{...again.when,settle:5}}),false);
+ assert.equal(S.snRuleKnown(undefined,again),false);
+ assert.ok(t('sn.rule.known')!=='sn.rule.known');
  console.log('rules between sensors verified');
 }
 

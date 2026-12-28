@@ -74,7 +74,9 @@ def _clip(values):
     spike stands out from its neighbours and is clipped, while a step or a drift moves the running median with it and
     is kept. (A global median would clip the shorter side of a large step.)"""
     n, half = len(values), CLIP_WINDOW // 2
-    local = [median(values[max(0, i - half):i + half + 1]) for i in range(n)]
+    # The middle of an odd window is its median; only the ends of the series have a shorter window.
+    local = [sorted(values[i - half:i + half + 1])[half] if half <= i < n - half
+             else median(values[max(0, i - half):i + half + 1]) for i in range(n)]
     spread = MAD_SCALE * median(abs(v - m) for v, m in zip(values, local))
     if spread == 0:
         return list(values)
@@ -117,7 +119,8 @@ def _side_change_bound(xs, values):
 
 
 def _step_sse(values, k):
-    return math.fsum(math.fsum((v - fmean(part)) ** 2 for v in part) for part in (values[:k], values[k:]))
+    sides = [(part, fmean(part)) for part in (values[:k], values[k:])]
+    return math.fsum(math.fsum((v - mean) ** 2 for v in part) for part, mean in sides)
 
 
 def _wave(xs, values, period):
@@ -158,21 +161,12 @@ def _joint_flat(xs, values, k, period, rounds=20):
     return _clip(rest)
 
 
-def _period(references, column, clock):
-    """The cycle length (in sampling intervals) of ``column`` in the healthy references: the median period over the
-    reference files when at least half of them are seasonal (``changepoint.seasonal_period``), else None."""
-    periods, tried = [], 0
-    for header, rows in references:
-        if column not in header:
-            continue
-        points, _, _, xs = _series(header, rows, column, clock)
-        if len(points) < MIN_VALUES:
-            continue
-        tried += 1
-        found = seasonal_period(xs[:PERIOD_VALUES], [v for _, v in points][:PERIOD_VALUES])["period"]
-        if found is not None:
-            periods.append(found)
-    return median(periods) if periods and 2 * len(periods) >= tried else None
+def _period(references):
+    """The cycle length (in sampling intervals) of a sensor in the healthy references (``[(xs, values)]``): the median
+    period over the files when at least half of them are seasonal (``changepoint.seasonal_period``), else None."""
+    found = [seasonal_period(xs[:PERIOD_VALUES], values[:PERIOD_VALUES])["period"] for xs, values in references]
+    periods = [p for p in found if p is not None]
+    return median(periods) if periods and 2 * len(periods) >= len(found) else None
 
 
 def _period_check(xs, values, found, period):
@@ -198,27 +192,52 @@ def _segment(points):
             "records": [points[0][0] + 1, points[-1][0] + 1], "count": len(values)}
 
 
-def _series(header, rows, column, clock):
+def _stamps(header, rows, clock):
+    """The parsed timestamp of every record (None where there is none), or None without a time column."""
+    if clock not in header:
+        return None
+    t = header.index(clock)
+    return [parse_timestamp(row[t].strip()) if t < len(row) else None for row in rows]
+
+
+def _placed(stamps):
+    """``(order, elapsed)`` of the records by time, the elapsed time in median intervals (None without a step), or None
+    when a record has no timestamp or only some have a time zone."""
+    if not stamps or not all(s is not None for s in stamps) or len({s.tzinfo is not None for s in stamps}) != 1:
+        return None
+    order = sorted(range(len(stamps)), key=lambda k: stamps[k])
+    ordered = [stamps[k] for k in order]
+    steps = [d for d in ((b - a).total_seconds() for a, b in zip(ordered, ordered[1:])) if d > 0]
+    unit = median(steps) if steps else None
+    return order, [(s - ordered[0]).total_seconds() / unit for s in ordered] if steps else None
+
+
+def _clock(header, rows, clock):
+    """``(stamps, placement of all records)`` for ``_series``, once for all columns of a file."""
+    stamps = _stamps(header, rows, clock)
+    return stamps, None if stamps is None else _placed(stamps)
+
+
+def _series(header, rows, column, clock, times=None):
     """``([(record index, value)], stamps, order, xs)``: in time order when every used record has a timestamp, else in
     record order. ``xs`` places each value in time (elapsed seconds over the median interval) or at its record
-    index, so a missing or inserted record does not shift the phase of a cycle."""
+    index, so a missing or inserted record does not shift the phase of a cycle. ``times`` is ``_clock`` of the file,
+    for a caller that reads several of its columns."""
     j = header.index(column)
-    t = header.index(clock) if clock in header else None
-    points, stamps = [], []
+    parsed, placed = _clock(header, rows, clock) if times is None else times
+    points = []
     for i, row in enumerate(rows):
         cell = row[j].strip() if j < len(row) else ""
-        if kind_of(cell) not in ("integer", "decimal"):
-            continue
-        points.append((i, float(cell)))
-        stamps.append(parse_timestamp(row[t].strip()) if t is not None and t < len(row) else None)
-    timed = bool(points) and all(s is not None for s in stamps) and len({s.tzinfo is not None for s in stamps}) == 1
-    if timed:
-        order = sorted(range(len(points)), key=lambda k: stamps[k])
+        if kind_of(cell) in ("integer", "decimal"):
+            points.append((i, float(cell)))
+    stamps = [None] * len(points) if parsed is None else [parsed[i] for i, _ in points]
+    if len(points) < len(rows):  # some records have no value here: the others are placed on their own
+        placed = _placed(stamps)
+    if placed is not None:
+        order, elapsed = placed
         points, stamps = [points[k] for k in order], [stamps[k] for k in order]
-        steps = [d for d in ((b - a).total_seconds() for a, b in zip(stamps, stamps[1:])) if d > 0]
-        if steps:
-            unit = median(steps)
-            return points, stamps, "timestamps", [(s - stamps[0]).total_seconds() / unit for s in stamps]
+        if elapsed is not None:
+            return points, stamps, "timestamps", elapsed
     return points, [None] * len(points), "records", [float(i) for i, _ in points]
 
 
@@ -232,16 +251,12 @@ def _evidence(value, threshold, ceiling, period_check="none"):
     return "strong" if value > REFERENCE_MARGIN * ceiling else "within_reference"
 
 
-def _ceilings(references, column, clock, ref_sd, period):
-    """Largest split statistic and absolute drift (reference sd) over the reference files, or None without them."""
+def _ceilings(references, ref_sd, period):
+    """Largest split statistic and absolute drift (reference sd) over the reference files (``[(xs, values)]``), or
+    None without them."""
     statistics, drifts = [], []
-    for header, rows in references:
-        if column not in header:
-            continue
-        points, _, _, xs = _series(header, rows, column, clock)
-        if len(points) < MIN_VALUES:
-            continue
-        found, slope, _, _ = _measure(xs, [v for _, v in points], period)
+    for xs, values in references:
+        found, slope, _, _ = _measure(xs, values, period)
         statistics.append(found["statistic"] if found else 0.0)
         drifts.append(abs(slope * (xs[-1] - xs[0])) / ref_sd if slope is not None else 0.0)
     return (max(statistics), max(drifts)) if statistics else (None, None)
@@ -252,10 +267,11 @@ def describe(baseline, payload, references=()):
     header, rows = read_table(payload)
     parsed_refs = [read_table(r) for r in references]
     clock = baseline.get("time_column")
+    times, ref_times = _clock(header, rows, clock), [_clock(h, r, clock) for h, r in parsed_refs]
     columns, skipped = [], []
     for column in [n for n in header if n in baseline["numeric"]][:MAX_COLUMNS]:
         ref_sd = baseline["numeric"][column]["sd"]
-        points, stamps, order, xs = _series(header, rows, column, clock)
+        points, stamps, order, xs = _series(header, rows, column, clock, times)
         values = [v for _, v in points]
         if len(values) < MIN_VALUES:
             skipped.append({"column": column, "reason": "too_few_values"})
@@ -263,12 +279,14 @@ def describe(baseline, payload, references=()):
         if not ref_sd:
             skipped.append({"column": column, "reason": "constant_reference"})
             continue
-        period = _period(parsed_refs, column, clock)
+        healthy = [_series(h, r, column, clock, t) for (h, r), t in zip(parsed_refs, ref_times) if column in h]
+        healthy = [(ref_xs, [v for _, v in ref_points]) for ref_points, _, _, ref_xs in healthy if len(ref_points) >= MIN_VALUES]
+        period = _period(healthy)
         found, slope, shape, flat = _measure(xs, values, period)
         quarter = len(flat) // 4
         quarters = [_r(fmean(flat[q * quarter:(q + 1) * quarter if q < 3 else len(flat)])) for q in range(4)]
         checked = _period_check(xs, values, found, period)
-        stat_ceiling, drift_ceiling = _ceilings(parsed_refs, column, clock, ref_sd, period)
+        stat_ceiling, drift_ceiling = _ceilings(healthy, ref_sd, period)
         change = None
         if found is not None:
             k = found["index"]

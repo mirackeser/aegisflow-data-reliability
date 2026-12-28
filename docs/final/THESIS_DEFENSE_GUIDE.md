@@ -28,11 +28,15 @@ bir sistem.
 **Neden derin öğrenme değil?** Etiketli fabrika verisi yok (SKAB küçük bir deney düzeneğidir); olmayan veriyle model eğitmek sahte başarı üretir.
 Kural tabanlı çekirdek açıklanabilir ve test edilebilir; her eşiğin gerekçesi kodda yazılıdır.
 
-**Gerçek veride doğruluk nedir?** Etiketli tek gerçek veride (SKAB, bir su devresi) sistem arızalı pencereyi sağlamdan
-ayıramadı: 33 arızalı pencerenin 33'ünü, 32 sağlam pencerenin de 32'sini işaretledi. 3-sigma 31 ve 14'te kaldı. Nedeni,
-sağlam sürecin de yavaşça kaymasıdır. AegisFlow "dağılım aynı mı?" diye sorar ve burada doğru cevap "hayır"dır. Yani uyarı
-"farklı" demektir, "arızalı" demek değildir. Sonuçtan sonra hiçbir kural değiştirilmedi
-(`docs/evaluation/real-data-skab.md`). UCI Air Quality verisinde ise arıza etiketi yok. Orada
+**Gerçek veride doğruluk nedir?** Etiketli tek gerçek veri SKAB'dır (bir su devresi).
+Beş sağlam deney referans verildiğinde sayfa 33 arızalı pencerenin 25'inde, 33 sağlam pencerenin de 8'inde "sorun" diyor;
+3-sigma 21 ve 7'de kalıyor. İlk ölçümde bu sayılar 32 ve 18'di. Neden sağlam pencere de işaretleniyor? Çünkü sağlam süreç de
+yavaşça kayıyor. İki şey düzeltildi: referansların kendi arasında da görülen fark artık "sorun" değil "incelenecek değişim"
+sayılıyor ve referans aralığı tek dosyadan değil bütün dosyalardan hesaplanıyor (bu bir hataydı). Bedeli de ölçüldü:
+üretilmiş 390 arızanın 15'i "Sorunlar"dan "İncelenecek değişimler"e geçti (`docs/evaluation/moving-process.md`).
+Sensörler referanslardaki gibi birlikte hareket ettiyse ya da saatine, moduna göre olağan seviyedeyse aynı kural işler. Hiç
+görülmemiş üretilmiş dosyalarda yalnız sürecin değiştiği 30 dosyadan "sorun" denenler 18'den 0'a indi.
+UCI Air Quality verisinde ise arıza etiketi yok. Orada
 yalnızca değiştirilmemiş pencerelerde yöntemlerin ne sıklıkta uyarı verdiği ve yerleştirilen hataların bulunup bulunmadığı
 ölçüldü. 27 Aralık'ta sensör ikizi ve öteki ek sorularla tekrarlandı: 120 hatanın 94'ü bulundu (ek sorular olmadan 90),
 hiçbir hata gizlenmedi. Değiştirilmemiş pencerelerdeki işaretler ise çok az azaldı (121'den 118'e). Küçük boşluk kuralı
@@ -65,9 +69,10 @@ onayı bekler. Ölçüm: `docs/evaluation/correction-size.md`.
 **Model ne işe yarıyor?** Bulgu üretmez. Yalnızca planı sözcüklere döker ve olası açıklamaları önerir. Model kapalıyken
 sonuç aynıdır, yalnızca öneri metinleri yoktur.
 
-**Sınırlamalar?** `docs/final/KNOWN_LIMITATIONS.md`. En önemlileri: düzensiz zaman damgası yakalanmıyor, küçük kaymalar
-gürültülü döngüde yerini bulamayabiliyor, yalnızca iki mekanizma (kalibrasyon kayması ve 10'un kuvveti birim hatası)
-düzeltiliyor ve fabrika verisi yok.
+**Sınırlamalar?** `docs/final/KNOWN_LIMITATIONS.md`. En önemlileri: zaman adımlarındaki küçük düzensizlik
+yakalanmıyor (en az 5 adımın, olağan adımdan en az yüzde 40 sapması gerekir), küçük kaymalar gürültülü döngüde
+yerini bulamayabiliyor, yalnızca iki mekanizma (kalibrasyon kayması ve 10'un kuvveti birim hatası) düzeltiliyor ve
+fabrika verisi yok.
 
 ## Sunum sırası (önerilen)
 

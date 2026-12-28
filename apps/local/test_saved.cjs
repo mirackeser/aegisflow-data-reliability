@@ -144,6 +144,7 @@ console.log('history and saved-analysis core verified.');
  assert.deepEqual(V.svStateText({state:'consistent',findings:0,problems:0,twin:'temp_c'}),{key:'sv.state.changes',params:{n:1}});
  // sensors that only their context profile showed apart count the same way, and one named by both counts once
  assert.deepEqual(V.svStateText({state:'consistent',findings:0,problems:0,twin:'temp_c',context:['temp_c','flow']}),{key:'sv.state.changes',params:{n:2}});
+ assert.deepEqual(V.svStateText({state:'consistent',findings:0,problems:0,unfit:['pump','flow']}),{key:'sv.state.changes',params:{n:1}},'a group that no longer fits together is one change');
  assert.deepEqual(V.svStateText({state:'consistent',findings:0,problems:0,context:['flow']}),{key:'sv.state.changes',params:{n:1}});
  assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:2,twin:'temp_c'}),{key:'sv.state.inconsistent',params:{n:2}});
  assert.deepEqual(V.svStateText({state:'inconsistent',findings:2,problems:0}),{key:'sv.state.changes',params:{n:2}});

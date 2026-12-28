@@ -139,5 +139,7 @@ console.log('quality strings verified.');
  const css=fs.readFileSync(path.join(__dirname,'style.css'),'utf8');
  assert.ok(css.includes("details.qua-rest>summary h2::before{content:'▸ ';color:var(--teal)}details.qua-rest[open]>summary h2::before{content:'▾ '}"));
  assert.match(STRINGS['qua.rest.x'][0],/^\{n\} evaluations: /);assert.match(STRINGS['qua.rest.x'][1],/^\{n\} değerlendirme: /);
+ // Inside a tile the rate takes the tile's width; its table minimum is wider than a tile and ran over the edge.
+ assert.match(css,/\.qua-rate\{display:grid;gap:4px;min-width:11rem\}\.qua-tile \.qua-rate\{min-width:0\}/);
  console.log('folded rest of the system verified.');
 }

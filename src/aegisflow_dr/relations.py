@@ -35,7 +35,8 @@ measurement, and are not tuned on evaluation output. The files are only read.
 import math
 
 from .pipeline import InputRejected
-from .sensor_team import BROKEN, MAX_SENSORS, MIN_PAIR_VALUES, RELATED, _number, _numeric_columns, _table, _times
+from .sensor_team import (BROKEN, MAX_SENSORS, MIN_PAIR_VALUES, RELATED, _Columns, _numeric_columns, _series, _table,
+                          _times)
 
 VERSION = "relations-v2"
 WINDOW, STEP_SHARE, MAX_WINDOWS, STABLE, PERSIST, LISTED = 60, 0.5, 200, 0.8, 2, 20
@@ -45,10 +46,6 @@ MAX_RULES, MAX_NAME, MAX_WAIT = 50, 120, 1000
 # longer than GAP times the usual interval is a gap in the records, not a change from one record to the next.
 BEFORE, BEFORE_MIN, GAP = 5, 3, 1.5
 EXACT = 1e-9  # a value on its limit is not beyond it, whatever the rounding of a subtraction
-
-
-def _series(columns, name):
-    return [_number(v) for v in columns[name]]
 
 
 def _r(xs, ys, start, end):
@@ -395,7 +392,7 @@ def describe(references, payload, labels=None):
         raise InputRejected("Sensor relations need the reference files")
     rules = rules_from(labels)
     header, _, cur = _table(payload)
-    ref_tables = [_table(reference)[2] for reference in references]
+    cur, ref_tables = _Columns(cur), [_Columns(_table(reference)[2]) for reference in references]
     lengths = [len(next(iter(t.values()), ())) for t in ref_tables]
     size = window_size(max(lengths))
     shared = [n for n in _numeric_columns(header, cur) if all(n in t for t in ref_tables)][:MAX_SENSORS]

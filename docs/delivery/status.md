@@ -1369,3 +1369,31 @@ code before anything changed.
   hypothesis in every case (v1 66.7% to 100%, v2 61.5% to 100% on development), and the loop no longer misattributes
   the unmodelled amplitude change (v1 52.4% to 0%, v2 42.3% to 0% on development). The one v2 held-out A29 timeout
   of the old recording did not recur.
+
+## Increment 106 — large files are analysed in about a minute again (2026-12-28)
+
+- **Found by measuring the largest allowed files again.** The evidence layers added since increment 92 had made them
+  slow: five references and a new file of 23,192 rows × 40 columns gave no result within 8 minutes, and A21 ran into its
+  time limit. Files of a few hundred records hid this.
+- **Three causes, no rule changed.** The search for a sensor's cycle and for its change point fitted every candidate
+  exactly; now a cheaper formula ranks them and only those that rounding could make the best are fitted exactly
+  (`changepoint.SCREEN`). The timestamps of a file were read and sorted again for every sensor. The relation checks
+  turned the same cells into numbers again for every pair and lag.
+- **Same results.** Old and new code gave the same output, character for character, for 800 change-point records (160 of
+  them whole files) and for the relations, twin, usual level and cross-sensor checks of 50 generated file sets.
+  `tests/test_changepoint.py` keeps a full search and compares it with the fast one to the last digit.
+- **Measured** as in increment 92 (generated files, ×10 unit error in the second half of one sensor, local model on), from
+  the requests the page sends to their answers:
+
+  | Files | Result | Agent workflow | Workbench peak memory |
+  | --- | --- | --- | --- |
+  | 3 references + new file, 10,080 rows × 10 columns (0.9 MB each) | 10.6 s | 21.3 s | 335 MB |
+  | 5 references + new file, 100,000 rows × 4 columns (4.5 MB each) | 35.6 s | 38.9 s | 1292 MB |
+  | 5 references + new file, 23,192 rows × 40 columns (5.0 MB each) | 58.6 s | 72.1 s | 1622 MB |
+
+- **Still slower than increment 92** (17.3 s and 835 MB for the last row), because the page now also computes the added
+  evidence layers before it shows the result. The goal of 30 seconds for the largest files is not met.
+- **The real-data card on the Quality page is current again.** The UCI trial had last been measured before the small-gap
+  rule. Run again at the three sensitivities: 103 of 120 planted faults found at normal instead of 106 (97 instead of 100
+  under "Problems"). Only planted dropouts changed, 19 to 16 of 20; the reason is in
+  `docs/evaluation/real-data-uci-air-quality.md`.

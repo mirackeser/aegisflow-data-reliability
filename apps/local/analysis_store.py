@@ -65,10 +65,10 @@ def _number(value):
 def _summary(value):
     # ``problems`` (definite problems, the rest being changes to review), ``mismatch`` (no data column in common with
     # the reference) and ``signature`` (what the engine found, for finding earlier judged analyses, ``aegisflow_dr.cases``)
-    # are optional: analyses saved before them lack them. So is ``twin``, the one sensor that only the sensor twin singled
-    # out, and ``context``, the sensors that only their context profile (hour, weekday, mode) shows apart: the history
-    # then shows a change to review.
-    if type(value) is not dict or set(value) - {"problems", "mismatch", "signature", "twin", "context"} != {"state", "findings", "records", "columns"}:
+    # are optional: analyses saved before them lack them. So are ``twin``, the one sensor that only the sensor twin singled
+    # out, ``context``, the sensors that only their context profile (hour, weekday, mode) shows apart, and ``unfit``, the
+    # sensors that no longer fit together with none of them singled out: the history then shows a change to review.
+    if type(value) is not dict or set(value) - {"problems", "mismatch", "signature", "twin", "context", "unfit"} != {"state", "findings", "records", "columns"}:
         raise InputRejected("The summary is malformed")
     if value["state"] not in STATES:
         raise InputRejected("Unknown analysis state")
@@ -104,12 +104,14 @@ def _summary(value):
         raise InputRejected("The summary signature is malformed")
     if "twin" in value and value["twin"] not in [item["name"] for item in out]:
         raise InputRejected("The summary names an unknown sensor")
-    if "context" in value:
-        names = value["context"]
+    for key in ("context", "unfit"):
+        if key not in value:
+            continue
+        names = value[key]
         if (type(names) is not list or not names or not all(type(n) is str for n in names) or len(set(names)) != len(names)
                 or not set(names) <= {item["name"] for item in out}):
             raise InputRejected("The summary names an unknown sensor")
-    for key in ("problems", "mismatch", "signature", "twin", "context"):
+    for key in ("problems", "mismatch", "signature", "twin", "context", "unfit"):
         if key in value:
             summary[key] = value[key]
     return summary
