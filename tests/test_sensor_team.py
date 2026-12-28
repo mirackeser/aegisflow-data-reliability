@@ -132,6 +132,16 @@ class Duties(unittest.TestCase):
         with self.assertRaises(InputRejected):
             S.cross_sensor([REFERENCE, b"ts,other\n2026-01-01T00:00:00,1\n"], REFERENCE)
 
+    def test_cross_sensor_reads_each_cell_once_for_all_pairs_and_lags(self):
+        with mock.patch.object(S, "_number", wraps=S._number) as read:
+            S.cross_sensor([REFERENCE], sensor_csv())
+        # 300 records: four columns to find the sensors, then three sensors of the new file, the pooled references and
+        # the one reference file. Reading them again for every pair and lag took more than 100,000.
+        self.assertLessEqual(read.call_count, 300 * (4 + 3 * 3))
+        plain = {"a": ["1", "", "x", "2.5"]}
+        self.assertEqual(S._series(plain, "a"), [1.0, None, None, 2.5])
+        self.assertEqual(plain, {"a": ["1", "", "x", "2.5"]})
+
     def test_corrections_sandbox_and_regression(self):
         for payload, operation in ((sensor_csv(scale=10), "divide"), (sensor_csv(offset=3), "subtract")):
             profile = profile_csv(payload)

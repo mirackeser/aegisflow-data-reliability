@@ -141,6 +141,8 @@ What the system does not do, or does not do well, as measured or as built. Numbe
 
 ## Product
 
+- Large files take time: 11 s for a week of minute readings from nine sensors with three references, 59 s and 1.6 GB of
+  memory for the largest allowed files (five references of 5 MB and 40 columns). The goal of 30 s is not met there.
 - Folder watching works only while the page is open.
 - Saved references are stored as base64 text with owner-only file permissions; they are not encrypted.
 - Uploaded files get no freshness check (the check-time field was removed on 2026-12-20).

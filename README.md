@@ -46,8 +46,9 @@ The page opens at `http://127.0.0.1:8765/analyze`. The local model is optional: 
 
 Each file may have at most 100,000 data rows and 40 columns, and at most 5 MB both as uploaded and once converted to
 CSV. The page shows these limits under the upload area. In the largest case measured (five references and a new file
-of 5 MB each, 40 columns), the result took 17 seconds, the agent workflow 30 seconds, and the workbench used at most
-835 MB of memory; the measurements are in [docs/delivery/status.md](docs/delivery/status.md), increment 92.
+of 5 MB each, 40 columns), the result took 59 seconds, the agent workflow 72 seconds, and the workbench used at most
+1.6 GB of memory. A week of minute readings from nine sensors with three references took 11 seconds. The measurements
+are in [docs/delivery/status.md](docs/delivery/status.md), increment 106.
 
 Tests (each suite on its own):
 

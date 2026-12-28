@@ -244,6 +244,26 @@ class Branches(unittest.TestCase):
         points, stamps, order, xs = G._series(header, rows, "v", "ts")
         self.assertEqual((order, xs, stamps), ("records", [0.0, 1.0, 2.0, 3.0, 4.0], [None] * 5))
 
+    def test_records_are_placed_in_time_only_when_every_used_one_has_a_stamp(self):
+        header, day = ["ts", "v", "w"], "2026-01-01T00:0%d:00"
+        rows = [[day % 2, "3", "30"], [day % 0, "1", "10"], ["?", "2", ""], [day % 4, "5", "50"]]
+        clock = G._clock(header, rows, "ts")
+        self.assertEqual(G._series(header, rows, "v", "ts", clock), ([(0, 3.0), (1, 1.0), (2, 2.0), (3, 5.0)], [None] * 4,
+                                                                     "records", [0.0, 1.0, 2.0, 3.0]))
+        points, stamps, order, xs = G._series(header, rows, "w", "ts", clock)  # the record without a stamp has no value
+        self.assertEqual((points, order, xs), ([(1, 10.0), (0, 30.0), (3, 50.0)], "timestamps", [0.0, 1.0, 2.0]))
+        self.assertEqual([s.minute for s in stamps], [0, 2, 4])
+        self.assertEqual(G._series(header, rows, "w", "ts"), (points, stamps, order, xs))
+        self.assertEqual(G._series(header, rows, "w", None)[2:], ("records", [0.0, 1.0, 3.0]))
+
+    def test_the_times_of_a_file_are_sorted_once_for_all_its_sensors(self):
+        payload = table(noise(8), other=noise(9))
+        references = [table(noise(s), other=noise(s + 50)) for s in (1, 2, 3)]
+        with mock.patch.object(G, "_placed", wraps=G._placed) as placed:
+            found = G.describe(build_baseline(references), payload, references)
+        self.assertEqual([c["column"] for c in found["columns"]], ["temp_c", "flow_lpm"])
+        self.assertEqual(placed.call_count, 4)  # one per file, not one per sensor
+
     def test_the_joint_fit_stops_after_its_rounds(self):
         xs = [float(i) for i in range(48)]
         values = [math.sin(2 * math.pi * x / 24) + (2.0 if x >= 24 else 0.0) for x in xs]
