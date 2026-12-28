@@ -905,3 +905,32 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saKeep({codes:[]},r,40),{codes:[]},'too large: saved without the evidence');
  assert.deepEqual(S.saEvidence(kept.evidence),S.saEvidence(r),'reopened: the same evidence');
 }
+
+// ---------- the suggested verdict ----------
+{const base={refHeader:['ts','temp_c','pressure_kpa'],curHeader:['ts','temp_c','pressure_kpa'],profile:{columns:[{name:'ts',role:'timestamp'}]}};
+ const of=(observations,hypotheses,findings=[],extra={})=>({...base,model:S.saModel(cmp(findings,[]),rec(observations,hypotheses)),...extra});
+ const advice=(...a)=>{const x=S.saAdvice(of(...a));return x&&[x.verdict,x.why,x.next];};
+ assert.equal(S.saAdvice(of([],[])),null,'nothing to decide on a clean file');
+ assert.deepEqual(advice([obsShift],[supportedUnit],[shift]),['confirmed','fault','sa.do.distribution_shift']);
+ assert.deepEqual(S.saAdvice(of([obsShift],[supportedUnit],[shift])).params,{mechanism:'unit_change',column:'pressure_kpa'});
+ const empty={check:'empty_rate_change',column:'temp_c',detail:{}};
+ assert.deepEqual(advice([{id:'obs-1',source:'baseline',check:'empty_rate_change',column:'temp_c'}],[],[empty]),['confirmed','definite','sa.do.empty_rate_change']);
+ // a shift that no fault explains is a change to review: to be checked, never called a real problem
+ assert.deepEqual(advice([obsShift],[openGenuine],[shift]),['checking','changes','evidence']);
+ assert.deepEqual(advice([obsShift],[hyp('hyp-9','genuine_change','supported')],[shift]),['checking','changes','evidence']);
+ // the same shift at the usual level of its operating mode, and when the sensors moved together
+ assert.deepEqual(advice([obsShift],[openGenuine],[shift],{profiles:{sensors:[{sensor:'pressure_kpa',status:'agrees',contexts:['hour']}]}}),['false_alarm','context','sa.do.context.same']);
+ assert.deepEqual(advice([obsShift],[openGenuine],[shift],{twin:{sensors:[{sensor:'pressure_kpa',status:'agrees'}]}}),['checking','together','sa.do.together']);
+ // evidence without a finding, and a file with other columns
+ assert.deepEqual(S.saAdvice(of([],[]),[{a:'x',b:'y'}]),{verdict:'checking',why:'evidence',params:{list:['y']},next:'sa.do.lag'});
+ assert.deepEqual(S.saAdvice({...of([],[]),twin:{isolated:'temp_c',sensors:[{sensor:'temp_c',status:'departs'}]}})?.params,{list:['temp_c']});
+ assert.deepEqual([S.saAdvice(of([],[]),[{a:'x',b:'y'}]).verdict,S.saAdvice({...of([obsShift],[supportedUnit],[shift]),curHeader:['ts','other']})],['checking',null]);
+ for(const why of ['fault','definite','large','context','together','changes','evidence'])assert.ok(STRINGS['rv.adv.why.'+why],why);
+ for(const v of ['confirmed','false_alarm','checking'])assert.ok(STRINGS['rv.adv.unless.'+v],v);
+}
+// A reopened analysis has no files: asking the model again must not start, and must not overwrite the saved comment.
+assert.deepEqual(['busy_end','error','unavailable','done','running'].map(state=>S.saAskAgain({state})),[true,true,true,false,false]);
+{const src=require('node:fs').readFileSync(__dirname+'/sensor.js','utf8');
+ assert.match(src,/async function saAsk[^]{0,300}if\(!runId&&!saResult\?\.body\?\.csv_b64\)return;/);
+ assert.match(src,/saAskAgain\(c\)\?\(saResult\?\.body\?\.csv_b64\?/);
+}
