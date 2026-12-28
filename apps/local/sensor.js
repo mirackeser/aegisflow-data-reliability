@@ -267,6 +267,7 @@ function saComment(detail,expect=null){
   agreed:model.compared?.agreed||[],modelOnly:model.compared?.modelOnly||[]};
 }
 // The model reads only the differences from the reference; in-file problems come from fixed rules.
+const saAskAgain=c=>['busy_end','error','unavailable'].includes(c.state);
 const saCommentKey=(comment,inFile=0)=>comment.state==='not_asked'&&inFile?'sa.ai.not_asked_file':'sa.ai.'+comment.state;
 // The page brief's two live answers: keys and raw parameters.
 function saBrief(c){
@@ -515,7 +516,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saWithin,saTwinUnclear,saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKnown,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saAdvice,saAskAgain,saWithin,saTwinUnclear,saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKnown,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1103,22 +1104,58 @@ function saReviewFor(r){
  if(saReviewDraft?.id!==r.savedId){saReviewDraft={id:r.savedId,verdict:r.review?.verdict||null,note:r.review?.note||''};saReviewMessage='';}
  return saReviewDraft;
 }
+// The verdict the evidence speaks for, with its reason, the next step and what would change it: {verdict, why, params,
+// next} as text keys, or null when there is nothing to decide. Fixed rules on the findings shown, not the local model,
+// and never chosen for the person. A definite data error or a supported fault explanation suggests a real problem; a
+// file that only covers other hours or modes, each at its usual level, a false alarm; everything else has to be checked.
+function saAdvice(r,lags=[]){
+ const m=r.model;
+ if(saNoCommon(r))return null;
+ const cards=[...m.findings,...m.inFile],check=c=>c.observation?.check||c.check,column=c=>c.observation?.column||c.column||null;
+ if(!cards.length){
+  // In the order of the sentence under the title, so both name the same sensor.
+  const moved=saSegmentOnlyColumns(r,m),odd=saTwinOnly(r,m,moved),groups=[['segments',moved],['lag',lags.map(p=>p.b)],['twin',odd?[odd]:[]],['context',saContextOnly(r,m,moved)],['unfit',saTwinUnclear(r,m,moved)]];
+  const [next,list]=groups.find(([,names])=>names.length)||[];
+  return next?{verdict:'checking',why:'evidence',params:{list},next:'sa.do.'+next}:null;
+ }
+ const problems=cards.filter(c=>!saIsChange(c)),fault=c=>(c.supported||[]).find(hp=>hp.mechanism!=='genuine_change');
+ const definite=problems.find(c=>[check(c),...(c.also||[])].some(x=>!SA_CHANGES.includes(x)));
+ const explained=problems.find(fault);
+ if(explained)return {verdict:'confirmed',why:'fault',params:{mechanism:fault(explained).mechanism,column:column(explained)},next:saNextAction(m)};
+ if(definite)return {verdict:'confirmed',why:'definite',params:{check:check(definite),column:column(definite)},next:saNextAction(m)};
+ if(problems.length)return {verdict:'checking',why:'large',params:{column:column(problems[0])},next:saNextAction(m)};
+ const same=saSameContext(r,m),usual=[...same.sensors,...same.modes];
+ if(same.sensors.length&&saAllTogether(r,m,usual))return {verdict:'false_alarm',why:'context',params:{},next:'sa.do.context.same'};
+ if(saAllTogether(r,m,[...usual,...saTogether(r,m)]))return {verdict:'checking',why:'together',params:{},next:'sa.do.together'};
+ return {verdict:'checking',why:'changes',params:{},next:'evidence'};
+}
+function saAdviceBox(a){
+ const name=a.params.column?snName(a.params.column):'',what=a.params.mechanism?t('hy.mech.'+a.params.mechanism):a.params.check?saAdviceCheck(a.params.check):'';
+ return h('div',{class:'rv-advice '+a.verdict,id:'rv-advice'},
+  h('p',{class:'rv-advice-t'},h('span',{text:t('rv.adv.title')}),chip(t('rv.'+a.verdict),RV_TONE[a.verdict])),
+  h('p',{},h('strong',{text:t('rv.adv.why')}),h('span',{text:' '+t('rv.adv.why.'+a.why,{what:what+(name?' · '+name:''),column:name,list:(a.params.list||[]).map(snName).join(', ')})})),
+  h('p',{},h('strong',{text:t('rv.adv.next')}),h('span',{text:' '+t(a.next==='evidence'?'rv.adv.next.evidence':a.next,{list:(a.params.list||[]).map(snName).join(', ')})})),
+  h('p',{},h('strong',{text:t('rv.adv.unless')}),h('span',{text:' '+t('rv.adv.unless.'+a.verdict)})),
+  h('p',{class:'hint',text:t('rv.adv.x')}));
+}
+const saAdviceCheck=check=>STRINGS['bl.check.'+check]?t('bl.check.'+check):tt('pf.check.'+check,check);
 function saReviewPanel(r){
  const rv=r.review;
  // A file that could not be compared with the reference (A4) has nothing to decide on: no verdict is asked for.
  if(!r.savedId||saPrinting&&!rv||r.summary?.mismatch&&!rv)return h('div',{id:'sa-review',hidden:true});
  if(saPrinting)return h('section',{class:'panel sa-review',id:'sa-review'},h('h2',{text:t('rv.title')}),
   h('p',{text:t('rv.print',{verdict:t('rv.'+rv.verdict),at:when(rv.at)})}),rv.note?h('p',{class:'rv-quote',text:rv.note}):null);
- const d=saReviewFor(r);
+ const d=saReviewFor(r),advice=saAdvice(r,r.reopened?[]:saLagItems(afRun?.record));
  return h('section',{class:'panel sa-review',id:'sa-review','aria-labelledby':'sa-review-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-review-title',text:t('rv.title')}),
    rv?chip(t('rv.'+rv.verdict),RV_TONE[rv.verdict]):chip(t('rv.none'),r.model.count?'warn':'muted')),
   h('p',{class:'hint',text:t('rv.x')}),
+  advice?saAdviceBox(advice):null,
   h('form',{class:'rv-form',onsubmit:e=>{e.preventDefault();saReviewSave(r,false);}},
    h('div',{class:'rv-choices',role:'group','aria-label':t('rv.choose')},SA_REVIEWS.map(v=>
     h('button',{type:'button',class:'rv-choice '+v+(d.verdict===v?' on':''),'aria-pressed':d.verdict===v?'true':'false',
      onclick:()=>{d.verdict=d.verdict===v?null:v;saReviewMessage='';saReviewPaint('.rv-choice.'+v);}},
-     saIcon(RV_ICON[v]),h('span',{class:'rv-choice-t',text:t('rv.'+v)}),h('small',{text:t('rv.'+v+'.x')})))),
+     saIcon(RV_ICON[v]),h('span',{class:'rv-choice-t',text:t('rv.'+v)+(advice?.verdict===v?' · '+t('rv.adv.tag'):'')}),h('small',{text:t('rv.'+v+'.x')})))),
    h('label',{class:'rv-note-label',for:'rv-note',text:t('rv.note')}),
    h('textarea',{id:'rv-note',class:'rv-note',name:'note',maxlength:'500',rows:'3',placeholder:t('rv.note.ph'),
     oninput:e=>{d.note=e.target.value;},text:d.note}),
@@ -1163,7 +1200,9 @@ async function saOpenSaved(id){
   saAi=item.ai||{state:'not_asked'};
   navigate('/analyze');
   if(item.run_id){
-   try{const detail=await request('/api/agents/runs/'+encodeURIComponent(item.run_id));afRun={runId:item.run_id,activity:detail.activity||[],record:detail.record};}
+   try{const detail=await request('/api/agents/runs/'+encodeURIComponent(item.run_id));afRun={runId:item.run_id,activity:detail.activity||[],record:detail.record};
+    // "Ask again" on a reopened analysis used to save a failure over the comment; the stored run still has the answer.
+    if(saAi.state==='error'&&detail.record&&saResult?.savedId===id)saAi=saComment(detail);}
    catch{afRun={runId:null,activity:[],record:null,gone:true};}
    if(saResult?.savedId===id)render();  // the panel appears only now that its run is known
   }
@@ -1189,6 +1228,8 @@ function saSetAi(comment){
 let saAsking=0;
 async function saAsk(seq,runId=null){
  if(saAsking===seq||seq!==saSeq)return;
+ // A reopened analysis has no files (they are never saved): a new run cannot start, and its saved comment must stay.
+ if(!runId&&!saResult?.body?.csv_b64)return;
  saAsking=seq;
  const r=saResult,expect={sha:r.model.sha,baselineDigest:r.model.baselineDigest,asOf:r.body.as_of??null};
  let comment=null;
@@ -1859,6 +1900,9 @@ function saFixRepaint(){
  if(old&&r&&!r.reopened)old.replaceWith(saExtras(r));
  const verdict=document.getElementById('sa-verdict');
  if(verdict&&r&&!saNoCommon(r)){const focused=document.activeElement===verdict;const fresh=saVerdict(r);verdict.replaceWith(fresh);if(focused)fresh.focus();}
+ // The agents' lag evidence can change the suggestion; a person typing in the panel is not interrupted.
+ const review=document.getElementById('sa-review');
+ if(review&&r&&!review.contains(document.activeElement))review.replaceWith(saReviewPanel(r));
 }
 // A21's pairs whose lag moved, from the agent record.
 function saLagItems(record){
@@ -2072,7 +2116,7 @@ function saComments(){
      h('small',{class:'sa-ai-mark',text:t(agreed?'sa.ai.mark.agreed':'sa.ai.mark.only')}));})),
    h('p',{class:'sa-judge'},h('span',{text:t('sa.ai.judge')}),chip(t('flow.verdict.'+(c.verdict||'none')),SA_JUDGE_TONE[c.verdict]||'muted'))]:null,
   c.state==='timeout'&&c.runId?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq,c.runId)},t('sa.ai.wait'))):null,
-  c.state==='busy_end'||c.state==='error'||c.state==='unavailable'?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):null,
+  saAskAgain(c)?(saResult?.body?.csv_b64?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):h('p',{class:'hint sa-noprint',text:t('sa.ai.retry.files')})):null,
   c.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(c.runId),class:'text-link',onclick:e=>ccOpenRun(e,c.runId)},t('sa.ai.open'))):null);
 }
 function saSkipped(r){

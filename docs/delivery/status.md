@@ -1407,3 +1407,15 @@ code before anything changed.
   is not necessarily where a change starts. The supported explanation and the proposed correction were right before.
 - **Tried and not kept:** taking the wave out inside the probe. Five measurements stayed the same, but one of the recorded
   model runs no longer replayed identically, so it would need a new recording with the local model.
+
+## Increment 108 — a suggested verdict, and no "Ask again" that cannot work (2026-12-28)
+
+- **The verdict panel now suggests one of the three verdicts**, with the reason, what to do first and what would change it.
+  Fixed rules on the findings shown (`saAdvice` in `apps/local/sensor.js`), not the local model: a definite data error or a
+  supported fault explanation suggests a real problem; sensors at the usual level of their hour or operating mode a false
+  alarm; every other change has to be checked. Nothing is chosen for the person, and a clean file gets no suggestion.
+- **Tried on eleven synthetic files on the page** (the five examples and six files of `docs/demo`). How often the
+  suggestion is right has not been measured on a held-out set.
+- **"Ask again" on a reopened analysis could only fail.** A saved analysis does not keep the files, so no run could start,
+  and the failure was saved over the earlier comment. The page now says to choose the files again, and an analysis whose
+  comment was overwritten this way shows the answer of its stored run.
