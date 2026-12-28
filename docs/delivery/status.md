@@ -1393,3 +1393,7 @@ code before anything changed.
 
 - **Still slower than increment 92** (17.3 s and 835 MB for the last row), because the page now also computes the added
   evidence layers before it shows the result. The goal of 30 seconds for the largest files is not met.
+- **The real-data card on the Quality page is current again.** The UCI trial had last been measured before the small-gap
+  rule. Run again at the three sensitivities: 103 of 120 planted faults found at normal instead of 106 (97 instead of 100
+  under "Problems"). Only planted dropouts changed, 19 to 16 of 20; the reason is in
+  `docs/evaluation/real-data-uci-air-quality.md`.

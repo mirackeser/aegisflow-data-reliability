@@ -133,9 +133,9 @@ The dataset has no fault labels, so faults were planted into it, and their place
 | Stuck | 18 (17) | 19 (17) | 19 (17) |
 | Offset | 14 (11) | 13 (11) | 13 (11) |
 | Unit (×10) | 20 (20) | 19 (17) | 20 (19) |
-| Dropout | 19 (19) | 19 (19) | 19 (19) |
+| Dropout | 16 (16) | 16 (16) | 16 (16) |
 | Duplicate rows | 20 (20) | 20 (20) | 20 (20) |
-| **All** | **107 (102) / 120** | **106 (100) / 120** | **109 (103) / 120** |
+| **All** | **104 (99) / 120** | **103 (97) / 120** | **106 (100) / 120** |
 
 With the spike-size comparison switched off, normal finds 17 of the 20 spikes (16 with it on): a spike larger than the
 reference's whole range is never left uncounted.
@@ -144,23 +144,24 @@ reference's whole range is never left uncounted.
 
 | Sensitivity | All findings, median (largest) | Problems | Changes to review |
 | --- | --- | --- | --- |
-| Sensitive | 14 (32) | 5 (15) | 9 (22) |
-| Normal | 14 (32) | 5 (15) | 9 (22) |
-| Loose | 12 (30) | 5 (15) | 8 (21) |
+| Sensitive | 16 (32) | 5 (16) | 9 (22) |
+| Normal | 15 (32) | 5 (16) | 9 (22) |
+| Loose | 13 (30) | 5 (16) | 8 (21) |
 
-Cards at normal, 373 in all:
+Cards at normal, 404 in all:
 
 | Check | Cards | Pairs with it |
 | --- | --- | --- |
 | Distribution shift | 132 | 25 |
 | Spikes | 89 | 25 |
 | Level shift | 70 | 23 |
-| Empty-rate change | 48 | 12 |
+| Empty-rate change | 79 | 15 |
 | Empty values | 33 | 23 |
 | Role change | 1 | 1 |
 
 What this shows:
-- **Problems:** 131 of the 373 cards over the 26 pairs (117 before the 2026-12-22 spread-probe change). These are mostly the analysers' outages (empty values), the
+- **Problems:** 162 of the 404 cards over the 26 pairs (131 of 373 before the small-gap rule of 2026-12-27, 117 before
+  the 2026-12-22 spread-probe change). These are mostly the analysers' outages (empty values), the
   `-200` gaps, and distribution shifts with a probe-supported mechanism.
 - **Changes to review:** largely weather and season, which change from one fortnight to the next.
 - **No labels.** Without labels, true and false alarms cannot be told apart.
@@ -208,6 +209,21 @@ was made for planted offsets, after their results were seen.
 The file was downloaded again and the trial repeated at all three sensitivities. Every number of the planted faults and
 the unmodified pairs came out the same. The month files at the top were not measured again. What the sensor twin and the
 other second looks add on this data is in [real-data-second-looks.md](real-data-second-looks.md).
+
+## What the small-gap rule changed
+
+The rule that small gaps count ([small-gaps.md](small-gaps.md)) came after that repeat. The trial was run again with it
+on 2026-12-28, and the two tables above show this last run:
+
+| Measure | Before | Now |
+| --- | --- | --- |
+| Planted faults found at sensitive / normal / loose (under Problems) | 107 (102) / 106 (100) / 109 (103) | 104 (99) / 103 (97) / 106 (100) |
+| Planted dropouts found, at each sensitivity | 19 of 20 | 16 of 20 |
+| Unmodified pairs at normal: all findings, problems, median (largest) | 14 (32), 5 (15) | 15 (32), 5 (16) |
+| Unmodified cards at normal: all / problems / empty-rate change | 373 / 131 / 48 | 404 / 162 / 79 |
+
+Only the dropouts changed. Three were planted on columns whose own gaps the rule now reports in the unmodified window
+too, and a fault on a column already flagged with the same check counts as missed. Their cards are still shown.
 
 ## Limits of this trial
 

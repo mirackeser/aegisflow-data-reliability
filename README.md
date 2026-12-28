@@ -97,7 +97,7 @@ Measured numbers only; the details and how to re-run them are in
   data are there (9 before the 2026-12-22 spread-probe change), and a slow +3 °C drift over 1,000 rows gave only a
   change.
 - **Offsets cost warnings on healthy data.** Since the spread probe measures each side of a clear change point, more
-  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117, and 162 since
+  warnings on unmodified real pairs are problems: 131 of 373 cards instead of 117, and 162 of 404 since
   small gaps count ([details](docs/evaluation/small-gaps.md)). Whether they are real is unknown.
 - **Long healthy files: the threshold grows with the length.** With a fixed spike threshold, 22 of 40 pure-noise files
   of 100,000 rows had a chance spike. The threshold now never falls below a Bonferroni bound for the number of values

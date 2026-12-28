@@ -194,7 +194,7 @@ Bu maddeler yalnızca [`docs/evaluation`](evaluation/) altındaki ölçümlere d
    - Kaynak: [thesis-summary.md](evaluation/thesis-summary.md), bölüm 4.
 5. **Kesinlik (precision) bilinmiyor.**
    - Gerçek veride doğal hata etiketi yok. Bu yüzden uyarıların ne kadarının gerçek hata olduğu hesaplanamıyor.
-   - Bulma oranı yalnızca yerleştirilen hatalarla ölçüldü: normal ayarda 120 hatanın 106'sı bulundu.
+   - Bulma oranı yalnızca yerleştirilen hatalarla ölçüldü: normal ayarda 120 hatanın 103'ü bulundu.
 6. **Referans sonucu belirler.**
    - Referans benzer koşullardan (mevsim, çalışma düzeni) seçilmeli. Mart referansına göre Kasım'daki NOx atlamaları
      sorun sayılıyor.
