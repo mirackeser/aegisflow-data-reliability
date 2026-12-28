@@ -67,7 +67,7 @@ async function client(sens){
   return S.saModel(comparison,inv.investigation,profile,S.saLimitHits(S.saParseCsv(cur.toString('utf8')),LIMITS),refRates);};
  const look=async(rs,refRates)=>{const csv_b64=Buffer.from(csv(rs)).toString('base64');
   const [model,inside]=await Promise.all([run(rs,refRates),post('/api/baselines/segments',JSON.stringify({name:'_analysis',csv_b64,references_b64}))]);
-  return {...inside,model};};
+  return S.saWithin({...inside,model});};
  return {reference,run,look};
 }
 const windowsOf=all=>{const windows=[];for(let i=0;i+WINDOW<=all.length;i+=WINDOW)windows.push(all.slice(i,i+WINDOW));return windows;};

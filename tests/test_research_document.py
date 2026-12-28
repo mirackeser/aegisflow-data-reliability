@@ -51,7 +51,10 @@ QUOTED = (
     ("real-data-skab.md", "| three_sigma | 31/33 (80–98%) | 14/32 (28–61%) |", "| Üç sigma | 31/33 | 14/32 |"),
     ("real-data-skab.md", "| isolation_forest | 19/33 (41–73%) | 2/32 (2–20%) |", "| Isolation Forest | 19/33 | 2/32 |"),
     ("real-data-skab.md", "| lof | 29/33 (73–95%) | 10/32 (18–49%) |", "| LOF | 29/33 | 10/32 |"),
-    ("real-data-skab.md", "| AegisFlow, full | 33/33 (90–100%) | 32/32 (89–100%) |", "| AegisFlow | 33/33 | 32/32 |"),
+    ("real-data-skab.md", "| AegisFlow, full | 33/33 (90–100%) | 32/32 (89–100%) |", "| AegisFlow, bütün kartlar | 33/33 | 32/32 |"),
+    ("moving-process.md", "| SKAB, five other runs as references: healthy windows | 18/33 (38–70%) | 8/33 (13–41%) |", "| AegisFlow, şimdi | 25/33 | 8/33 |"),
+    ("moving-process.md", "| SKAB, the same: fault windows | 32/33 (85–99%) | 25/33 (59–87%) |", "| AegisFlow, önce | 32/33 | 18/33 |"),
+    ("moving-process.md", "exactly the faulty sensor | 224/390 (52–62%) | 242/390 (57–67%) |", "224'ten 242'ye"),
     ("real-data-skab.md", "flagged healthy windows from 32 to 5, and flagged fault windows from 33 to 10", "sağlam pencere 32'den 5'e, arızalı pencere 33'ten 10'a"),
     ("sensor-twin.md", "the answer is wrong** (0 of 80)", "80 dosyanın hiçbirinde doğru değil"),
 )

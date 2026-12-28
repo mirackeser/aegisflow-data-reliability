@@ -87,10 +87,17 @@ sides and quarter agreement.
 | Three sigma | 31/33 | 14/32 |
 | Isolation Forest | 19/33 | 2/32 |
 | LOF | 29/33 | 10/32 |
-| AegisFlow | 33/33 | 32/32 |
+| AegisFlow, any card | 33/33 | 32/32 |
 
-The healthy process drifts, and AegisFlow asks whether the distribution is the same. It is not, so it flags every window. No
-rule was changed afterwards ([real-data-skab.md](../evaluation/real-data-skab.md)).
+The healthy process drifts, and AegisFlow asks whether the distribution is the same. It is not, so it shows a card in every
+window ([real-data-skab.md](../evaluation/real-data-skab.md)). What the page calls a **problem**, with five other runs as
+references and after the change of 2026-12-28 ([moving-process.md](../evaluation/moving-process.md)):
+
+| Method | Fault windows flagged | Healthy windows flagged |
+| --- | --- | --- |
+| Three sigma | 21/33 | 7/33 |
+| AegisFlow, problems, before | 32/33 | 18/33 |
+| AegisFlow, problems, now | 25/33 | 8/33 |
 
 ## New in increment 105 (synthetic checks, not a benchmark)
 

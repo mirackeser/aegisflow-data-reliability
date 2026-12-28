@@ -87,10 +87,9 @@ Measured numbers only; the details and how to re-run them are in
 - **The core is rule-based.** Fixed checks and probes produce every finding. The local model only adds an advisory
   suggestion that the Judge checks; with the model off the findings are the same (measured on 560 recorded simulated
   cases, [What the local model adds](docs/evaluation/model-contribution.md)).
-- **On a real process that drifts it does not separate faults from healthy data.** On the labelled water loop SKAB it
-  flagged 33 of 33 fault windows and 32 of 32 healthy ones; three sigma flagged 31 of 33 and 14 of 32
-  ([Labelled faults of a real test bench](docs/evaluation/real-data-skab.md)). A flag means "different from the
-  reference", not "faulty".
+- **A real process that drifts is hard.** On the labelled water loop SKAB, with five healthy runs as references, the page shows
+  a problem in 25 of 33 fault windows and in 8 of 33 healthy ones (three sigma: 21 and 7), and some change in all of them
+  ([details](docs/evaluation/moving-process.md)). A flag means "different from the reference", not "faulty".
 - **Two real datasets.** One air-quality station without fault labels and one test bench.
 - **Small and slow shifts may appear only as "changes to review".** 2 of the 13 calibration offsets found on real
   data are there (9 before the 2026-12-22 spread-probe change), and a slow +3 °C drift over 1,000 rows gave only a

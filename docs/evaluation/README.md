@@ -121,7 +121,10 @@ so a pooled interval is optimistic, and the per-scenario tables are the conserva
 - [Small gaps, uneven clocks and the ways people write a table](small-gaps.md): columns that were silently read as text are
   read; 10 to 40 empty values of 400 are found in 600 of 600 generated files (0 before), with no healthy file flagged; the
   price on real data is stated
-- [Labelled faults of a real test bench](real-data-skab.md): 33 runs of SKAB. AegisFlow flags all fault windows and all
+- [Problems and changes when the healthy process moves](moving-process.md): what the page calls a problem. On SKAB healthy
+  windows with a problem fall from 18 to 8 of 33, fault windows from 32 to 25; on 390 generated faults 263 instead of 278 are
+  under "Problems", and exactly the faulty sensor is named in 242 instead of 224
+- [Labelled faults of a real test bench](real-data-skab.md): 33 runs of SKAB. Counting every card, AegisFlow flags all fault windows and all
   healthy ones too, so it does not separate them there; three sigma flags 31 of 33 and 14 of 32
 - [When only the relation between two sensors changes](relations-benchmark.md): 480 generated files; the window
   relation check has no false alarm on 80 unmodified files, names where a break is, and finds 17–18 late breaks the

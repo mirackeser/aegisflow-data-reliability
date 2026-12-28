@@ -5,8 +5,8 @@
    fixed probes test which candidate explanations the measurements support.
 2. Artificial intelligence only advises: a local model (`qwen3:4b`) adds a suggestion that the Judge checks, and the
    result is the same without it (see the [demo](../demo.md), section "Model kapalıyken").
-3. On the one real dataset with fault labels (SKAB, a water loop) the system flags healthy windows as often as faulty ones
-   ([real-data-skab.md](real-data-skab.md)). On the other real data (UCI) there are no labels, so only planted faults
+3. On the one real dataset with fault labels (SKAB, a water loop) the page shows a problem in 25 of 33 fault windows and in 8
+   of 33 healthy ones ([moving-process.md](moving-process.md)); before 2026-12-28 it was 32 and 18. On the other real data (UCI) there are no labels, so only planted faults
    were measured.
 
 This page uses only measured numbers. Sections 1–3 were last re-measured on 2026-12-05, after the level-shift

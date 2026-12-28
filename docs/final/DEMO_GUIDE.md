@@ -202,6 +202,6 @@ klasöründe göster; gerçek kayıtlara dokunma.
 - *Yeşil sonuç verinin doğru olduğunu mu gösterir?* Hayır. Yalnızca çalışan kontrollerin fark bulmadığını gösterir.
 - *Model yanlış bir şey söylerse?* Hakem (A27) kanıta dayanmayan her iddiayı reddeder. Düzeltmeyi model değil,
   kural tabanlı A30 önerir.
-- *Gerçek veride ne kadar doğru?* Etiketli tek gerçek veride (SKAB su devresi) arızalı 33 pencerenin 33'ünü, ama sağlam 32
-  pencerenin de 32'sini işaretledi: süreç kendisi kaydığı için uyarı "farklı" demektir, "arızalı" değil. UCI verisinde yalnızca yöntemlerin ne sıklıkta uyarı
+- *Gerçek veride ne kadar doğru?* Etiketli tek gerçek veride (SKAB su devresi) beş referansla arızalı
+  33 pencerenin 25'inde, sağlam 33 pencerenin 8'inde "sorun" dedi (3-sigma 21 ve 7). Uyarı "farklı" demektir, "arızalı" değil. UCI verisinde yalnızca yöntemlerin ne sıklıkta uyarı
   verdiği ve yerleştirilen kaymaların bulunup bulunmadığı ölçüldü; kesinlik (precision) iddia edilmez.

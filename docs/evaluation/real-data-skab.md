@@ -3,6 +3,10 @@
 The first measurement on real data **with fault labels**, run on 2026-12-27. **On this bench AegisFlow does not tell a
 faulty window from a healthy one: it flags both.** Three sigma does better.
 
+> **On 2026-12-28** the page was changed because of this result ([moving-process.md](moving-process.md)). The tables here count
+> every card. Counting what the page calls a *problem*, with five other runs as references, 25 of 33 fault windows and 8 of 33
+> healthy ones are flagged (before the change 32 and 18; three sigma 21 and 7).
+
 ## Data
 
 [SKAB](https://github.com/waico/SKAB) (Katser and Kozitsin, 2020, doi:10.34740/KAGGLE/DSV/1693952), commit `b2c0d46`,
@@ -63,7 +67,7 @@ The strongest change point lay within 30 records of the labelled start in 9 of 3
 - **Turning that remark into a filter was tried and dropped.** It cuts flagged healthy windows from 32 to 5, and flagged
   fault windows from 33 to 10. That hides more than it helps.
 
-No rule or threshold of the product was changed after this result, so nothing here is fitted to SKAB.
+No rule or threshold of the product had been changed when these tables were made, so nothing in them is fitted to SKAB.
 
 ## What follows
 

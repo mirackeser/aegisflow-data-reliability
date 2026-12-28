@@ -704,6 +704,21 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.saOwnSpread(moved('insufficient','strong'),{findings:[shift('h')],inFile:[]}),[]);
  assert.deepEqual(S.saOwnSpread(moved('within_reference','insufficient'),{findings:[shift('h')],inFile:[]}),['h']);
  assert.deepEqual(S.saOwnSpread({},{findings:[shift('h')],inFile:[]}),[],'saved before the evidence was kept: no record');
+ // Such a shift is listed under the changes to review, although a probe reads it as an offset. A shift beyond the references'
+ // whole range, another supported mechanism and any further evidence keep it a problem.
+ const full=(column,more={})=>({observation:{column,check:'distribution_shift'},also:[],severe:false,supported:[{mechanism:'calibration_offset'}],...more});
+ const model=(...findings)=>({findings,inFile:[{column:'z',check:'flatline',also:[]}],count:findings.length+1,problems:findings.length+1,changes:0});
+ const counts=(m,saved)=>{S.saWithin({...r,model:m},saved);return [m.problems,m.changes,m.findings.map(c=>S.saIsChange(c))];};
+ assert.deepEqual(counts(model(full('h'),full('t'))),[2,1,[true,false]]);
+ assert.deepEqual(counts(model(full('h',{severe:true}),full('p',{supported:[{mechanism:'unit_change'}]}))),[3,0,[false,false]]);
+ assert.deepEqual(counts(model(full('h',{also:['level_shift']}))),[2,0,[false]]);
+ // A reopened analysis keeps the numbers it was saved with.
+ assert.deepEqual(counts(model(full('h')),1),[1,1,[true]]);
+ assert.deepEqual(counts(model(full('h')),2),[2,0,[false]]);
+ // The references' range spans all files: two files at different levels cover more together than each alone.
+ const file=(min,max)=>({columns:[{name:'h',role:'numeric',min,max}],findings:[],records:400});
+ assert.equal(S.saRefRates([file(1,2),file(5,6.5)])['range|h'],5.5);
+ assert.equal(S.saRefRates([file(1,2)])['range|h'],1);
  console.log('reference variation lines verified.');
 }
 {// Few references: said only next to findings, never for a clean result or a built-in example.

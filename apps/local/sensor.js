@@ -45,9 +45,12 @@ const SA_RELATIVE=['outlier','level_shift','timestamp_irregular'],SA_PEAK=2;
 const SA_SEVERE=1;
 function saRefRates(refProfiles){
  const rates={_peaks:true,_ranges:true};
- // Each numeric column's observed range in the reference (max − min, the widest over the reference files).
- for(const p of refProfiles||[])for(const c of p.columns||[])if(c.role==='numeric'&&typeof c.min==='number'&&typeof c.max==='number')
-  rates['range|'+c.name]=Math.max(rates['range|'+c.name]||0,c.max-c.min);
+ // Each numeric column's observed range over all reference files together (highest − lowest), as the page's text says. The
+ // widest single file is not enough: files recorded at different levels cover more together.
+ const seen=new Map();
+ for(const p of refProfiles||[])for(const c of p.columns||[])if(c.role==='numeric'&&typeof c.min==='number'&&typeof c.max==='number'){
+  const [lo,hi]=seen.get(c.name)||[c.min,c.max];seen.set(c.name,[Math.min(lo,c.min),Math.max(hi,c.max)]);}
+ for(const [name,[lo,hi]] of seen)rates['range|'+name]=hi-lo;
  for(const p of refProfiles||[])for(const f of p.findings||[])if(SA_RELATIVE.includes(f.check)&&p.records){
   const key=f.check+'|'+f.column;
   if(f.count/p.records>=(rates[key]||0)){rates['count|'+key]=f.count;rates['records|'+key]=p.records;}
@@ -185,10 +188,11 @@ function saGroup(findings,inFile,profile){
 // A change card stays a problem when the same records also break a definite check, when a fixed probe supports a
 // fault mechanism for it (e.g. a unit change), or when it is larger than the reference column's whole observed range
 // (the biggest jump, or for a distribution shift the move of the mean). Nothing is dropped: both groups are counted.
+// ``within`` (saWithin) marks a shift that the references show among themselves too: a change to review.
 const SA_CHANGES=['distribution_shift','level_shift','outlier'];
 function saIsChange(card){
  const check=card.observation?.check??card.check;
- return !card.severe&&SA_CHANGES.includes(check)&&(card.also||[]).every(c=>SA_CHANGES.includes(c))&&
+ return !!card.within||!card.severe&&SA_CHANGES.includes(check)&&(card.also||[]).every(c=>SA_CHANGES.includes(c))&&
   !(card.supported||[]).some(hp=>hp.mechanism!=='genuine_change');
 }
 // The changes group's sentence claims "none larger than the reference's whole range" only when every change card's size
@@ -509,7 +513,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saWithin,saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -580,7 +584,9 @@ async function saAnalyse(refs,file,asOf,example=null){
   // every judgement came from the server's checks.
   const [refTables,curTable]=await Promise.all([Promise.all(refs.map(async f=>saParseCsv(await f.text()))),file.text().then(saParseCsv)]);
   const refHeader=refTables[0].header.map(n=>n.trim()),curHeader=curTable.header.map(n=>n.trim());
-  const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile)),...saRuleHits(relations)],refRates,saCodeRecords(curTable)),health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
+  const model=saModel(comparison,record,profile,[...saLimitHits(curTable,saLabels),...saIntervalHits(curTable,saLabels,saTimeColumns(profile)),...saRuleHits(relations)],refRates,saCodeRecords(curTable));
+  saWithin({model,segments,variation});
+  const health=saHealth(comparison,refHeader,curHeader),codes=saCodes(curTable);
   const series=Object.fromEntries(saChartColumns(model).map(name=>[name,saSeries(name,curTable,refTables)]).filter(([,v])=>v));
   const net=typeof nwModel==='function'?saNet(refTables,curTable,refHeader,curHeader,profile,model,segments,comparison.records,relations):null;
   result={model,record,profile,segments,relations,twin,profiles,variation,outage,counterfactual,cases,body,example,refNames:refs.map(f=>f.name),fileName:file.name,notes,refFiles,refSet:saRefSet,refsB64:references_b64,
@@ -1145,6 +1151,7 @@ async function saOpenSaved(id){
   saResult={...saEvidence(v.evidence),model:saModel(v.comparison,v.record,v.profile,v.limits||[],v.refRates||null),record:v.record,profile:v.profile,body:{as_of:item.as_of},example:v.example||null,
    refNames:item.references,fileName:item.file,notes:v.notes||[],comparison:v.comparison,refHeader:v.refHeader,curHeader:v.curHeader,
    health:v.health,series:v.series||{},codes:v.codes||[],summary:item.summary,savedId:item.id,savedAt:item.saved_at,review:item.review||null,reopened:true};
+  saWithin(saResult,item.summary?.problems??saResult.model.problems);
   saAi=item.ai||{state:'not_asked'};
   navigate('/analyze');
   if(item.run_id){
@@ -1762,6 +1769,20 @@ function saOwnSpread(r,m){
  const moved=c=>{const s=saSegmentOf(r,c);return s?.change?.evidence==='strong'||s?.drift?.evidence==='strong';};
  const names=(r.variation?.items||[]).filter(i=>i.status==='within_references'&&!moved(i.column)).map(i=>i.column);
  return saLevelOnly(r,m,names,['distribution_shift']);
+}
+// Such a shift is a change to review, not a problem, although a fixed probe reads it as an offset: that probe sees that the
+// level is elsewhere, and so it is between the references. Two shifts stay problems: one larger than the references' whole
+// range (PSI has a ceiling, so it cannot tell such a shift from a small one) and one with another supported mechanism, such
+// as a unit error. ``saved``, for a reopened analysis: the number of problems it was saved with; if the rule gives another
+// number, the analysis is from before the rule and stays as it was.
+const SA_WITHIN=['calibration_offset','genuine_change'];
+function saWithin(r,saved=null){
+ const m=r.model,own=new Set(saOwnSpread(r,m)),count=()=>[...m.findings,...m.inFile].filter(saIsChange).length;
+ const cards=m.findings.filter(c=>own.has(c.observation.column)&&!c.severe&&(c.supported||[]).every(hp=>SA_WITHIN.includes(hp.mechanism)));
+ for(const c of cards)c.within=true;
+ if(saved!==null&&m.count-count()!==saved)for(const c of cards)delete c.within;
+ m.changes=count();m.problems=m.count-m.changes;
+ return r;
 }
 function saLevelOnly(r,m,names,allowed=SA_LEVEL){
  const agrees=new Set(names),checks=new Map();

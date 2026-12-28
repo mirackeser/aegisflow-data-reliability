@@ -269,7 +269,7 @@ başladığı için dışarıda kaldı. Her deneyin ilk 400 kaydı referans alı
 | Üç sigma | 31/33 | 14/32 |
 | Isolation Forest | 19/33 | 2/32 |
 | LOF | 29/33 | 10/32 |
-| AegisFlow | 33/33 | 32/32 |
+| AegisFlow, bütün kartlar | 33/33 | 32/32 |
 
 **AegisFlow bu düzenekte arızayı sağlamdan ayıramadı.** Sağlam süreç de yavaşça kayıyor: 32 deneyin
 15'inde sıcaklığın ortalaması, arıza başlamadan önce referanstan en az bir standart sapma uzaklaşmış. AegisFlow dağılımın aynı olup olmadığını sorar ve burada doğru cevap "hayır"dır. Üç
@@ -277,8 +277,22 @@ sigma ise yalnızca görülmüş sınırın dışına çıkan kayıtları sayar 
 süreç arızasıdır; AegisFlow sensör ve veri hataları için yapıldı.
 
 Referansların kendi oynaklığını süzgeç yapmak denendi. Beş ayrı deney referans alındığında işaretlenen sağlam pencere 32'den
-5'e, arızalı pencere 33'ten 10'a indi. Gizlediği, kazandırdığından çok olduğu için eklenmedi. Sonuçtan sonra hiçbir kural
-değiştirilmedi ([real-data-skab.md](../evaluation/real-data-skab.md)).
+5'e, arızalı pencere 33'ten 10'a indi. Gizlediği, kazandırdığından çok olduğu için eklenmedi
+([real-data-skab.md](../evaluation/real-data-skab.md)).
+
+Bunun yerine 28 Aralık'ta sayfanın iki grubu ele alındı: "Sorunlar" ve "İncelenecek değişimler". Yalnızca referansların kendi
+aralarında da görülen büyüklükteki bir fark artık ikinci grupta duruyor. Aynı incelemede bir hata bulundu: referans aralığı bütün
+dosyalardan değil, tek dosyadan hesaplanıyordu. Beş referansla sonuç
+([moving-process.md](../evaluation/moving-process.md)):
+
+| "Sorun" denen pencere | Arızalı | Sağlam |
+|---|---|---|
+| Üç sigma | 21/33 | 7/33 |
+| AegisFlow, önce | 32/33 | 18/33 |
+| AegisFlow, şimdi | 25/33 | 8/33 |
+
+Bedeli, üretilmiş 390 arızanın 15'inin "Sorunlar"dan "İncelenecek değişimler"e geçmesidir. Tam olarak bozuk sensörü gösterme
+ise 224'ten 242'ye çıktı. SKAB daha önce görüldüğü için bu, görülmemiş veri sonucu değildir.
 
 ### 8.9 Maliyet
 
@@ -288,7 +302,8 @@ gider. Bu süreler tek bilgisayarda bir kez ölçüldü.
 ## 9. Sınırlar
 
 - **Ana sonuçlar üretilmiş veridendir ve en iyi durumu gösterir.** Hataları, kontrolleri ve süreçleri aynı kişi yazdı.
-- **Kayan gerçek süreçte sağlam veri de işaretlenir.** Etiketli gerçek deneyde 32 sağlam pencerenin 32'si işaretlendi.
+- **Kayan gerçek süreçte sağlam veri de işaretlenir.** Etiketli gerçek deneyde beş referansla bile 33 sağlam
+  pencerenin 8'inde "sorun" çıktı.
   Çalışan bir tesisten etiketli veri yoktu.
 - Karşılaştırılan yöntemlerin yalın halleri kullanıldı. Eğitilmiş derin öğrenme modelleriyle karşılaştırma yapılmadı.
 - Sensör ikizi en az üç bağlı sensör ister. İki sensörle hangisinin bozulduğu ayırt edilemez.
