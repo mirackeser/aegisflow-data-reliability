@@ -130,3 +130,10 @@ console.log('relation map and fault timeline verified.');
  for(const key of ['nw.rel.cat.temporal','nw.rel.responds.negative','nw.rel.short.alone.no_record_in_condition'])assert.equal(STRINGS[key].length,2,key);
  console.log('window relation evidence verified.');
 }
+// What the marks say: relations per sensor, and only the start of a finding that lists fewer records than it counts.
+{const {t}=require('./strings.js'),net={edges:[{a:'x',b:'y',state:'broken'},{a:'y',b:'z',state:'kept'}]};
+ assert.deepEqual([W.nwLinks(net,'y'),W.nwLinks(net,'z'),W.nwLinks(net,'q')],[[2,1],[1,0],[0,0]]);
+ assert.deepEqual(W.nwEventRows({kind:'empty_run',record:186,last:285,count:100})[1],[t('ct.nw.records'),'186–285']);
+ assert.deepEqual(W.nwEventRows({kind:'empty_rate',record:186,last:205,count:100})[1],[t('ct.nw.starts'),t('ct.record',{n:'186'})]);
+ assert.deepEqual(W.nwEventRows({kind:'change',record:9})[1],[t('ct.nw.starts'),t('ct.record',{n:'9'})]);
+ assert.equal(W.nwEventRows(null)[0][1],t('ct.nw.sign.none'));}

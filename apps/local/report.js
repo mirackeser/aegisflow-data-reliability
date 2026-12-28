@@ -135,7 +135,7 @@ function repTimeline(m,view){
 }
 function repChart(view){
  const narrow=!repPrinting&&!!incNarrow?.matches,{svg,model}=incChartSvg(view,{narrow,hatch:'rep-hatch'});
- return h('figure',{class:'rep-figure'},h('div',{class:'rep-chart'},svg),
+ return h('figure',{class:'rep-figure'},h('div',{class:'rep-chart'},repPrinting?svg:ctChart(svg,incReadings(model,view))),
   h('figcaption',{},h('ul',{class:'rep-legend'},incMarkerText(model,view).map(x=>h('li',{text:x}))),
    h('p',{class:'rep-note',text:t(model.stream?'inc.chart.note.stream':'inc.chart.note',{window:N(view.settings.window_seconds),limit:N(view.settings.clear_statistic)})})));
 }

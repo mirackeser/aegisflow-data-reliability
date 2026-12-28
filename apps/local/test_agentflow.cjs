@@ -110,4 +110,20 @@ for(const r of ['no_history','not_order_extract','no_log_source','no_cdc_source'
  assert.ok(STRINGS['af.skip.'+r],`skip ${r}`);
 assert.equal(A.afClaim({text_key:'a20.change_point',params:{column:'t',record:9,shape:'step',mean_shift_sd:2.122839}}).params.shift,2.1,'no false precision');
 assert.equal(A.afClaim({text_key:'a20.drift',params:{column:'t',total_sd:1.518}}).params.total,1.5);
+assert.equal(A.afClaim(claim('a11.volume',{changed:true,current:160,baseline_min:400,baseline_max:400})).key,'af.c.a11.rows_changed.fixed');
+assert.equal(A.afClaim(claim('a11.volume',{changed:true,current:160,baseline_min:380,baseline_max:400})).key,'af.c.a11.rows_changed');
+// What the agents found, next to the suggested verdict: one sentence per agent and side, the most telling first.
+{const ev=A.afEvidence(record),keysOf=list=>list.map(x=>x.id+' '+x.claim.key);
+ assert.deepEqual(keysOf(ev.signal),['A28 af.c.a28.single','A20 af.c.a20.column'],'the changed sensor is named, not only counted');
+ assert.deepEqual(ev.care,[]);
+ const twin=A.afEvidence({agents:[agent('A20','COMPLETED',[claim('a20.variation',{column:'t'}),claim('a20.psi',{column:'t',shifted:true})]),
+  agent('A24','COMPLETED',[claim('a24.hypothesis',{hypothesis:'h1',mechanism:'genuine_change',column:'t',status:'supported'})]),
+  agent('A28','COMPLETED',[claim('a28.ranking',{ranking:['h1'],verdict:'single_supported',supported:1}),claim('a28.twin_together',{columns:['t']})])]});
+ assert.deepEqual([keysOf(twin.signal),keysOf(twin.care)],[['A20 af.c.a20.column'],['A28 af.c.a28.twin.together','A20 af.c.a20.variation']],'a supported process change is no sign of a fault');
+ const many=['A08','A11','A12','A15','A17','A19'].map((id,i)=>agent(id,'COMPLETED',[[claim('a08.schema_diff',{status:'DIFF',added:['x'],removed:[]})],[claim('a11.volume',{changed:true,current:1,baseline_min:2,baseline_max:3})],
+  [claim('a12.error_markers',{markers:3,columns:['t']})],[claim('a15.watermark',{gaps:1})],[claim('a17.sensor_types',{role_changes:1,columns:['t']})],[claim('a19.completeness',{missing:2,present:1,expected:3})]][i]));
+ assert.equal(A.afEvidence({agents:many}).signal.length,A.AF_SIDE_MAX);
+ assert.deepEqual([A.afEvidence(null),A.afEvidence({agents:[agent('A10','FAILED')]})],[{signal:[],care:[]},{signal:[],care:[]}]);
+ for(const key of [...A.AF_SIGNAL,...A.AF_CARE])assert.ok(STRINGS[key]?.length===2,key);
+ assert.equal(A.AF_SIGNAL.filter(k=>A.AF_CARE.includes(k)).length,0,'a finding stands on one side only');}
 console.log(`agent workflow verified (${keys.size} sentence kinds).`);

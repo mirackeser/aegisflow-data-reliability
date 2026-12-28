@@ -105,9 +105,10 @@ function quaRate(v,better,{large=false}={}){
  // Positions go through the CSSOM: the page's CSP (style-src 'self') refuses inline style attributes.
  const ci=h('span',{class:'qua-ci'}),dot=h('span',{class:'qua-dot'});
  ci.style.left=v.low*100+'%';ci.style.width=Math.max(0.5,(v.high-v.low)*100)+'%';dot.style.left=v.value*100+'%';
+ const bar=h('div',{class:'qua-bar '+better,role:'img','aria-label':label},ci,dot);
  return h('div',{class:'qua-rate'+(large?' large':'')},
   h('strong',{text:quaPct(v.value)}),
-  h('div',{class:'qua-bar '+better,role:'img','aria-label':label},ci,dot),
+  ctMarks(bar,[{el:bar,title:quaPct(v.value),rows:[[t('ct.qua.count'),t('qua.of',{n:N(v.numerator),d:N(v.denominator)})],[t('ct.qua.low'),quaPct(v.low)],[t('ct.qua.high'),quaPct(v.high)],[t('ct.qua.better'),t('qua.better.'+better)]]}],{keys:false}),
   h('small',{text:t('qua.of',{n:N(v.numerator),d:N(v.denominator)})+' · '+t('qua.ci',{low:quaPct(v.low),high:quaPct(v.high)})}));
 }
 function quaSplitPicker(){

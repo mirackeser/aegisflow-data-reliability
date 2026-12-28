@@ -114,7 +114,7 @@ zekâ yorumu ve "36 ajanın 34 tanesi" satırı aşağıdakiyle aynı göründü
 
 - **Aynı kalanlar:** başlık, kutucuklar, iki bulgu, olası açıklama (Birim değişikliği, ortanca oranı 9,988), karar ve
   geçmiş. Kurallara dayalı sonuç modele bağlı değildir.
-- **Yapay zekâ yorumu:** "Model cevap vermedi (model kullanılamıyor). Yukarıdaki bulgular bundan bağımsız geçerli."
+- **Yapay zekâ yorumu:** "Model geçerli bir cevap vermedi (model kullanılamıyor). Yukarıdaki bulgular bundan bağımsız geçerli."
   Altında **Yeniden sor** düğmesi çıkar.
 - **Ajan iş akışı:** "Tamamlandı. Görevi Planlayıcı aldı; Yönlendirici işi 19 uzmana yönlendirdi." ve "36 ajanın 34
   tanesi bu dosyada görev aldı."

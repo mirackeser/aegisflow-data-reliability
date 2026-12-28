@@ -207,19 +207,19 @@ function blBinChart(column,bins){
   svgEl('rect',{width:5,height:5,class:'bl-hatch-bg'}),svgEl('line',{x1:0,y1:0,x2:0,y2:5,class:'bl-hatch-line'}))));
  const py=v=>top+plotH*(1-v/max);
  for(const f of [0,0.5,1]){svg.append(svgEl('line',{x1:l,x2:W-r,y1:py(max*f),y2:py(max*f),class:'grid-line'}),svgText(blShare(max*f),{x:l-5,y:py(max*f)+3,class:'axis-label','text-anchor':'end'}));}
- const bar=(x,w,v,cls,label)=>{
-  const ht=Math.max(v>0?1.5:0,plotH*v/max),rect=svgEl('rect',{x,y:top+plotH-ht,width:w,height:ht,rx:1.5,class:cls},svgEl('title',{}));
-  rect.firstChild.textContent=label;svg.append(rect);
- };
+ const items=[],bar=(x,w,v,cls)=>{const ht=Math.max(v>0?1.5:0,plotH*v/max);return svgEl('rect',{x,y:top+plotH-ht,width:w,height:ht,rx:1.5,class:cls});};
  for(let i=0;i<n;i++){
   const x=l+i*slot,w=slot*0.36,range=blBinLabel(bins.edges,i);
-  bar(x+slot*0.12,w,bins.baseline[i],'bl-bar-base',`${t('bl.series.baseline')} · ${range}: ${blShare(bins.baseline[i])}`);
-  bar(x+slot*0.12+w,w,bins.current[i],'bl-bar-current',`${t('bl.series.current')} · ${range}: ${blShare(bins.current[i])}`);
+  // The whole slot answers the pointer, so a bin with a very low bar can be read too.
+  const el=svgEl('g',{class:'bl-slot'},svgEl('rect',{x,y:top,width:slot,height:plotH,class:'bl-slot-hit'}),
+   bar(x+slot*0.12,w,bins.baseline[i],'bl-bar-base'),bar(x+slot*0.12+w,w,bins.current[i],'bl-bar-current'));
+  items.push({el,near:false,title:t('ct.bin',{n:N(i+1)}),rows:[[t('ct.values'),range],[t('bl.series.baseline'),blShare(bins.baseline[i])],[t('bl.series.current'),blShare(bins.current[i])]]});
+  svg.append(el);
   svg.append(svgText(String(i+1),{x:x+slot/2,y:H-14,class:'axis-label','text-anchor':'middle'}));
  }
  svg.append(svgText(t('bl.bins.axis'),{x:(l+W-r)/2,y:H-2,class:'axis-label','text-anchor':'middle'}));
  const key=(cls,text)=>h('span',{class:'bl-key'},(()=>{const s=svgEl('svg',{viewBox:'0 0 14 14','aria-hidden':'true',focusable:'false'},svgEl('rect',{x:1,y:1,width:12,height:12,rx:2,class:cls}));return s;})(),text);
- return h('div',{class:'bl-bins'},h('div',{class:'chart-area'},svg),
+ return h('div',{class:'bl-bins'},h('div',{class:'chart-area'},ctMarks(svg,items)),ctHint('ct.hint.marks'),
   h('p',{class:'bl-legend'},key('bl-bar-base',t('bl.series.baseline')),key('bl-bar-current',t('bl.series.current'))),
   blNumbers('bl.bins.title',['bl.col.bin','bl.series.baseline','bl.series.current'],
    bins.baseline.map((b,i)=>[`${i+1} · ${blBinLabel(bins.edges,i)}`,blShare(b),blShare(bins.current[i])])));
