@@ -56,7 +56,7 @@ function afClaim(claim,mechanisms={}){
   case 'a08.schema_diff':return p.status==='IDENTICAL'?{key:'af.c.a08.same',params:{}}:{key:'af.c.a08.diff',params:{added:list(p.added).length,removed:list(p.removed).length}};
   case 'a10.profile':return {key:p.findings?'af.c.a10.found':'af.c.a10.clean',params:{rows:p.records,columns:p.columns,n:p.findings}};
   case 'a10.finding':return {key:'af.c.a10.finding',params:{check:p.check,column:p.column,n:p.count}};
-  case 'a11.volume':return p.changed?{key:'af.c.a11.rows_changed',params:{n:p.current,lo:p.baseline_min,hi:p.baseline_max}}:{key:'af.c.a11.rows_same',params:{n:p.current}};
+  case 'a11.volume':return p.changed?{key:p.baseline_min===p.baseline_max?'af.c.a11.rows_changed.fixed':'af.c.a11.rows_changed',params:{n:p.current,lo:p.baseline_min,hi:p.baseline_max}}:{key:'af.c.a11.rows_same',params:{n:p.current}};
   case 'a11.freshness':return !p.evaluated?{key:'af.c.a11.fresh_skip',params:{}}:{key:p.stale?'af.c.a11.late':'af.c.a11.fresh',params:{lag:p.lag_seconds,sla:p.sla_seconds}};
   case 'a15.watermark':{const issues=(p.gaps||0)+(p.duplicates||0)+(p.out_of_order||0)+(p.mixed_timezone||0);
    return issues?{key:'af.c.a15.issues',params:{gaps:p.gaps||0,dup:p.duplicates||0,back:p.out_of_order||0}}:{key:'af.c.a15.ok',params:{}};}
@@ -129,8 +129,34 @@ function afAgent(record,id){
  const why=(record.selection||[]).find(s=>s.agent_id===id)?.reason||null;
  return {id,state:afState(result),why,claims,judged,model:(usage.llm_calls||0)>0,ms:usage.latency_ms??null,code:result.error_code||null};
 }
+// What the agents found, for the person who decides: findings that show a difference or a problem, and findings that
+// ask for care (usual variation, a change of the process, more than one possible explanation). One sentence per agent
+// and side, the most telling first; the order below is that order. Sentences are the agents' own claims, never new ones.
+const AF_SIGNAL=['af.c.a28.single','af.c.a28.twin.same','af.c.a31.cleared','af.c.a21.twin.isolated','af.c.a21.outage','af.c.a21.lag','af.c.a21.broken','af.c.a20.context.departs',
+ 'af.c.a20.part.from_split','af.c.a20.part.until_split','af.c.a20.cp','af.c.a20.drift','af.c.a20.column','af.c.a20.shift','af.c.a12.found','af.c.a10.finding','af.c.a19.gap','af.c.a15.issues','af.c.a11.late','af.c.a11.rows_changed','af.c.a11.rows_changed.fixed',
+ 'af.c.a08.diff','af.c.a17.changed','af.c.a09.breach','af.c.a14.differ'];
+const AF_CARE=['af.c.a28.twin.other','af.c.a28.twin.together','af.c.a28.many','af.c.a28.none','af.c.a20.context.agrees','af.c.a21.twin.agrees','af.c.a21.ok','af.c.a20.variation','af.c.a21.twin.unclear','af.c.a32.new','af.c.a31.partial'];
+const AF_SIDE_MAX=4;
+function afEvidence(record){
+ const mechanisms=afMechanisms(record),out={signal:[],care:[]};
+ for(const [side,order] of [['signal',AF_SIGNAL],['care',AF_CARE]]){
+  const best=[];
+  for(const agent of record?.agents||[]){
+   let pick=null;
+   for(const claim of agent.result?.claims||[]){
+    const c=afClaim(claim,mechanisms),rank=c?order.indexOf(c.key):-1;
+    // A supported process change is no fault: it belongs to the side that asks for care.
+    if(rank<0||c.params.mech==='genuine_change'||(pick&&pick.rank<=rank))continue;
+    pick={id:agent.agent_id,claim:c,rank};
+   }
+   if(pick)best.push(pick);
+  }
+  out[side]=best.sort((a,b)=>a.rank-b.rank).slice(0,AF_SIDE_MAX).map(({id,claim})=>({id,claim}));
+ }
+ return out;
+}
 
-if(typeof module!=='undefined')module.exports={AF_STAGES,afState,afWorkflow,afMechanisms,afClaim,afAgent};
+if(typeof module!=='undefined')module.exports={AF_STAGES,AF_SIGNAL,AF_CARE,AF_SIDE_MAX,afState,afWorkflow,afMechanisms,afClaim,afAgent,afEvidence};
 
 // ---------- browser ----------
 let afSelected=null,afShowBackground=false;

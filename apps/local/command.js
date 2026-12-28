@@ -81,7 +81,7 @@ function ccChartModel(state,sensor,size={},opts={}){
   faults.push({id:f.id,fault:f.fault,x:x(from),w:Math.max(2,x(to)-x(from)),active:f.ended_t===null,oneShot:!!f.one_shot,stream:f.sensor===null});
  }
  const latest=visible.length?visible[visible.length-1]:null,top=C.t,bottom=C.h-C.b;
- return {width:C.w,height:C.h,plot:{l:C.l,r:C.w-C.r,t:top,b:bottom},t0,t1,path,count:visible.length,domain:dom,focus,
+ return {width:C.w,height:C.h,plot:{l:C.l,r:C.w-C.r,t:top,b:bottom},t0,t1,path,points:visible.map(p=>({...p,x:x(p.t),y:Math.max(top,Math.min(bottom,y(p.v)))})),count:visible.length,domain:dom,focus,
   scale:{changed:!focus&&outsideFocus&&dom.max-dom.min>=CC_SCALE_RATIO*(range.high-range.low),available:focus||outsideFocus,range},
   clipped,clippedCount,
   band:{top:y(band.high),bottom:y(band.low),mean:y(band.mean),low:band.low,high:band.high},
@@ -315,6 +315,18 @@ function ccChartSvg(sensor){
  return {svg,model:m};
 }
 
+// What each reading of a live chart says: its value, the usual band, and a detection or a simulated fault at that second.
+const ccReading={};
+function ccReadings(sensor,m){
+ const dg=CC_DIGITS[sensor],unit=ccUnit(sensor),per=m.points.length>1?(m.points[m.points.length-1].x-m.points[0].x)/(m.points.length-1):0;
+ return m.points.map(p=>{
+  const mark=m.markers.find(k=>k.t===p.t),fault=m.faults.find(f=>p.x>=f.x-per/2&&p.x<=f.x+f.w+per/2);
+  return {x:p.x,y:p.y,title:ccAt(p.t),rows:[[t('ct.value'),ccNum(p.v,dg)+' '+unit],[t('ct.usual'),ccNum(m.band.low,dg)+' – '+ccNum(m.band.high,dg)+' '+unit],
+   [t('ct.state'),t(p.v<m.band.low||p.v>m.band.high?'ct.outside':'ct.inside')],
+   ...(mark?[[t('ct.found'),mark.checks.map(ccCheckName).join(' + ')]]:[]),...(fault?[[t('ct.injected'),t('cc.fault.'+fault.fault)]]:[])]};
+ });
+}
+
 // ---------- building the page (once per language) ----------
 function ccBuild(root){
  const d={lang:language};
@@ -440,7 +452,11 @@ function ccUpdateSensors(d,s){
   r.state.className='cc-band-state '+(model.outside?'out':'in');ccText(r.state,t(model.outside?'cc.outband':'cc.inband'));
   ccText(r.band,t('cc.band.x',{low:ccNum(band.low,dg),high:ccNum(band.high,dg),unit:ccUnit(sensor)}));
   r.node.classList.toggle('alert',model.outside);
-  r.chart.replaceChildren(svg);
+  // The chart is redrawn every second; what the person is reading stays open, and so does the keyboard focus.
+  const memo=ccReading[sensor]||={at:null},focused=r.chart.contains(document.activeElement),kept=memo.at;
+  const box=ctChart(svg,ccReadings(sensor,model),memo);
+  r.chart.replaceChildren(box);
+  if(focused){box.focus({preventScroll:true});memo.at=kept;}
   r.scale.hidden=!model.scale.available;
   if(model.scale.available){
    const f=v=>ccNum(v,model.domain.step<1?(model.domain.step<0.1?2:1):0);

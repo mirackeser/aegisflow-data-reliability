@@ -62,28 +62,28 @@ function histogramSvg(bins,{amountLabel=v=>v,label=''}={}){
  return svg;
 }
 function trendSvg(points,{label=''}={}){
- const W=440,H=170,l=28,r=16,t=18,b=26,max=Math.max(1,...points.map(p=>p.value));
+ const W=440,H=170,l=28,r=16,tp=18,b=26,max=Math.max(1,...points.map(p=>p.value));
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'trend-svg',role:'img','aria-label':label});
  svg.append(svgEl('defs',{},svgEl('linearGradient',{id:'trend-area',x1:'0',y1:'0',x2:'0',y2:'1'},svgEl('stop',{offset:'0','stop-color':'#426B5A','stop-opacity':'0.35'}),svgEl('stop',{offset:'1','stop-color':'#426B5A','stop-opacity':'0'}))));
- const px=i=>points.length===1?(l+W-r)/2:l+i*(W-l-r)/(points.length-1),py=v=>t+(1-v/max)*(H-t-b);
+ const px=i=>points.length===1?(l+W-r)/2:l+i*(W-l-r)/(points.length-1),py=v=>tp+(1-v/max)*(H-tp-b);
  for(const f of [0,0.5,1]){svg.append(svgEl('line',{x1:l,x2:W-r,y1:py(max*f),y2:py(max*f),class:'grid-line'}),svgText(String(Math.round(max*f)),{x:l-6,y:py(max*f)+4,class:'axis-label','text-anchor':'end'}));}
  const line=points.map((p,i)=>`${px(i)},${py(p.value)}`).join(' ');
  svg.append(svgEl('polygon',{points:`${px(0)},${H-b} ${line} ${px(points.length-1)},${H-b}`,fill:'url(#trend-area)'}),svgEl('polyline',{points:line,class:'trend-line',fill:'none'}));
- points.forEach((p,i)=>{svg.append(svgEl('circle',{cx:px(i),cy:py(p.value),r:4.5,class:'trend-dot'},svgEl('title',{})));svg.lastChild.firstChild.textContent=`${p.label}: ${p.value}`;});
- return svg;
+ points.forEach((p,i)=>svg.append(svgEl('circle',{cx:px(i),cy:py(p.value),r:4.5,class:'trend-dot'})));
+ return ctChart(svg,points.map((p,i)=>({x:px(i),y:py(p.value),title:p.label,rows:[[t('ct.affected'),N(p.value)]]})));
 }
 
 // Several quality ratios across the retained runs of one source; marks runs where a rule found a change.
 function driftSvg(series,runs,{label='',changeLabel=()=>'',percent=v=>v}={}){
- const W=760,H=250,l=40,r=16,t=16,b=44,n=runs.length;
+ const W=760,H=250,l=40,r=16,tp=16,b=44,n=runs.length;
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'drift-svg',role:'img','aria-label':label});
- const px=i=>n===1?(l+W-r)/2:l+i*(W-l-r)/(n-1),py=v=>t+(1-v)*(H-t-b);
+ const px=i=>n===1?(l+W-r)/2:l+i*(W-l-r)/(n-1),py=v=>tp+(1-v)*(H-tp-b);
  for(const f of [0,0.25,0.5,0.75,1]){svg.append(svgEl('line',{x1:l,x2:W-r,y1:py(f),y2:py(f),class:'grid-line'}),svgText(percent(f),{x:l-6,y:py(f)+4,class:'axis-label','text-anchor':'end'}));}
  runs.forEach((run,i)=>{
   const bad=run.changes.some(c=>c.tone==='bad'),good=run.changes.length&&!bad&&run.changes.some(c=>c.tone==='ok');
   if(run.changes.length){
-   const band=svgEl('rect',{x:px(i)-9,y:t,width:18,height:H-t-b,class:'drift-band '+(bad?'bad':good?'ok':'info')},svgEl('title',{}));
-   band.firstChild.textContent=changeLabel(run);svg.append(band);
+   const band=svgEl('rect',{x:px(i)-9,y:tp,width:18,height:H-tp-b,class:'drift-band '+(bad?'bad':good?'ok':'info')});
+   svg.append(band);
   }
   if(n<=10||i%Math.ceil(n/10)===0||i===n-1)svg.append(svgText(String(i+1),{x:px(i),y:H-b+16,class:'axis-label','text-anchor':'middle'}));
  });
@@ -93,27 +93,29 @@ function driftSvg(series,runs,{label='',changeLabel=()=>'',percent=v=>v}={}){
   s.values.forEach((v,i)=>{
    if(v===null){flush();return;}
    segment.push(`${px(i)},${py(v)}`);
-   svg.append(svgEl('circle',{cx:px(i),cy:py(v),r:3.6,class:`drift-dot s${k}`},svgEl('title',{})));svg.lastChild.firstChild.textContent=`${s.label} · #${i+1}: ${percent(v)}`;
+   svg.append(svgEl('circle',{cx:px(i),cy:py(v),r:3.6,class:`drift-dot s${k}`}));
   });
   flush();
  });
  series.forEach((s,k)=>{const x=l+k*172;svg.append(svgEl('rect',{x,y:H-14,width:10,height:10,rx:2,class:`drift-key s${k}`}),svgText(s.label,{x:x+16,y:H-5,class:'axis-label'}));});
- return svg;
+ return ctChart(svg,runs.map((run,i)=>{const first=series.find(s=>s.values[i]!==null);
+  return {x:px(i),y:first?py(first.values[i]):tp,title:t('ct.run',{n:N(i+1)}),
+   rows:[...series.map(s=>[s.label,s.values[i]===null?'—':percent(s.values[i])]),...(run.changes.length?[[t('ct.changes'),changeLabel(run)]]:[])]};}));
 }
 // Horizontal bars from real event timestamps; a bar's width is that step's measured span, never an estimate.
 function timelineSvg(layout,{label='',names=a=>a,duration=ms=>ms+' ms',pointLabel='event'}={}){
- const W=760,rowH=30,l=170,r=70,t=22,H=t+layout.rows.length*rowH+24,span=layout.total;
+ const W=760,rowH=30,l=170,r=70,tp=22,H=tp+layout.rows.length*rowH+24,span=layout.total,marks=[];
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'gantt-svg',role:'img','aria-label':label});
  const px=ms=>l+(ms/span)*(W-l-r);
- for(const f of [0,0.25,0.5,0.75,1]){svg.append(svgEl('line',{x1:px(span*f),x2:px(span*f),y1:t-6,y2:H-20,class:'grid-line'}),svgText(duration(span*f),{x:px(span*f),y:H-6,class:'axis-label','text-anchor':f===0?'start':f===1?'end':'middle'}));}
+ for(const f of [0,0.25,0.5,0.75,1]){svg.append(svgEl('line',{x1:px(span*f),x2:px(span*f),y1:tp-6,y2:H-20,class:'grid-line'}),svgText(duration(span*f),{x:px(span*f),y:H-6,class:'axis-label','text-anchor':f===0?'start':f===1?'end':'middle'}));}
  layout.rows.forEach((row,i)=>{
-  const y=t+i*rowH,w=Math.max(4,px(row.offset+row.duration)-px(row.offset));
+  const y=tp+i*rowH,w=Math.max(4,px(row.offset+row.duration)-px(row.offset));
   svg.append(svgText(names(row.agent),{x:l-10,y:y+15,class:'gantt-label','text-anchor':'end'}),
-   svgEl('rect',{x:px(row.offset),y:y+3,width:w,height:16,rx:4,class:'gantt-bar '+row.state.toLowerCase()},svgEl('title',{})));
-  svg.lastChild.firstChild.textContent=`${names(row.agent)}: +${duration(row.offset)}, ${row.duration?duration(row.duration):pointLabel}`;
+   svgEl('rect',{x:px(row.offset),y:y+3,width:w,height:16,rx:4,class:'gantt-bar '+row.state.toLowerCase()}));
+  marks.push({el:svg.lastChild,title:names(row.agent),rows:[[t('ct.start'),'+'+duration(row.offset)],[t('ct.took'),row.duration?duration(row.duration):pointLabel]]});
   svg.append(svgText(row.duration?duration(row.duration):pointLabel,{x:Math.min(px(row.offset)+w+6,W-r+4),y:y+15,class:'gantt-value'}));
  });
- return svg;
+ return ctMarks(svg,marks);
 }
 // ---------- what a point says ----------
 // The index of the point nearest to ``x`` (points come left to right); -1 without points.
@@ -133,20 +135,22 @@ function ctStep(index,key,n){
 }
 // A chart whose points can be read one by one with the pointer, a touch or the arrow keys. ``points`` are
 // {x, y, title, rows:[[label, value]]} in the drawing's own units; the box shows only values the chart already draws.
-function ctChart(svg,points){
+// ``memo`` keeps what is being read while a live chart is redrawn every second.
+function ctChart(svg,points,memo=null){
  if(!points.length)return svg;
  const [,,W,H]=svg.getAttribute('viewBox').split(' ').map(Number);
  const line=svgEl('line',{y1:0,y2:H-34,class:'ct-line'}),ring=svgEl('circle',{r:8,class:'ct-ring'}),mark=svgEl('g',{class:'ct-mark',visibility:'hidden','aria-hidden':'true'},line,ring);
  svg.append(mark);
  const tip=h('div',{class:'ct-tip',role:'status',hidden:true});
  let shown=-1;
- const hide=()=>{shown=-1;tip.hidden=true;mark.setAttribute('visibility','hidden');};
+ const hide=()=>{shown=-1;tip.hidden=true;mark.setAttribute('visibility','hidden');if(memo?.owner===svg)memo.at=null;};
  const show=i=>{
   if(i===shown)return;
   shown=i;const p=points[i];
+  if(memo)Object.assign(memo,{owner:svg,at:p.x});
   line.setAttribute('x1',p.x);line.setAttribute('x2',p.x);ring.setAttribute('cx',p.x);ring.setAttribute('cy',p.y);
   mark.setAttribute('visibility','visible');
-  tip.replaceChildren(h('strong',{text:p.title}),h('dl',{},p.rows.map(([label,value])=>h('div',{},h('dt',{text:label}),h('dd',{text:value})))));
+  tip.replaceChildren(...ctBody(p));
   tip.hidden=false;
   // The box stays beside the point, on the side with more room, so it never covers the point it describes.
   const right=p.x>W/2;
@@ -154,9 +158,46 @@ function ctChart(svg,points){
   tip.style.left=(100*p.x/W)+'%';tip.style.top=(100*Math.min(p.y,H*0.45)/H)+'%';
  };
  const at=e=>{const box=svg.getBoundingClientRect();if(box.width)show(ctNearest(points,(e.clientX-box.left)/box.width*W));};
+ if(memo&&memo.at!==null&&memo.at!==undefined)show(ctNearest(points,memo.at));
  return h('div',{class:'ct-wrap',tabindex:'0',role:'group','aria-label':t('ct.label'),
   onpointermove:at,onpointerdown:at,onpointerleave:hide,onblur:hide,
   onkeydown:e=>{if(e.key==='Escape'){hide();return;}const next=ctStep(shown,e.key,points.length);if(next!==null){e.preventDefault();show(next);}}},svg,tip);
 }
-const ctHint=()=>h('p',{class:'hint ct-hint',text:t('ct.hint')});
-if(typeof module!=='undefined')module.exports={FLOW_LAYOUT,flowPosition,ctNearest,ctStep};
+const ctBody=p=>[h('strong',{text:p.title}),h('dl',{},p.rows.map(([label,value])=>h('div',{},h('dt',{text:label}),h('dd',{text:value}))))];
+// The mark under the pointer: the one it is on, else the nearest within ``reach`` pixels, the smaller one first.
+// ``boxes`` are {left, top, right, bottom, on, near}; ``near:false`` counts only when the pointer is on the mark itself.
+function ctHit(boxes,x,y,reach=10){
+ let best=-1,distance=Infinity,area=Infinity;
+ boxes.forEach((b,i)=>{
+  const d=b.on?0:b.near===false?Infinity:Math.hypot(Math.max(b.left-x,0,x-b.right),Math.max(b.top-y,0,y-b.bottom)),a=(b.right-b.left)*(b.bottom-b.top);
+  if(d<=reach&&(d<distance||d===distance&&a<area)){best=i;distance=d;area=a;}
+ });
+ return best;
+}
+// A drawing made of separate marks (bars, nodes, lines, cells): each mark says what it stands for. ``items`` are
+// {el, title, rows:[[label, value]], near}; the browser's own <title> bubble is dropped so that only one box opens.
+function ctMarks(box,items,{keys=true}={}){
+ if(!items.length)return box;
+ for(const {el} of items){el.removeAttribute('title');for(const kid of [...el.children])if(kid.tagName.toLowerCase()==='title')kid.remove();}
+ const tip=h('div',{class:'ct-tip',role:'status',hidden:true});
+ let shown=-1;
+ const hide=()=>{items[shown]?.el.classList.remove('ct-on');shown=-1;tip.hidden=true;};
+ const show=(i,point)=>{
+  if(i===shown)return;
+  hide();if(i<0)return;
+  shown=i;const {el}=items[i],base=wrap.getBoundingClientRect(),r=el.getBoundingClientRect();
+  el.classList.add('ct-on');
+  tip.replaceChildren(...ctBody(items[i]));tip.hidden=false;
+  const x=(point?point.x:(r.left+r.right)/2)-base.left,y=(point?point.y:(r.top+r.bottom)/2)-base.top;
+  tip.classList.toggle('left',x>base.width/2);
+  tip.style.left=x+'px';tip.style.top=Math.max(0,Math.min(y,base.height-40))+'px';
+ };
+ const at=e=>show(ctHit(items.map(({el,near})=>{const r=el.getBoundingClientRect();
+  return {left:r.left,top:r.top,right:r.right,bottom:r.bottom,on:el.contains(e.target),near};}),e.clientX,e.clientY),{x:e.clientX,y:e.clientY});
+ const wrap=h('div',{class:'ct-wrap marks',...(keys?{tabindex:'0',role:'group','aria-label':t('ct.label.marks')}:{}),
+  onpointermove:at,onpointerdown:at,onpointerleave:hide,onblur:hide,
+  onkeydown:e=>{if(e.key==='Escape'){hide();return;}const next=ctStep(shown,e.key,items.length);if(next!==null){e.preventDefault();show(next);}}},box,tip);
+ return wrap;
+}
+const ctHint=(key='ct.hint')=>h('p',{class:'hint ct-hint',text:t(key)});
+if(typeof module!=='undefined')module.exports={FLOW_LAYOUT,flowPosition,ctNearest,ctStep,ctHit};

@@ -516,7 +516,7 @@ function saCardFold(label,parts,printing){
  const shown=parts.filter(Boolean);
  return shown.length?h('details',{class:'sa-more',open:printing||null},h('summary',{text:t(label)}),...shown):null;
 }
-if(typeof module!=='undefined')module.exports={saAdvice,saAskAgain,saWithin,saTwinUnclear,saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKnown,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
+if(typeof module!=='undefined')module.exports={saAdvice,saAdviceModel,saCommentSum,saDraftNote,saAskAgain,saWithin,saTwinUnclear,saReadParts,saNoteText,saFewRefs,saEvidence,saKeep,saOutages,saOutageUnits,saOutageLine,snRuleFrom,snRuleText,snWhenText,snRangeText,snRuleMode,snEntryWith,snRuleList,snRuleKnown,snRuleKinds,saLagItems,saFixItems,saFixLines,saSegmentOnlyColumns,saTwinOnly,saTogether,saAllTogether,saOwnSpread,saSpreadLine,saContextOnly,saSameContext,saSegmentOf,saStrongChange,saSegmentLines,saCounterLine,saCaseToken,saCasesLine,saUpdateFiles,saUpdateName,saUpdateSummary,saUpdateShown,saOptional,saPrintOnEvent,saCardFold,saNoCommon,saCodes,saCodeRecords,saWithoutCodeSteps,saFlatCode,saNextAction,saCodesWithoutCard,SA_CODE,SA_LIMITS,saOnlyChanges,saChangesKey,saFindingsTile,saSeverity,saSevere,saShiftSeverity,saShiftSevere,SA_SEVERE,saDirtyShown,saIsChange,SA_CHANGES,saTitle,saUsualText,saRefRates,saUsual,saDirtyRef,SA_PEAK,saVerdictKey,SA_RELATIVE,saGroup,saNextAction,SA_DO,saInFile,saLimitHits,saRuleHits,saInFileHeadline,saIntervalHits,saTimeColumns,SA_INTERVAL_TOL,SA_OBSERVED,saCoverage,SA_TOP,SA_BASELINE,SA_MAX_REFS,SA_MAX_BYTES,SA_AS_OF,SA_EXAMPLES,SA_STEPS,saProblem,saModel,saComment,saCommentKey,saBrief,
  saParseCsv,saColumn,saStats,saDownsample,saHeadline,saHealth,saSteps,saSummary,saSeries,saChartColumns,saAlert,saSensorName,saBatchCount,saListState,saListText,SA_MAX_BATCH};
 
 // ---------- browser page ----------
@@ -1129,11 +1129,45 @@ function saAdvice(r,lags=[]){
  if(saAllTogether(r,m,[...usual,...saTogether(r,m)]))return {verdict:'checking',why:'together',params:{},next:'sa.do.together'};
  return {verdict:'checking',why:'changes',params:{},next:'evidence'};
 }
-function saAdviceBox(a){
- const name=a.params.column?snName(a.params.column):'',what=a.params.mechanism?t('hy.mech.'+a.params.mechanism):a.params.check?saAdviceCheck(a.params.check):'';
+// What the language model adds to the suggestion: a text key and the mechanisms it names. Never a reason by itself.
+function saAdviceModel(ai,advice){
+ if(!ai)return null;
+ if(ai.state==='running'||ai.state==='busy')return {key:'rv.adv.model.running',mechs:[]};
+ if(ai.state==='not_asked')return {key:'rv.adv.model.not_asked',mechs:[]};
+ if(ai.state!=='done')return {key:'rv.adv.model.none',mechs:[]};
+ if(advice?.params?.mechanism&&ai.agreed.includes(advice.params.mechanism))return {key:'rv.adv.model.same',mechs:[advice.params.mechanism]};
+ if(ai.agreed.length)return {key:'rv.adv.model.agreed',mechs:ai.agreed};
+ return ai.modelOnly.length?{key:'rv.adv.model.only',mechs:ai.modelOnly}:{key:'rv.adv.model.none',mechs:[]};
+}
+// The comment in one sentence: whether the measurements stand behind what the model said.
+function saCommentSum(c){return c.agreed.length?(c.modelOnly.length?'sa.ai.sum.mixed':'sa.ai.sum.agreed'):'sa.ai.sum.only';}
+const saMechs=list=>list.map(m=>t('hy.mech.'+m)).join(', ');
+const saAdviceWhy=a=>{const name=a.params.column?snName(a.params.column):'',what=a.params.mechanism?t('hy.mech.'+a.params.mechanism):a.params.check?saAdviceCheck(a.params.check):'';
+ return t('rv.adv.why.'+a.why,{what:what+(name?' · '+name:''),column:name,list:(a.params.list||[]).map(snName).join(', ')});};
+// A note the person can edit: the suggestion, its reason and the agents' sentences that fit into ``max`` characters.
+function saDraftNote(lines,max=500){
+ let out='';
+ for(const line of lines){const next=out?out+'\n'+line:line;if(next.length>max)break;out=next;}
+ return out;
+}
+function saAdviceDraft(a,found){
+ return saDraftNote([t('rv.draft',{verdict:t('rv.'+a.verdict)}),saAdviceWhy(a),
+  ...[...found.signal.slice(0,2),...found.care.slice(0,1)].map(x=>afName(x.id)+': '+t(x.claim.key,afParams(x.claim.params)))]);
+}
+// The agents' findings next to the suggestion; an agent's name opens its full output in the workflow panel below.
+function saAdviceAgents(found){
+ const side=(key,list)=>list.length?h('div',{class:'rv-side '+key},h('p',{class:'rv-side-t',text:t('rv.adv.'+key)}),
+  h('ul',{},list.map(x=>h('li',{},h('button',{type:'button',class:'text-button',onclick:()=>{afSelected=x.id;afRepaint();document.querySelector('#af-panel .af-detail')?.scrollIntoView({block:'center'});},text:afName(x.id)+':'}),
+   h('span',{text:' '+t(x.claim.key,afParams(x.claim.params))}))))):null;
+ return [side('signal',found.signal),side('care',found.care)];
+}
+function saAdviceBox(a,found,ai){
+ const model=saAdviceModel(ai,a);
  return h('div',{class:'rv-advice '+a.verdict,id:'rv-advice'},
   h('p',{class:'rv-advice-t'},h('span',{text:t('rv.adv.title')}),chip(t('rv.'+a.verdict),RV_TONE[a.verdict])),
-  h('p',{},h('strong',{text:t('rv.adv.why')}),h('span',{text:' '+t('rv.adv.why.'+a.why,{what:what+(name?' · '+name:''),column:name,list:(a.params.list||[]).map(snName).join(', ')})})),
+  h('p',{},h('strong',{text:t('rv.adv.why')}),h('span',{text:' '+saAdviceWhy(a)})),
+  ...(found?saAdviceAgents(found):[]),
+  model?h('p',{},h('strong',{text:t('rv.adv.model')}),h('span',{text:' '+t(model.key,{list:saMechs(model.mechs)})})):null,
   h('p',{},h('strong',{text:t('rv.adv.next')}),h('span',{text:' '+t(a.next==='evidence'?'rv.adv.next.evidence':a.next,{list:(a.params.list||[]).map(snName).join(', ')})})),
   h('p',{},h('strong',{text:t('rv.adv.unless')}),h('span',{text:' '+t('rv.adv.unless.'+a.verdict)})),
   h('p',{class:'hint',text:t('rv.adv.x')}));
@@ -1145,12 +1179,14 @@ function saReviewPanel(r){
  if(!r.savedId||saPrinting&&!rv||r.summary?.mismatch&&!rv)return h('div',{id:'sa-review',hidden:true});
  if(saPrinting)return h('section',{class:'panel sa-review',id:'sa-review'},h('h2',{text:t('rv.title')}),
   h('p',{text:t('rv.print',{verdict:t('rv.'+rv.verdict),at:when(rv.at)})}),rv.note?h('p',{class:'rv-quote',text:rv.note}):null);
- const d=saReviewFor(r),advice=saAdvice(r,r.reopened?[]:saLagItems(afRun?.record));
+ const record=afRun?.record||null,d=saReviewFor(r),advice=saAdvice(r,r.reopened?[]:saLagItems(record)),found=advice&&record?afEvidence(record):null;
+ const take=()=>{d.verdict=advice.verdict;if(!d.note.trim())d.note=saAdviceDraft(advice,found||{signal:[],care:[]});saReviewMessage=t('rv.taken');saReviewPaint('#rv-note');};
  return h('section',{class:'panel sa-review',id:'sa-review','aria-labelledby':'sa-review-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sa-review-title',text:t('rv.title')}),
    rv?chip(t('rv.'+rv.verdict),RV_TONE[rv.verdict]):chip(t('rv.none'),r.model.count?'warn':'muted')),
   h('p',{class:'hint',text:t('rv.x')}),
-  advice?saAdviceBox(advice):null,
+  advice?saAdviceBox(advice,found,saAi):!r.model.count?h('p',{class:'rv-advice false_alarm',id:'rv-advice',text:t('rv.adv.clean')}):null,
+  advice&&d.verdict!==advice.verdict?h('div',{class:'button-row rv-take'},h('button',{type:'button',class:'secondary',id:'rv-take',onclick:take},t('rv.take'))):null,
   h('form',{class:'rv-form',onsubmit:e=>{e.preventDefault();saReviewSave(r,false);}},
    h('div',{class:'rv-choices',role:'group','aria-label':t('rv.choose')},SA_REVIEWS.map(v=>
     h('button',{type:'button',class:'rv-choice '+v+(d.verdict===v?' on':''),'aria-pressed':d.verdict===v?'true':'false',
@@ -1220,7 +1256,13 @@ function saPaintAi(){
 function saSetAi(comment){
  const changed=JSON.stringify(comment)!==JSON.stringify(saAi);
  saAi=comment;
- if(changed)saPaintAi();
+ if(!changed)return;
+ saPaintAi();saReviewRefresh();
+}
+// The suggestion names what the agents and the model said; a person typing in the panel is not interrupted.
+function saReviewRefresh(){
+ const review=document.getElementById('sa-review');
+ if(review&&saResult&&!review.contains(document.activeElement))review.replaceWith(saReviewPanel(saResult));
 }
 // The advisory comment: one agent run on the same files. An earlier run (for files since replaced) may still hold the
 // runtime: the start waits for it at most SA_POLL_MAX seconds, and the answer is then polled for its own SA_POLL_MAX
@@ -1570,15 +1612,16 @@ function saChartSummary({cs,rs,outside,emptyCount}){
 function saBarsChart(d){
  const narrow=saNarrow(),W=narrow?380:720,H=104,l=narrow?96:118,rr=narrow?66:70,max=Math.max(d.baseline_max,d.current,1),x=v=>l+v/max*(W-l-rr);
  const svg=svgEl('svg',{viewBox:`0 0 ${W} ${H}`,class:'sa-chart bars'+(narrow?' narrow':''),role:'img','aria-label':t('sa.chart.rows.label',{ref:saRange(d.baseline_min,d.baseline_max),n:N(d.current)})});
- const row=(yy,label,v,cls,lo)=>{
+ const items=[],row=(yy,label,v,cls,lo)=>{
   svg.append(svgText(label,{x:l-12,y:yy+19,class:'sa-axis strong','text-anchor':'end'}));
   svg.append(svgEl('rect',{x:l,y:yy,width:Math.max(2,x(v)-l),height:28,rx:5,class:'sa-bar '+cls}));
+  items.push({el:svg.lastChild,title:label,rows:lo!==undefined&&lo<v?[[t('ct.least'),N(lo)],[t('ct.most'),N(v)]]:[[t('ct.records'),N(v)]]});
   if(lo!==undefined&&lo<v)svg.append(svgEl('rect',{x:l,y:yy,width:Math.max(2,x(lo)-l),height:28,rx:5,class:'sa-bar '+cls+' floor'}));
   svg.append(svgText(lo!==undefined?saRange(lo,v):N(v),{x:x(v)+10,y:yy+19,class:'sa-axis strong'}));
  };
  row(12,t('sa.chart.rows.ref'),d.baseline_max,'ref',d.baseline_min);
  row(58,t('sa.chart.rows.cur'),d.current,'cur');
- return h('figure',{class:'sa-figure'},svg);
+ return h('figure',{class:'sa-figure'},ctMarks(svg,items),ctHint('ct.hint.marks'));
 }
 function saChart(item,r){
  const f=item.finding,o=item.observation;
@@ -1902,9 +1945,7 @@ function saFixRepaint(){
  if(old&&r&&!r.reopened)old.replaceWith(saExtras(r));
  const verdict=document.getElementById('sa-verdict');
  if(verdict&&r&&!saNoCommon(r)){const focused=document.activeElement===verdict;const fresh=saVerdict(r);verdict.replaceWith(fresh);if(focused)fresh.focus();}
- // The agents' lag evidence can change the suggestion; a person typing in the panel is not interrupted.
- const review=document.getElementById('sa-review');
- if(review&&r&&!review.contains(document.activeElement))review.replaceWith(saReviewPanel(r));
+ saReviewRefresh();  // the agents' lag evidence can change the suggestion
 }
 // A21's pairs whose lag moved, from the agent record.
 function saLagItems(record){
@@ -2115,8 +2156,9 @@ function saComments(){
   c.state==='done'?[
    h('ol',{class:'sa-ai-list'},c.mechanisms.map(m=>{const agreed=c.agreed.includes(m);
     return h('li',{class:agreed?'agreed':'only'},hyIcon(agreed?'supported':'open'),h('span',{class:'sa-ai-name',text:t('hy.mech.'+m)}),
-     h('small',{class:'sa-ai-mark',text:t(agreed?'sa.ai.mark.agreed':'sa.ai.mark.only')}));})),
-   h('p',{class:'sa-judge'},h('span',{text:t('sa.ai.judge')}),chip(t('flow.verdict.'+(c.verdict||'none')),SA_JUDGE_TONE[c.verdict]||'muted'))]:null,
+     h('small',{class:'sa-ai-mark',text:t(agreed?'sa.ai.mark.agreed':'sa.ai.mark.only')}),h('small',{class:'sa-ai-means',text:t('hy.mech.'+m+'.x')}));})),
+   h('p',{class:'sa-ai-sum'},h('strong',{text:t('sa.ai.sum')}),h('span',{text:' '+t(saCommentSum(c),{agreed:saMechs(c.agreed),only:saMechs(c.modelOnly)})})),
+   h('p',{class:'sa-judge'},h('span',{text:t('sa.ai.judge')}),chip(t('flow.verdict.'+(c.verdict||'none')),SA_JUDGE_TONE[c.verdict]||'muted'),h('small',{text:t('sa.ai.judge.'+(c.verdict||'none'))}))]:null,
   c.state==='timeout'&&c.runId?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq,c.runId)},t('sa.ai.wait'))):null,
   saAskAgain(c)?(saResult?.body?.csv_b64?h('div',{class:'button-row sa-noprint'},h('button',{type:'button',class:'secondary',onclick:()=>saAsk(saSeq)},t('sa.ai.retry'))):h('p',{class:'hint sa-noprint',text:t('sa.ai.retry.files')})):null,
   c.runId?h('p',{class:'sa-noprint'},h('a',{href:'/flow?run='+encodeURIComponent(c.runId),class:'text-link',onclick:e=>ccOpenRun(e,c.runId)},t('sa.ai.open'))):null);

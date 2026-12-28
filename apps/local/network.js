@@ -101,36 +101,48 @@ function nwSvg(tag,attrs={},...kids){
 const nwR=v=>v===null?'—':Number(v).toLocaleString(locale(),{minimumFractionDigits:2,maximumFractionDigits:2});
 // Where a line carries its label: the middle of an outer line; off the middle on a line across the map, where others cross.
 function nwLabelAt(i,j,n){const d=Math.abs(i-j),step=Math.min(d,n-d);return n<4||step===1?0.5:0.4;}
+// How many lines a sensor has on the map, and how many of them are broken.
+function nwLinks(net,name){const own=net.edges.filter(e=>e.a===name||e.b===name);return [own.length,own.filter(e=>e.state==='broken').length];}
+// What one mark of the timeline stands for; without an event the sensor's line says so.
+function nwEventRows(e){
+ if(!e)return [[t('ct.nw.sign'),t('ct.nw.sign.none')]];
+ if(e.kind==='change')return [[t('ct.nw.sign'),t('ct.nw.change')],[t('ct.nw.starts'),t('ct.record',{n:N(e.record)})]];
+ // A finding lists only its first records: when it counts more than it lists, only the start is certain.
+ const where=e.count>e.last-e.record+1?[t('ct.nw.starts'),t('ct.record',{n:N(e.record)})]:[t('ct.nw.records'),e.last>e.record?N(e.record)+'–'+N(e.last):N(e.record)];
+ return [[t('ct.nw.sign'),e.kind==='empty_run'?t('ct.nw.empty'):t('pf.check.'+e.kind)],where,[t('ct.count'),N(e.count)]];
+}
 function nwMap(net){
  const W=420,H=300,cx=W/2,cy=H/2,rad=Math.min(W,H)/2-48,n=net.names.length;
  const pos=Object.fromEntries(net.names.map((name,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;return [name,[cx+rad*Math.cos(a),cy+rad*Math.sin(a)]];}));
+ const items=[];
+ // Every line has a wider unseen one under it, so the pointer does not have to hit a thin stroke.
  const lines=net.edges.map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b],w=1+3*Math.abs(e.ref??e.cur);
-  return nwSvg('line',{x1,y1,x2,y2,class:'nw-edge '+e.state,'stroke-width':w.toFixed(1)},
-   nwSvg('title',{},t('nw.edge.title',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})));});
+  const el=nwSvg('g',{class:'nw-link'},nwSvg('line',{x1,y1,x2,y2,class:'nw-hit'}),nwSvg('line',{x1,y1,x2,y2,class:'nw-edge '+e.state,'stroke-width':w.toFixed(1)}));
+  items.push({el,near:false,title:snName(e.a)+' – '+snName(e.b),rows:[[t('ct.nw.ref'),nwR(e.ref)],[t('ct.nw.cur'),nwR(e.cur)],[t('ct.state'),t('ct.nw.'+e.state)]]});
+  return el;});
  const labels=net.edges.filter(e=>e.state!=='loose').map(e=>{const [x1,y1]=pos[e.a],[x2,y2]=pos[e.b],f=nwLabelAt(net.names.indexOf(e.a),net.names.indexOf(e.b),n);
   return nwSvg('text',{x:(x1+(x2-x1)*f).toFixed(1),y:(y1+(y2-y1)*f-4).toFixed(1),class:'nw-edge-label '+e.state,'text-anchor':'middle'},nwR(e.ref)+' → '+nwR(e.cur));});
- const nodes=net.names.map(name=>{const [x,y]=pos[name];
-  return nwSvg('g',{class:'nw-node '+net.states[name]},nwSvg('circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:9}),
-   nwSvg('text',{x:x.toFixed(1),y:(y+(y<cy?-16:24)).toFixed(1),'text-anchor':'middle'},snName(name)),
-   nwSvg('title',{},snName(name)+': '+t('nw.state.'+net.states[name])));});
- return nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-map',role:'img','aria-label':t('nw.map.aria',{n:N(net.names.length),k:N(net.edges.length)})},lines,labels,nodes);
+ const nodes=net.names.map(name=>{const [x,y]=pos[name],[links,broken]=nwLinks(net,name),el=nwSvg('g',{class:'nw-node '+net.states[name]},nwSvg('circle',{cx:x.toFixed(1),cy:y.toFixed(1),r:9}),
+   nwSvg('text',{x:x.toFixed(1),y:(y+(y<cy?-16:24)).toFixed(1),'text-anchor':'middle'},snName(name)));
+  items.push({el,title:snName(name),rows:[[t('ct.state'),t('nw.state.'+net.states[name])],[t('ct.nw.links'),N(links)],[t('ct.nw.broken.n'),N(broken)]]});
+  return el;});
+ return ctMarks(nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-map',role:'img','aria-label':t('nw.map.aria',{n:N(net.names.length),k:N(net.edges.length)})},lines,labels,nodes),items);
 }
 function nwTimeline(net){
  const W=760,left=120,right=20,row=30,top=12,H=top+row*net.names.length+28,span=Math.max(net.records,1);
  const x=r=>left+(W-left-right)*(r-1)/Math.max(span-1,1);
+ const items=[],add=(el,name,e)=>{items.push({el,title:snName(name),rows:nwEventRows(e)});return el;};
  const rows=net.names.map((name,i)=>{const y=top+row*i+row/2;
   const mine=net.events.filter(e=>e.column===name);
   return nwSvg('g',{class:'nw-row'},
    nwSvg('text',{x:left-8,y:y+4,'text-anchor':'end',class:'nw-row-label'},snName(name)),
-   nwSvg('line',{x1:left,y1:y,x2:W-right,y2:y,class:'nw-track'}),
-   ...mine.map(e=>e.kind==='change'
-    ?nwSvg('path',{d:`M${x(e.record).toFixed(1)} ${y-8} l6 -8 h-12 z`,class:'nw-mark change'},nwSvg('title',{},t('nw.ev.change',{n:N(e.record)})))
-    :nwSvg('rect',{x:x(e.record).toFixed(1),y:y-5,width:Math.max(3,x(e.last)-x(e.record)).toFixed(1),height:10,rx:2,class:'nw-mark '+e.kind},
-      nwSvg('title',{},e.kind==='empty_run'?t('nw.ev.empty',{n:N(e.count),from:N(e.record),to:N(e.last)})
-       :t('nw.ev.check',{check:t('pf.check.'+e.kind),from:N(e.record),to:N(e.last)})))));});
+   mine.length?nwSvg('line',{x1:left,y1:y,x2:W-right,y2:y,class:'nw-track'}):add(nwSvg('line',{x1:left,y1:y,x2:W-right,y2:y,class:'nw-track'}),name,null),
+   ...mine.map(e=>add(e.kind==='change'
+    ?nwSvg('path',{d:`M${x(e.record).toFixed(1)} ${y-8} l6 -8 h-12 z`,class:'nw-mark change'})
+    :nwSvg('rect',{x:x(e.record).toFixed(1),y:y-5,width:Math.max(3,x(e.last)-x(e.record)).toFixed(1),height:10,rx:2,class:'nw-mark '+e.kind}),name,e)));});
  const ticks=[1,Math.round(span/4),Math.round(span/2),Math.round(3*span/4),span].filter((v,i,a)=>v>=1&&a.indexOf(v)===i);
  const axis=nwSvg('g',{class:'nw-axis'},...ticks.map(v=>nwSvg('text',{x:x(v).toFixed(1),y:H-8,'text-anchor':'middle'},N(v))));
- return nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-timeline',role:'img','aria-label':t('nw.tl.aria')},rows,axis);
+ return ctMarks(nwSvg('svg',{viewBox:`0 0 ${W} ${H}`,class:'nw-timeline',role:'img','aria-label':t('nw.tl.aria')},rows,axis),items);
 }
 // ---------- window evidence from the engine (aegisflow_dr.relations) ----------
 // The map above compares whole files in the browser. The engine also cuts the files into rolling windows: a relation
@@ -216,7 +228,7 @@ function nwPanel(r){
   h('p',{class:'hint',text:t('nw.x')}),
   h('div',{class:'nw-grid'},
    h('figure',{class:'nw-fig'},nwMap(net),h('figcaption',{class:'hint',text:net.edges.length?t('nw.map.cap'):t('nw.map.none')}),
-    h('ul',{class:'nw-key'},['kept','broken','new',...(net.edges.some(e=>e.state==='loose')?['loose']:[])].map(s=>h('li',{},h('span',{class:'nw-key-line '+s,'aria-hidden':'true'}),h('span',{text:t('nw.key.'+s)}))))),
+    ctHint('ct.hint.marks'),h('ul',{class:'nw-key'},['kept','broken','new',...(net.edges.some(e=>e.state==='loose')?['loose']:[])].map(s=>h('li',{},h('span',{class:'nw-key-line '+s,'aria-hidden':'true'}),h('span',{text:t('nw.key.'+s)}))))),
    h('figure',{class:'nw-fig'},nwTimeline(net),h('figcaption',{},h('strong',{text:orderText})),
     h('p',{class:'hint',text:t('nw.tl.cap')}))),
   broken.length?h('ul',{class:'nw-broken'},broken.map(e=>h('li',{text:t('nw.broken',{a:snName(e.a),b:snName(e.b),ref:nwR(e.ref),cur:nwR(e.cur)})}))):null,
@@ -224,4 +236,4 @@ function nwPanel(r){
   nwEvidence(r.relations,r.twin?.isolated));
 }
 
-if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwLabelAt,nwUnsteady,nwStates,nwEvents,nwOrder,nwModel};
+if(typeof module!=='undefined')module.exports={nwRelItems,nwRelText,nwAttText,NW_CATEGORY_TONE,NW_MAX,NW_LINK,NW_BREAK,NW_MIN_PAIRS,NW_EMPTY_RUN,NW_EVENT_CHECKS,nwPearson,nwEmptyRuns,nwCorrelations,nwLabelAt,nwUnsteady,nwStates,nwEvents,nwOrder,nwModel,nwLinks,nwEventRows};

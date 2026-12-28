@@ -1436,3 +1436,21 @@ code before anything changed.
 - **The projection says why it stayed silent.** "Fewer than 5 analyses" stood under seven analyses, because the same file
   analysed again counts once. The sentence now says so.
 - **The relation map's text said "left" and "right"** for two boxes that stand one above the other on most screens.
+
+## Increment 111 — every chart answers the pointer, and the suggested verdict names its agents (2026-12-29)
+
+- **The remaining charts can be read too**: the relation map (sensors and lines), the fault timeline, the ten boxes, the
+  record-count bars, the sensor health table, the interval bars of the Quality page, and the live, incident and report
+  charts. A drawing made of separate marks opens the box of the mark under the pointer; arrow keys go from mark to mark
+  (the bars of the Quality page have their numbers next to them and take no keyboard stop). No calculation changed.
+- **A finding lists only its first records.** Where it counts more than it lists, the timeline's box now names the start
+  only, instead of a last record that is not the last.
+- **The suggested verdict shows who stands behind it**: up to four agents that found a difference or a problem, up to
+  four that ask for care, and whether the language model names the same explanation. The sentences are the agents' own
+  claims from the run record. The suggestion itself still comes from fixed rules; how often it is right was not measured.
+- **"Choose this and prepare the note"** fills in the verdict and a note that can be edited. Nothing is saved until the
+  person saves it, and a note already written is kept.
+- **The AI comment says what it means**: one sentence per mechanism, a summary of whether the measurements agree, and
+  what the Judge's verdict means. A rejected answer is no longer called "no answer".
+- **"Real problem" said "or the process changed"** while the suggestion told people to choose "False alarm" for a
+  planned change. It now says "something unexpected happened". A clean file says that nothing has to be decided.

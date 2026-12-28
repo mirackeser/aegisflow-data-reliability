@@ -328,3 +328,23 @@ console.log('history and saved-analysis core verified.');
   assert.ok(STRINGS[key]?.length===2&&STRINGS[key].every(Boolean),key);
  // The page says why seven analyses of three different files are too few.
  assert.match(STRINGS['sv.fc.quiet.few'][1],/farklı analizden az.*bir kez sayılır/);assert.match(STRINGS['sv.fc.quiet.few'][0],/different analyses.*counts once/);}
+// Reading a drawing mark by mark: the mark under the pointer, else the nearest one in reach, the smaller one first.
+{const {ctHit}=require('./charts.js'),b=(left,top,right,bottom,extra={})=>({left,top,right,bottom,on:false,...extra});
+ assert.equal(ctHit([b(0,0,10,10),b(40,0,50,10)],37,5),1);
+ assert.equal(ctHit([b(0,0,10,10),b(40,0,50,10)],25,5),-1,'too far from both');
+ assert.equal(ctHit([b(0,0,100,100),b(40,40,60,60)],50,50),1,'the smaller mark in front');
+ assert.equal(ctHit([b(0,0,100,100,{near:false})],50,50),-1,'a slanted line counts only when the pointer is on it');
+ assert.equal(ctHit([b(0,0,100,100,{near:false,on:true})],50,50),0);
+ assert.equal(ctHit([],1,1),-1);
+ const fs=require('node:fs'),read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+ // Every chart of every screen answers the pointer.
+ for(const [file,n] of [['network.js',2],['baseline.js',1],['sensor.js',2],['saved.js',3],['quality.js',1],['context.js',1],['twin.js',1],['command.js',1],['incident.js',1],['report.js',1]])
+  assert.equal((read(file).match(/ct(Chart|Marks)\(/g)||[]).length,n,file);
+ for(const file of ['network.js','baseline.js','sensor.js','saved.js','quality.js','command.js','incident.js','charts.js'])
+  for(const [,key] of read(file).matchAll(/'(ct\.[a-z_.]+)'/g))if(!key.endsWith('.'))assert.ok(STRINGS[key]?.length===2&&STRINGS[key].every(Boolean),file+' '+key);}
+// The two drawings of nested markup hand their marks to ctMarks itself, not to the element inside it.
+{const read=f=>require('node:fs').readFileSync(__dirname+'/'+f,'utf8'),src=read('saved.js'),from=src.indexOf('ctMarks(');
+ let depth=0,args=1,i=from+'ctMarks'.length,quote=null;
+ for(;;i++){const ch=src[i];if(quote){if(ch===quote)quote=null;continue;}
+  if(ch==="'"||ch==='`')quote=ch;else if('([{'.includes(ch))depth++;else if(')]}'.includes(ch)){if(!--depth)break;}else if(ch===','&&depth===1)args++;}
+ assert.equal(args,2,'svHealthPanel passes the table and its marks');}

@@ -412,10 +412,11 @@ function svHealthPanel(list){
  const hl=svHealth(list);
  if(!hl.rows.length||hl.columns.length<2)return null;
  const num=v=>v===null?'—':(v>0?'+':'')+Number(v).toLocaleString(locale(),{maximumFractionDigits:2});
- const cell=c=>c?h('td',{class:'sv-hcell '+c.status+(c.change!==null?' moved':''),
-  title:t('sv.health.cell',{at:when(c.at),file:c.file,state:t('sv.status.'+c.status),shift:num(c.shift)})+(c.change!==null?' · '+t('sv.health.moved',{n:N(c.change)}):'')},
-  h('span',{class:'sr-only',text:t('sv.status.'+c.status)}),c.change!==null?h('span',{'aria-hidden':'true',text:'↕'}):null)
+ const items=[],cell=(c,name)=>c?add(c,name,h('td',{class:'sv-hcell '+c.status+(c.change!==null?' moved':'')},
+  h('span',{class:'sr-only',text:t('sv.status.'+c.status)}),c.change!==null?h('span',{'aria-hidden':'true',text:'↕'}):null))
   :h('td',{class:'sv-hcell none'},h('span',{class:'sr-only',text:t('sv.health.none')}));
+ const add=(c,name,el)=>{items.push({el,near:false,title:snName(name),rows:[[t('ct.file'),c.file],[t('ct.when'),when(c.at)],[t('ct.state'),t('sv.status.'+c.status)],
+  [t('ct.shift'),c.shift===null?'—':t('ct.sd',{n:num(c.shift)})],...(c.change!==null?[[t('ct.level'),t('ct.record',{n:N(c.change)})]]:[])]});return el;};
  const creeping=hl.rows.filter(r=>r.creep);
  return h('section',{class:'panel sv-health','aria-labelledby':'sv-health-title'},
   h('div',{class:'panel-heading'},h('h2',{id:'sv-health-title',text:t('sv.health.title')}),
@@ -423,15 +424,15 @@ function svHealthPanel(list){
   h('p',{class:'hint',text:t('sv.health.x',{ref:hl.ref,n:N(hl.columns.length)})+(hl.others?' '+t('sv.health.others',{n:N(hl.others)}):'')}),
   creeping.length?h('ul',{class:'sv-creep'},creeping.map(r=>h('li',{},h('strong',{text:snName(r.name)+': '}),
    h('span',{text:t('sv.health.creep',{list:r.creep.map(num).join(' → ')})})))):null,
-  h('div',{class:'sv-health-wrap'},h('table',{class:'sv-health-table'},
+  ctMarks(h('div',{class:'sv-health-wrap'},h('table',{class:'sv-health-table'},
    h('caption',{class:'sr-only',text:t('sv.health.title')}),
    h('thead',{},h('tr',{},h('th',{scope:'col',text:t('sv.trend.pick')}),
     ...hl.columns.map((c,i)=>h('th',{scope:'col',class:'sv-hcol',title:c.file+' · '+when(c.at),text:N(i+1)})),
     h('th',{scope:'col',text:t('sv.life.title')}),h('th',{scope:'col',text:t('sv.health.summary')}))),
-   h('tbody',{},hl.rows.map(r=>h('tr',{class:r.creep?'creep':null},h('th',{scope:'row',text:snName(r.name)}),...r.cells.map(cell),
+   h('tbody',{},hl.rows.map(r=>h('tr',{class:r.creep?'creep':null},h('th',{scope:'row',text:snName(r.name)}),...r.cells.map(c=>cell(c,r.name)),
     h('td',{class:'sv-life'},chip(t('sv.life.'+r.life.state),SV_LIFE_TONE[r.life.state])),
     h('td',{class:'sv-hsum',text:t(r.changed?'sv.health.row':'sv.health.row.ok',{k:N(r.changed),n:N(r.seen),at:r.lastChanged?when(r.lastChanged):''})
-     +(r.moved?' · '+t('sv.health.row.moved',{n:N(r.moved)}):'')})))))),
+     +(r.moved?' · '+t('sv.health.row.moved',{n:N(r.moved)}):'')})))))),items),ctHint('ct.hint.marks'),
   hl.rows.some(r=>r.life.state!=='healthy')?h('p',{class:'hint',text:t('sv.life.x')}):null,
   h('ul',{class:'sa-keys'},[['ok','sv.status.ok'],['changed','sv.status.changed'],['moved','sv.health.key.moved']].map(([cls,key])=>
    h('li',{},h('span',{class:'sa-key sv-hkey '+cls,'aria-hidden':'true'}),h('span',{text:t(key)})))));

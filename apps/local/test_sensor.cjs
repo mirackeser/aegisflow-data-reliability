@@ -928,6 +928,23 @@ console.log('sensor analysis core verified.');
  for(const why of ['fault','definite','large','context','together','changes','evidence'])assert.ok(STRINGS['rv.adv.why.'+why],why);
  for(const v of ['confirmed','false_alarm','checking'])assert.ok(STRINGS['rv.adv.unless.'+v],v);
 }
+// What the language model adds to the suggestion, and the note that is prepared from it.
+{const ai=(state,agreed=[],modelOnly=[])=>({state,agreed,modelOnly}),key=(...a)=>S.saAdviceModel(ai(...a),{params:{mechanism:'unit_change'}}).key;
+ assert.deepEqual([key('running'),key('busy'),key('not_asked'),key('unavailable'),key('timeout'),key('done')],
+  ['running','running','not_asked','none','none','none'].map(k=>'rv.adv.model.'+k));
+ assert.deepEqual([key('done',['unit_change'],['noise_increase']),key('done',['noise_increase']),key('done',[],['noise_increase'])],['same','agreed','only'].map(k=>'rv.adv.model.'+k));
+ assert.equal(S.saAdviceModel(null,null),null);
+ assert.deepEqual([S.saCommentSum(ai('done',['a'])),S.saCommentSum(ai('done',['a'],['b'])),S.saCommentSum(ai('done',[],['b']))],['sa.ai.sum.agreed','sa.ai.sum.mixed','sa.ai.sum.only']);
+ for(const k of ['same','agreed','only','running','not_asked','none'])assert.equal(STRINGS['rv.adv.model.'+k].length,2,k);
+ for(const k of ['accepted','advisory','rejected','none'])assert.equal(STRINGS['sa.ai.judge.'+k].length,2,k);
+ for(const k of ['rv.adv.signal','rv.adv.care','rv.adv.model','rv.adv.clean','rv.take','rv.taken','rv.draft'])assert.equal(STRINGS[k].length,2,k);
+ // The note takes whole sentences only and never passes the limit of the field.
+ assert.equal(S.saDraftNote(['one','two']),'one\ntwo');
+ assert.equal(S.saDraftNote(['a'.repeat(300),'b'.repeat(300),'c'],500),'a'.repeat(300));
+ assert.equal(S.saDraftNote([]),'');
+ // Taking the suggestion fills the form only: saving stays a separate step of the person, and a note already written is kept.
+ const src=require('node:fs').readFileSync(__dirname+'/sensor.js','utf8'),take=src.match(/const take=\(\)=>\{[^\n]*/)[0];
+ assert.doesNotMatch(take,/saReviewSave|request\(/);assert.match(take,/if\(!d\.note\.trim\(\)\)/);}
 // A reopened analysis has no files: asking the model again must not start, and must not overwrite the saved comment.
 assert.deepEqual(['busy_end','error','unavailable','done','running'].map(state=>S.saAskAgain({state})),[true,true,true,false,false]);
 {const src=require('node:fs').readFileSync(__dirname+'/sensor.js','utf8');

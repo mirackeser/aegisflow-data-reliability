@@ -259,7 +259,7 @@ function incChartModel(view,size={},maxTicks=6){
   win={first:ev.first_t,last:ev.as_of_t,ready,x0:x(lo),x1:x(hi),xReached:x(mid),inView:hi>=lo};
  }
  const ticks=incTicks(t0,t1,view.live_start_t,maxTicks);
- return {width:C.w,height:C.h,plot:{l:C.l,r:C.w-C.r,t:C.t,b:C.h-C.b},t0,t1,stream,sensor,points,path,count:points.length,domain:dom,
+ return {width:C.w,height:C.h,plot:{l:C.l,r:C.w-C.r,t:C.t,b:C.h-C.b},t0,t1,stream,sensor,points,spots:points.map(p=>({...p,x:x(p.t),y:y(p.v)})),path,count:points.length,domain:dom,
   band:band?{top:y(band.high),bottom:y(band.low),mean:y(band.mean),low:band.low,high:band.high,sd:band.sd,center:band.mean}:null,
   yTicks:dom.ticks.map(v=>({v,y:y(v)})),xTicks:ticks.ticks.map(t=>({t,x:x(t)})),onset,injected,detected,window:win,
   inWindow:t=>!!win&&t>=win.first&&t<=win.last,
@@ -465,6 +465,13 @@ function incChartSvg(view,opts={}){
  marker(m.detected,'detected '+view.incident.severity,2,t('inc.chart.detected'));
  return {svg,model:m};
 }
+// What each reading of the chart says; the moments the legend names are marked on the nearest reading.
+function incReadings(m,view){
+ const d=incDigits(view),unit=incUnit(view),near=mk=>mk?.inView?ctNearest(m.spots,mk.x):-1,on=near(m.onset),sim=near(m.injected),det=near(m.detected);
+ return m.spots.map((p,i)=>({x:p.x,y:p.y,title:incAt(p.t,view),rows:[[t(m.stream?'ct.gap':'ct.value'),ccNum(p.v,d)+' '+unit],
+  ...(m.band?[[t('ct.usual'),ccNum(m.band.low,d)+' – '+ccNum(m.band.high,d)+' '+unit],[t('ct.state'),t(p.v<m.band.low||p.v>m.band.high?'ct.outside':'ct.inside')]]:[]),
+  ...[[i===on,'ct.onset'],[i===sim,'ct.injected.at'],[i===det,'ct.detected']].filter(([here])=>here).map(([,key])=>[t('ct.moment'),t(key)])]}));
+}
 // One sentence per marker for the legend and the chart's text alternative.
 function incMarkerText(m,view=incView){
  const out=[],d=incDigits(view),unit=incUnit(view),at=sec=>incAt(sec,view);
@@ -565,7 +572,7 @@ function incUpdateChart(d,view){
  if(d.chart.incSig!==sig){
   d.chart.incSig=sig;
   const {svg,model}=incChartSvg(view);
-  d.chart.replaceChildren(svg);d.model=model;
+  d.chart.replaceChildren(ctChart(svg,incReadings(model,view)));d.model=model;
   const key=(cls,text)=>h('li',{},h('span',{class:'inc-key '+cls,'aria-hidden':'true'}),h('span',{text}));
   const texts=incMarkerText(model);
   d.legend.replaceChildren(key('line',t(model.stream?'inc.key.gaps':'inc.key.line',{sensor:ccSensorName(view.incident.sensor)})),
