@@ -1554,7 +1554,9 @@ function saLineChart(name,r){
    svgText(t('sa.cp.mark',{n:N(cp.record)}),{x:Math.min(at+6,W-rr-4),y:top+10,class:'sa-axis strong','text-anchor':at+6>W-rr-90?'end':'start'}));
  }
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
- return h('figure',{class:'sa-figure'},svg,
+ const tips=sr.curPts.map(p=>({x:xc(p.i),y:y(p.v),title:t('ct.record',{n:N(p.i+1)}),rows:[[snName(name),blNum(p.v)],
+  ...(band?[[t('ct.band'),blNum(band[0])+' … '+blNum(band[1])],[t('ct.state'),t(p.v<band[0]||p.v>band[1]?'ct.outside':'ct.inside')]]:[])]}));
+ return h('figure',{class:'sa-figure'},ctChart(svg,tips),ctHint(),
   h('ul',{class:'sa-keys'},key('cur',t('sa.chart.cur')),key('ref',t('sa.chart.ref')),band?key('band',t('sa.chart.band')):null,sr.emptyCount?key('empty',t('sa.chart.empty')):null,
    cp?key('cp',t('sa.chart.cp')):null),
   h('figcaption',{class:'hint',text:summary}));

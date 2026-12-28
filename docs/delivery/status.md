@@ -1426,3 +1426,13 @@ code before anything changed.
   no correction to try, A33 when there is nothing to approve) and agents whose local model is not running (A23, A29) had the same label, and both looked like a
   fault. They now read "not needed" and "model is off", with one sentence on why and what to do.
 - **Only the page changed.** Routing, agent records and results are the same.
+
+## Increment 110 — charts that can be read point by point (2026-12-28)
+
+- **Pointing at a chart now shows the values of the nearest point**, on five charts: a sensor over time and its projection
+  (History), the new file against the reference, measured against expected, and the usual level by hour or mode. Touch
+  and the arrow keys work too. The box repeats values the chart already draws; no calculation changed. A long series is
+  thinned to at most 600 points for drawing, and only the drawn points can be read.
+- **The projection says why it stayed silent.** "Fewer than 5 analyses" stood under seven analyses, because the same file
+  analysed again counts once. The sentence now says so.
+- **The relation map's text said "left" and "right"** for two boxes that stand one above the other on most screens.

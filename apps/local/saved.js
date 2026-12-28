@@ -21,7 +21,7 @@ function svSensors(analyses){
 // One sensor over time, oldest first: {at, mean, status, id, file, ref}.
 function svTrend(analyses,name){
  return analyses.filter(a=>!a.summary.mismatch).map(a=>({a,c:a.summary.columns.find(c=>c.name===name&&c.mean!==null)})).filter(x=>x.c)
-  .map(({a,c})=>({at:a.saved_at,mean:c.mean,status:c.status,id:a.id,file:a.file,ref:a.references.join(', ')})).sort((x,y)=>x.at.localeCompare(y.at));
+  .map(({a,c})=>({at:a.saved_at,mean:c.mean,status:c.status,shift:c.shift??null,id:a.id,file:a.file,ref:a.references.join(', ')})).sort((x,y)=>x.at.localeCompare(y.at));
 }
 // Means checked against different references are not one line (A3: files and references mixed on one axis). The trend
 // keeps the analyses made against the reference files used most often (on a tie, the ones used last) and counts the
@@ -402,7 +402,10 @@ function svChart(name,points){
  svg.append(svgText(day(points[0].at),{x:l,y:H-12,class:'sa-axis','text-anchor':'start'}));
  if(points.length>1)svg.append(svgText(day(points[points.length-1].at),{x:W-r,y:H-12,class:'sa-axis','text-anchor':'end'}));
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
- return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('sv-ok',t('sv.status.ok')),key('sv-changed',t('sv.status.changed'))));
+ const far=v=>(v>0.005?'+':'')+Number(Math.abs(v)<0.005?0:v).toLocaleString(locale(),{maximumFractionDigits:2})+' sd';
+ const tips=points.map((p,i)=>({x:x(i),y:y(p.mean),title:t('ct.analysis',{n:N(i+1)}),rows:[[t('ct.when'),when(p.at)],[t('ct.file'),p.file],[t('ct.mean'),blNum(p.mean)],
+  ...(p.shift===null?[]:[[t('ct.shift'),far(p.shift)]]),[t('ct.state'),t('sv.status.'+p.status)]]}));
+ return h('figure',{class:'sa-figure'},ctChart(svg,tips),ctHint(),h('ul',{class:'sa-keys'},key('sv-ok',t('sv.status.ok')),key('sv-changed',t('sv.status.changed'))));
 }
 const SV_LIFE_TONE={healthy:'ok',degraded:'warn',quarantined:'bad',recovering:'info'};
 function svHealthPanel(list){
@@ -464,7 +467,9 @@ function svFcChart(p,shifts,i){
  shifts.forEach((v,k)=>svg.append(svgEl('circle',{cx:x(k),cy:y(v),r:4.5,class:'sv-point sv-fc-point'})));
  svg.append(svgText(t('sv.fc.axis.past'),{x:l,y:H-10,class:'sa-axis','text-anchor':'start'}),svgText(t('sv.fc.axis.next',{n:N(path.length)}),{x:W-r,y:H-10,class:'sa-axis','text-anchor':'end'}));
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:label}));
- return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('sv-fc-point',t('sv.fc.key.past')),key('sv-fc-band',t('sv.fc.key.band')),key('sv-fc-limit',t('sv.fc.key.limit',{limit:num(limit)}))));
+ const tips=[...shifts.map((v,k)=>({x:x(k),y:y(v),title:t('ct.analysis',{n:N(k+1)}),rows:[[t('ct.shift'),num(v)+' sd']]})),
+  ...path.map((v,k)=>({x:x(n+k),y:y(v[1]),title:t('ct.next',{n:N(k+1)}),rows:[[t('ct.projected'),num(v[1])+' sd'],[t('ct.range'),num(v[0])+' … '+num(v[2])]]}))];
+ return h('figure',{class:'sa-figure'},ctChart(svg,tips),ctHint(),h('ul',{class:'sa-keys'},key('sv-fc-point',t('sv.fc.key.past')),key('sv-fc-band',t('sv.fc.key.band')),key('sv-fc-limit',t('sv.fc.key.limit',{limit:num(limit)}))));
 }
 const SV_FC_TONE={past:'bad',reaches:'warn',beyond:'info'};
 function svFcPanel(list){
