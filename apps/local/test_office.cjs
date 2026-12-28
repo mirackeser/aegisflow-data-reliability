@@ -1,7 +1,7 @@
 'use strict';
 // The agent office's pure core: rooms, states from a run, counts and desk positions.
 const assert=require('assert');
-const {OF_ROOMS,OF_AGENTS,OF_PLAN,ofStates,ofCounts,ofDesks}=require('./office.js');
+const {OF_ROOMS,OF_AGENTS,OF_PLAN,ofStates,ofWhy,ofCounts,ofDesks}=require('./office.js');
 
 // Every one of the 36 agents has exactly one desk in one room, and every room has a floor rectangle.
 assert.strictEqual(OF_AGENTS.length,36);
@@ -28,5 +28,15 @@ const sealed=ofStates(record,[['A10','running']]);
 assert.deepStrictEqual([sealed.A01,sealed.A12,sealed.A34,sealed.A21,sealed.A22,sealed.A05,sealed.A10],
  ['done','failed','failed','waiting','waiting','waiting','idle']);
 const counts=ofCounts(sealed);
-assert.deepStrictEqual(counts,{idle:30,working:0,done:1,waiting:3,failed:2});
+assert.deepStrictEqual(counts,{idle:30,working:0,done:1,not_needed:0,model_off:0,waiting:3,failed:2});
+// An agent the file had no work for, and one whose local model is off, say so instead of "no input"; a real failure stays one.
+const quiet=ofStates({agents:[{agent_id:'A31',result:{status:'SKIPPED',error_code:'NOT_SELECTED'}},
+ {agent_id:'A23',result:{status:'SKIPPED',error_code:'MODEL_UNAVAILABLE'}},{agent_id:'A29',result:{status:'NEEDS_EVIDENCE',error_code:'MODEL_UNAVAILABLE'}},
+ {agent_id:'A12',result:{status:'FAILED',error_code:'EXECUTOR_ERROR'}}]});
+assert.deepStrictEqual([quiet.A31,quiet.A23,quiet.A29,quiet.A12],['not_needed','model_off','model_off','failed']);
+// The approval step stays empty for one of two reasons, and the page names the right one.
+assert.deepStrictEqual([ofWhy('A33',{A33:'not_needed',A29:'model_off'}),ofWhy('A33',{A33:'not_needed',A29:'done'}),ofWhy('A31',quiet),ofWhy('A23',quiet),ofWhy('A12',quiet),
+ ofWhy('A24',{A24:'not_needed'})],['no_advice','nothing_to_approve','no_fix','model_off',null,'not_needed']);
+const {STRINGS}=require('./strings.js');
+for(const key of ['of.state.not_needed','of.state.model_off','of.why.not_needed','of.why.no_fix','of.why.model_off','of.why.no_advice','of.why.nothing_to_approve'])assert.ok(STRINGS[key]?.every(Boolean),key);
 console.log('Agent office: 36 desks in 7 rooms, states and counts verified.');
