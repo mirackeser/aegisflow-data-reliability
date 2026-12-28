@@ -48,6 +48,10 @@ assert.equal(mechanisms.length,12,'mechanism catalog not found');assert.equal(pr
 for(const m of mechanisms)assert.ok(STRINGS['hy.mech.'+m]&&STRINGS['hy.mech.'+m+'.x'],`mechanism ${m} has no name or explanation`);
 for(const p of probes)assert.ok(STRINGS['hy.probe.'+p],`probe ${p} has no name`);
 for(const m of ['r','sd_ratio','mean_shift_sd','split_at','share','ratio','cv','lag_ratio','longest_run_share'])assert.ok(STRINGS['hy.m.'+m],`measured value ${m} has no label`);
+// A regular wave can split a file where nothing changed (the calibration example, record 374), so the split of a probe is
+// not called the start of a change; the change-point evidence says where one starts.
+assert.match(STRINGS['hy.m.split_at'][0],/^measured in two parts .*not necessarily where a change starts/);
+assert.match(STRINGS['hy.m.split_at'][1],/^iki parçada ölçüldü .*değişimin başladığı yer demek değildir/);
 for(const key of ['status.supported','status.open','status.refuted','outcome.supports','outcome.refutes','outcome.neutral','ev.supports','ev.refutes','ev.neutral',
  'verdict.no_observations','verdict.none_supported','verdict.single_supported','verdict.multiple_supported',
  'stop.no_observations','stop.no_informative_probe','stop.probe_budget_exhausted','stop.resolved',
