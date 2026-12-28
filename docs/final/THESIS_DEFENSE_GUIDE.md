@@ -69,9 +69,10 @@ onayı bekler. Ölçüm: `docs/evaluation/correction-size.md`.
 **Model ne işe yarıyor?** Bulgu üretmez. Yalnızca planı sözcüklere döker ve olası açıklamaları önerir. Model kapalıyken
 sonuç aynıdır, yalnızca öneri metinleri yoktur.
 
-**Sınırlamalar?** `docs/final/KNOWN_LIMITATIONS.md`. En önemlileri: düzensiz zaman damgası yakalanmıyor, küçük kaymalar
-gürültülü döngüde yerini bulamayabiliyor, yalnızca iki mekanizma (kalibrasyon kayması ve 10'un kuvveti birim hatası)
-düzeltiliyor ve fabrika verisi yok.
+**Sınırlamalar?** `docs/final/KNOWN_LIMITATIONS.md`. En önemlileri: zaman adımlarındaki küçük düzensizlik
+yakalanmıyor (en az 5 adımın, olağan adımdan en az yüzde 40 sapması gerekir), küçük kaymalar gürültülü döngüde
+yerini bulamayabiliyor, yalnızca iki mekanizma (kalibrasyon kayması ve 10'un kuvveti birim hatası) düzeltiliyor ve
+fabrika verisi yok.
 
 ## Sunum sırası (önerilen)
 

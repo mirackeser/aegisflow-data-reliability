@@ -61,6 +61,8 @@ class LabelStoreTests(unittest.TestCase):
         self.assertEqual(saved["supply_c"]["rules"], rules)
         self.assertNotIn("x", saved, "an entry with no rules and nothing else is removed")
         self.assertEqual(LabelStore(self.tmp.name).overview()["labels"]["supply_c"]["rules"], rules)
+        store.save({"labels": {"supply_c": {"label": "Gidiş", "rules": rules + rules[::-1]}}})
+        self.assertEqual(store.overview()["labels"]["supply_c"]["rules"], rules, "a rule stated twice is kept once, in its first place")
         store.save({"labels": {"p": {"rules": [{"kind": "at_most", "other": "q"}]}}})
         self.assertEqual(store.overview()["labels"]["p"], {"label": "", "unit": "", "rules": [{"kind": "at_most", "other": "q", "tolerance": 0}]})
         for bad in ("x", [{"kind": "x", "other": "q"}], [{"kind": "at_most", "other": "supply_c"}], [{"kind": "at_most"}],

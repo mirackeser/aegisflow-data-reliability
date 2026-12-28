@@ -2337,6 +2337,7 @@ const STRINGS={
 'sn.rule.bad.responds':['Both amounts must be above 0, and the time a whole number of records from 1 to 1000.','İki miktar da 0\'dan büyük, süre 1 ile 1000 arasında tam sayı kayıt olmalı.'],
 'sn.rule.bad.above':['The condition needs a sensor and a number.','Koşul için bir sensör ve bir sayı gerekir.'],
 'sn.rule.saved':['Rule saved. The next analysis checks it.','Kural kaydedildi. Sonraki analiz onu denetler.'],'sn.rule.removed':['Rule removed.','Kural kaldırıldı.'],
+'sn.rule.known':['This rule is already in the list.','Bu kural zaten listede.'],
 'sn.rule.text.at_most':['{a} ≤ {b} + {tol}','{a} ≤ {b} + {tol}'],
 'sn.rule.text.rate':['{a} changes by at most {max} per record','{a} kayıt başına en fazla {max} değişir'],
 'sn.rule.text.responds.positive':['when {a} rises by {rise} or more, {b} rises by at least {ch} within {n} records','{a} en az {rise} yükselince {b} en geç {n} kayıt içinde en az {ch} artar'],

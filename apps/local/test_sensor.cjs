@@ -867,6 +867,13 @@ console.log('sensor analysis core verified.');
  assert.deepEqual(S.snEntryWith(labels,'new',[{kind:'at_most',other:'b',tolerance:0}]).label,'');
  assert.deepEqual(S.snRuleList(labels).map(i=>[i.column,i.index,i.rule.kind]),[['a',0,'at_most'],['b',0,'moves_with']]);
  assert.deepEqual(S.snRuleList({x:{label:'X'}}),[]);
+ // The same rule is not added a second time, whatever the order of its keys; another number or mode is another rule.
+ const kept=[{when:{settle:6,column:'p',below:0.5},max:0.8,kind:'range'}],again=S.snRuleFrom({sensor:'f',kind:'range',min:'',max:'0,8',when:'p',side:'below',above:'0,5',settle:'6'}).rule;
+ assert.equal(S.snRuleKnown(kept,again),true);
+ assert.equal(S.snRuleKnown(kept,{...again,max:0.9}),false);
+ assert.equal(S.snRuleKnown(kept,{...again,when:{...again.when,settle:5}}),false);
+ assert.equal(S.snRuleKnown(undefined,again),false);
+ assert.ok(t('sn.rule.known')!=='sn.rule.known');
  console.log('rules between sensors verified');
 }
 

@@ -79,7 +79,11 @@ class LabelStore:
         if rules is not None:
             if type(rules) is not list or len(rules) > MAX_RULES_PER_SENSOR:
                 raise InputRejected("A sensor has at most %d rules" % MAX_RULES_PER_SENSOR)
-            checked = [relation_rule(name, r) for r in rules]
+            checked = []
+            for rule in rules:
+                rule = relation_rule(name, rule)
+                if rule not in checked:  # the same rule twice would show, and count, the same finding twice
+                    checked.append(rule)
             if checked:
                 entry["rules"] = [{k: v for k, v in r.items() if k != "sensor"} for r in checked]
         return name, entry
