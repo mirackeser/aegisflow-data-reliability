@@ -50,7 +50,9 @@ function cxChart(s){
   if(i%every===0)svg.append(svgText(cxSlot(context,x.slot),{x:mid(i),y:H-14,class:'sa-axis','text-anchor':'middle'}));});
  svg.append(svgEl('line',{x1:l,x2:W-rr,y1:bottom,y2:bottom,class:'sa-axis-line'}));
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:t(label)}));
- return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('band','cx.key.usual'),key('cx-mid','cx.key.mid'),key('cx-now','cx.key.now')));
+ const tips=slots.map((x,i)=>({x:mid(i),y:y(x.now??x.median??lo),title:cxSlot(context,x.slot,true),has:x.now!==null||x.median!==null,
+  rows:[[t('cx.key.now'),blNum(x.now)],[t('cx.key.mid'),blNum(x.median)],...(x.median===null?[]:[[t('cx.key.usual'),blNum(x.low)+' … '+blNum(x.high)]])]})).filter(p=>p.has);
+ return h('figure',{class:'sa-figure'},ctChart(svg,tips),ctHint(),h('ul',{class:'sa-keys'},key('band','cx.key.usual'),key('cx-mid','cx.key.mid'),key('cx-now','cx.key.now')));
 }
 // No panel when no sensor follows a context: there is nothing to say then.
 function cxPanel(r){

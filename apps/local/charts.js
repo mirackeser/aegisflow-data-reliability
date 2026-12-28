@@ -115,4 +115,48 @@ function timelineSvg(layout,{label='',names=a=>a,duration=ms=>ms+' ms',pointLabe
  });
  return svg;
 }
-if(typeof module!=='undefined')module.exports={FLOW_LAYOUT,flowPosition};
+// ---------- what a point says ----------
+// The index of the point nearest to ``x`` (points come left to right); -1 without points.
+function ctNearest(points,x){
+ let best=-1;
+ points.forEach((p,i)=>{if(best<0||Math.abs(p.x-x)<Math.abs(points[best].x-x))best=i;});
+ return best;
+}
+// The point an arrow key moves to: the first or last one when none is shown yet; null for any other key.
+function ctStep(index,key,n){
+ if(!n)return null;
+ if(key==='Home')return 0;
+ if(key==='End')return n-1;
+ if(key==='ArrowRight')return Math.min(n-1,index+1);
+ if(key==='ArrowLeft')return index<0?n-1:Math.max(0,index-1);
+ return null;
+}
+// A chart whose points can be read one by one with the pointer, a touch or the arrow keys. ``points`` are
+// {x, y, title, rows:[[label, value]]} in the drawing's own units; the box shows only values the chart already draws.
+function ctChart(svg,points){
+ if(!points.length)return svg;
+ const [,,W,H]=svg.getAttribute('viewBox').split(' ').map(Number);
+ const line=svgEl('line',{y1:0,y2:H-34,class:'ct-line'}),ring=svgEl('circle',{r:8,class:'ct-ring'}),mark=svgEl('g',{class:'ct-mark',visibility:'hidden','aria-hidden':'true'},line,ring);
+ svg.append(mark);
+ const tip=h('div',{class:'ct-tip',role:'status',hidden:true});
+ let shown=-1;
+ const hide=()=>{shown=-1;tip.hidden=true;mark.setAttribute('visibility','hidden');};
+ const show=i=>{
+  if(i===shown)return;
+  shown=i;const p=points[i];
+  line.setAttribute('x1',p.x);line.setAttribute('x2',p.x);ring.setAttribute('cx',p.x);ring.setAttribute('cy',p.y);
+  mark.setAttribute('visibility','visible');
+  tip.replaceChildren(h('strong',{text:p.title}),h('dl',{},p.rows.map(([label,value])=>h('div',{},h('dt',{text:label}),h('dd',{text:value})))));
+  tip.hidden=false;
+  // The box stays beside the point, on the side with more room, so it never covers the point it describes.
+  const right=p.x>W/2;
+  tip.classList.toggle('left',right);
+  tip.style.left=(100*p.x/W)+'%';tip.style.top=(100*Math.min(p.y,H*0.45)/H)+'%';
+ };
+ const at=e=>{const box=svg.getBoundingClientRect();if(box.width)show(ctNearest(points,(e.clientX-box.left)/box.width*W));};
+ return h('div',{class:'ct-wrap',tabindex:'0',role:'group','aria-label':t('ct.label'),
+  onpointermove:at,onpointerdown:at,onpointerleave:hide,onblur:hide,
+  onkeydown:e=>{if(e.key==='Escape'){hide();return;}const next=ctStep(shown,e.key,points.length);if(next!==null){e.preventDefault();show(next);}}},svg,tip);
+}
+const ctHint=()=>h('p',{class:'hint ct-hint',text:t('ct.hint')});
+if(typeof module!=='undefined')module.exports={FLOW_LAYOUT,flowPosition,ctNearest,ctStep};

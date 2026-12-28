@@ -319,3 +319,12 @@ console.log('history and saved-analysis core verified.');
  global.language='tr';
  assert.match(t('sv.fc.x'),/kalan ömrünü tahmin etmez/);global.language='en';
  console.log('trend projection texts verified.');}
+// Reading a chart point by point: the nearest point to the pointer, and where the arrow keys go.
+{const {ctNearest,ctStep}=require('./charts.js'),pts=[{x:10},{x:50},{x:90}];
+ assert.deepEqual([ctNearest(pts,-5),ctNearest(pts,31),ctNearest(pts,29),ctNearest(pts,500),ctNearest([],5)],[0,1,0,2,-1]);
+ assert.deepEqual([ctStep(-1,'ArrowRight',3),ctStep(2,'ArrowRight',3),ctStep(-1,'ArrowLeft',3),ctStep(0,'ArrowLeft',3),ctStep(1,'Home',3),ctStep(1,'End',3),ctStep(1,'a',3),ctStep(-1,'End',0)],
+  [0,2,2,0,0,2,null,null]);
+ for(const key of ['ct.label','ct.hint','ct.analysis','ct.next','ct.record','ct.when','ct.file','ct.mean','ct.shift','ct.state','ct.projected','ct.range','ct.band','ct.diff','ct.not_judged','ct.inside','ct.outside'])
+  assert.ok(STRINGS[key]?.length===2&&STRINGS[key].every(Boolean),key);
+ // The page says why seven analyses of three different files are too few.
+ assert.match(STRINGS['sv.fc.quiet.few'][1],/farklı analizden az.*bir kez sayılır/);assert.match(STRINGS['sv.fc.quiet.few'][0],/different analyses.*counts once/);}

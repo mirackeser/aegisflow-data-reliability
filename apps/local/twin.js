@@ -68,7 +68,11 @@ function twChart(s,records){
  svg.append(svgEl('line',{x1:l,x2:W-rr,y1:bottom,y2:bottom,class:'sa-axis-line'}),svgText('1',{x:l,y:H-8,class:'sa-axis','text-anchor':'start'}),
   svgText(N(records),{x:W-rr,y:H-8,class:'sa-axis','text-anchor':'end'}),svgText(t('sa.chart.x'),{x:(l+W-rr)/2,y:H-8,class:'sa-axis','text-anchor':'middle'}));
  const key=(cls,label)=>h('li',{},h('span',{class:'sa-key '+cls,'aria-hidden':'true'}),h('span',{text:t(label)}));
- return h('figure',{class:'sa-figure'},svg,h('ul',{class:'sa-keys'},key('cur','tw.key.measured'),key('tw-expected','tw.key.expected'),key('band','tw.key.band'),
+ const away=i=>s.departures.some(d=>i>=d.first_record&&i<=d.last_record);
+ const tips=s.points.filter(p=>p[1]!==null).map(([i,m,e])=>({x:x(i),y:y(m),title:t('ct.record',{n:N(i)}),rows:[[t('tw.key.measured'),blNum(m)],
+  [t('tw.key.expected'),e===null?t('ct.not_judged'):blNum(e)],...(e===null?[]:[[t('ct.diff'),(m>e?'+':'')+blNum(m-e)],[t('tw.key.band'),'± '+blNum(s.limit)]]),
+  ...(away(i)?[[t('ct.state'),t('tw.key.departs')]]:[])]}));
+ return h('figure',{class:'sa-figure'},ctChart(svg,tips),ctHint(),h('ul',{class:'sa-keys'},key('cur','tw.key.measured'),key('tw-expected','tw.key.expected'),key('band','tw.key.band'),
   s.departures.length?key('tw-depart','tw.key.departs'):null));
 }
 function twAnswer(twin){
