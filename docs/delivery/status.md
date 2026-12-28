@@ -1397,3 +1397,13 @@ code before anything changed.
   rule. Run again at the three sensitivities: 103 of 120 planted faults found at normal instead of 106 (97 instead of 100
   under "Problems"). Only planted dropouts changed, 19 to 16 of 20; the reason is in
   `docs/evaluation/real-data-uci-air-quality.md`.
+
+## Increment 107 — the split of a probe is not called the start of a change (2026-12-28)
+
+- **Found while reading the calibration example aloud.** Its card said that there is no clear change point, and two lines
+  below that the change begins at record 374. The first is right: the shift covers the whole file. The probe
+  `spread_ratio` splits a file without modelling its regular wave, and this file ends on the crest of one.
+- **The wording changed, not the calculation.** The page now says that the values were measured in two parts and that this
+  is not necessarily where a change starts. The supported explanation and the proposed correction were right before.
+- **Tried and not kept:** taking the wave out inside the probe. Five measurements stayed the same, but one of the recorded
+  model runs no longer replayed identically, so it would need a new recording with the local model.
